@@ -109,6 +109,8 @@ object SongMetadataProvider {
                     val artistName = artist?.optString("name")?.trim().orEmpty()
                     if (title.isBlank() || artistName.isBlank()) continue
 
+                    val albumTitle = album?.optString("title")?.trim().orEmpty()
+
                     val cover = album?.optString("cover_big").orEmpty().ifBlank {
                         album?.optString("cover_medium").orEmpty()
                     }.ifBlank {
@@ -121,7 +123,8 @@ object SongMetadataProvider {
                             artist = artistName,
                             durationSeconds = item.optInt("duration"),
                             artworkUrl = cover.ifBlank { null },
-                            source = "deezer"
+                            source = "deezer",
+                            album = albumTitle.ifBlank { null }
                         )
                     )
                 }
@@ -153,6 +156,7 @@ object SongMetadataProvider {
                     val artwork = item.optString("artworkUrl100")
                         .replace("100x100bb", "600x600bb")
                         .ifBlank { null }
+                    val albumTitle = item.optString("collectionName").trim()
 
                     add(
                         SongMetadataCandidate(
@@ -160,7 +164,8 @@ object SongMetadataProvider {
                             artist = artistName,
                             durationSeconds = (item.optLong("trackTimeMillis") / 1000L).toInt(),
                             artworkUrl = artwork,
-                            source = "itunes"
+                            source = "itunes",
+                            album = albumTitle.ifBlank { null }
                         )
                     )
                 }

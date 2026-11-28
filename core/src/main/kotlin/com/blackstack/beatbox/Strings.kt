@@ -273,6 +273,12 @@ class Strings(val lang: AppLanguage) {
             "pt" to "Reproduzidas recentemente", "ru" to "Недавно игравшие", "ja" to "最近再生した曲",
             "zh" to "最近播放", "ar" to "تم تشغيلها مؤخرًا", "ko" to "최근 재생"
         ),
+        "listen_again" to mapOf(
+            "en" to "Listen again", "tr" to "Yeniden dinleyin", "es" to "Escuchar de nuevo",
+            "fr" to "Réécouter", "de" to "Nochmal hören", "it" to "Riascolta",
+            "pt" to "Ouvir novamente", "ru" to "Послушать снова", "ja" to "もう一度聴く",
+            "zh" to "再次收听", "ar" to "استمع مرة أخرى", "ko" to "다시 듣기"
+        ),
         "for_you" to mapOf(
             "en" to "For you", "tr" to "Senin için", "es" to "Para ti", "fr" to "Pour toi",
             "de" to "Für dich", "it" to "Per te", "pt" to "Para você", "ru" to "Для тебя",

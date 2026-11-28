@@ -44,6 +44,30 @@ class SongMetadataRepositoryTest : StringSpec({
         result.single().artworkPath shouldBe "/local/cover.jpg"
     }
 
+    "çözülen albüm yalnızca boş alana yazılır" {
+        val noAlbum = song(1, "Mevcut Sanatçı")
+        val withAlbum = song(2, "Mevcut Sanatçı", albumName = "Yerel Albüm")
+
+        val result = SongMetadataRepository.applyResolved(
+            songs = listOf(noAlbum, withAlbum),
+            id = 1,
+            artist = "Çevrim İçi Sanatçı",
+            artworkPath = null,
+            album = "Çevrim İçi Albüm"
+        )
+        val untouched = SongMetadataRepository.applyResolved(
+            songs = listOf(withAlbum),
+            id = 2,
+            artist = "Çevrim İçi Sanatçı",
+            artworkPath = null,
+            album = "Çevrim İçi Albüm"
+        )
+
+        result[0].albumName shouldBe "Çevrim İçi Albüm"
+        result[1].albumName shouldBe "Yerel Albüm"
+        untouched.single().albumName shouldBe "Yerel Albüm"
+    }
+
     "ayar anahtarı BeatBoxSettings tercihlerinden okunur" {
         val context = mockk<Context>()
         val settings = mockk<SharedPreferences>()
@@ -69,7 +93,12 @@ class SongMetadataRepositoryTest : StringSpec({
     }
 })
 
-private fun song(id: Long, artist: String, artworkPath: String? = null) = AudioFile(
+private fun song(
+    id: Long,
+    artist: String,
+    artworkPath: String? = null,
+    albumName: String? = null
+) = AudioFile(
     id = id,
     title = "Şarkı $id",
     artist = artist,
@@ -78,5 +107,6 @@ private fun song(id: Long, artist: String, artworkPath: String? = null) = AudioF
     albumId = 0L,
     folderName = "Music",
     dateAdded = 0L,
-    artworkPath = artworkPath
+    artworkPath = artworkPath,
+    albumName = albumName
 )

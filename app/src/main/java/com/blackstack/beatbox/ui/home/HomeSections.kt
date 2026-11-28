@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Icon
@@ -380,6 +381,138 @@ private fun HomeTopSongCard(
         )
         Text(
             text = song.artist,
+            fontSize = 11.sp,
+            color = onSurface.copy(alpha = 0.55f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** "Yeniden dinleyin" rafında gösterilen albüm grubu. */
+internal data class HomeAlbumShelfItem(
+    val key: String,
+    val title: String,
+    val artist: String,
+    /** Raf kartında kullanılan kapak (kapaklı şarkı varsa o). */
+    val coverSong: AudioFile,
+    val songs: List<AudioFile>
+)
+
+@Composable
+internal fun HomeListenAgainSection(
+    albums: List<HomeAlbumShelfItem>,
+    currentAudioId: Long?,
+    strings: Strings,
+    onPlayAlbum: (List<AudioFile>) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        HomeSectionHeader(
+            icon = Icons.Rounded.Replay,
+            title = strings.get("listen_again"),
+            tint = MaterialTheme.colorScheme.primary
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            items(albums, key = { it.key }) { album ->
+                HomeAlbumCard(
+                    album = album,
+                    isCurrent = currentAudioId != null && album.songs.any { it.id == currentAudioId },
+                    countLabel = "${album.songs.size} ${strings.get("songs")}",
+                    onClick = { onPlayAlbum(album.songs) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeAlbumCard(
+    album: HomeAlbumShelfItem,
+    isCurrent: Boolean,
+    countLabel: String,
+    onClick: () -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val reducedMotion = LocalReducedMotion.current
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && !reducedMotion) 0.955f else 1f,
+        animationSpec = if (reducedMotion) tween(0) else BeatBoxMotion.Snappy,
+        label = "home_album_press"
+    )
+    val primary = MaterialTheme.colorScheme.primary
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val shape = RoundedCornerShape(20.dp)
+
+    Column(
+        modifier = Modifier
+            .width(150.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(shape)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
+        ) {
+            AlbumArtImage(album.coverSong, Modifier.fillMaxSize(), isHQ = true)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(8.dp)
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(primary),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(8.dp)
+                    .clip(RoundedCornerShape(percent = 50))
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .padding(horizontal = 7.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = countLabel,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    maxLines = 1
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = album.title,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (isCurrent) primary else onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = album.artist,
             fontSize = 11.sp,
             color = onSurface.copy(alpha = 0.55f),
             maxLines = 1,

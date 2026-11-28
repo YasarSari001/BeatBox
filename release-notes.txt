@@ -1,4 +1,5 @@
-BeatBox 3.9.8
-• Android APK artık release derlemesi: R8 küçültmesi ve kaynak eleme açık, debuggable kapalı; indirilen paket 25 MB yerine 4,4 MB
-• Alt navigasyon ikonları yenilendi: seçili sekmenin ikonu ışıklı dairesel bir rozet içinde duruyor, kayan gösterge cam geçişli bir yüzey ve ince ışık kenarıyla çiziliyor
-• İkon ve rozet geçişleri yumuşak yaylarla ilerliyor; sistemde "animasyonları kaldır" açıkken ya da performans modu etkinken animasyonsuz uygulanıyor
+BeatBox 3.9.9
+• Ana sayfaya "Yeniden dinleyin" rafı eklendi: son dinlediğiniz albümler kapaklarıyla listeleniyor, karta dokununca albüm baştan çalınıyor
+• Eksik albüm adları da otomatik tamamlanıyor: çevrim içi kaynaklardan (Deezer/iTunes) bulunan albüm adı yalnızca boş alanlara yazılıyor, mevcut etiketler hiçbir zaman ezilmiyor
+• Albüm adı da sanatçı ve kapak gibi önbelleğe alınıyor; çevrimdışıyken de korunuyor
+• "Yeniden dinleyin" kartları basınca yumuşakça küçülüyor; sistemde "animasyonları kaldır" açıkken ya da performans modu etkinken animasyonsuz uygulanıyor

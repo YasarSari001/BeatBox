@@ -81,10 +81,14 @@ object SongMetadataRepository {
             val cachedArtist = prefs.getString("artist_$key", null)
             val cachedArt = prefs.getString("art_$key", null)
                 ?.takeIf { it.isNotBlank() && File(it).exists() }
+            val cachedAlbum = prefs.getString("album_$key", null)
 
             var updated = song
             if (SongMetadataMatcher.isUnknownArtist(song.artist) && !cachedArtist.isNullOrBlank()) {
                 updated = updated.copy(artist = cachedArtist)
+            }
+            if (SongMetadataMatcher.isMissingAlbum(song.albumName) && !cachedAlbum.isNullOrBlank()) {
+                updated = updated.copy(albumName = cachedAlbum)
             }
             if (cachedArt != null) {
                 updated = updated.copy(artworkPath = cachedArt)
@@ -95,42 +99,63 @@ object SongMetadataRepository {
     }
 
     /**
-     * Çözülen sanatçı ve kapağı yalnızca eksik alanlara uygular. Mevcut bir
-     * sanatçı adı veya yerel kapak asla ezilmez.
+     * Çözülen sanatçı, albüm ve kapağı yalnızca eksik alanlara uygular. Mevcut
+     * bir sanatçı adı, albüm adı veya yerel kapak asla ezilmez.
      */
     fun applyResolved(
         songs: List<AudioFile>,
         id: Long,
         artist: String,
-        artworkPath: String?
+        artworkPath: String?,
+        album: String? = null
     ): List<AudioFile> = songs.map { song ->
         if (song.id != id) {
             song
         } else {
             song.copy(
                 artist = if (SongMetadataMatcher.isUnknownArtist(song.artist)) artist else song.artist,
-                artworkPath = song.artworkPath ?: artworkPath
+                artworkPath = song.artworkPath ?: artworkPath,
+                albumName = if (SongMetadataMatcher.isMissingAlbum(song.albumName)) {
+                    album?.takeIf { it.isNotBlank() } ?: song.albumName
+                } else {
+                    song.albumName
+                }
             )
         }
     }
 
     /**
-     * Sanatçısı bilinmeyen şarkılar için çevrim içi arama yapar. Bulunan
-     * sanatçı ve kapak [onResolved] ile ana iş parçacığında bildirilir.
+     * Sanatçısı veya albümü eksik şarkılar için çevrim içi arama yapar. Bulunan
+     * sanatçı, albüm ve kapak [onResolved] ile ana iş parçacığında bildirilir.
      */
-    suspend fun enrichUnknownArtists(
+    suspend fun enrichMissing(
         context: Context,
         songs: List<AudioFile>,
-        onResolved: suspend (id: Long, artist: String, artworkPath: String?) -> Unit
+        onResolved: suspend (
+            id: Long,
+            artist: String,
+            artworkPath: String?,
+            album: String?
+        ) -> Unit
     ) {
         if (!isEnabled(context)) return
         val prefs = preferences(context)
         val now = System.currentTimeMillis()
 
+        // Albümü bilinen şarkılarda yalnızca sanatçı, sanatçısı bilinen
+        // şarkılarda yalnızca albüm aranır; eksik olmayan alan için istek
+        // yapılmaz, aynı şarkı önbellekte varsa hiç ağ araması yapılmaz.
         val targets = songs.filter { song ->
-            if (!SongMetadataMatcher.isUnknownArtist(song.artist)) return@filter false
+            val needsArtist = SongMetadataMatcher.isUnknownArtist(song.artist)
+            val needsAlbum = SongMetadataMatcher.isMissingAlbum(song.albumName)
+            if (!needsArtist && !needsAlbum) return@filter false
+
             val key = cacheKey(song)
-            if (!prefs.getString("artist_$key", null).isNullOrBlank()) return@filter false
+            val hasCachedArtist = !prefs.getString("artist_$key", null).isNullOrBlank()
+            val hasCachedAlbum = !prefs.getString("album_$key", null).isNullOrBlank()
+            if ((!needsArtist || hasCachedArtist) && (!needsAlbum || hasCachedAlbum)) {
+                return@filter false
+            }
             now - prefs.getLong("artist_miss_$key", 0L) > MISS_TTL_MS
         }
         if (targets.isEmpty()) return
@@ -145,7 +170,11 @@ object SongMetadataRepository {
                         artistSemaphore.withPermit {
                             // Deezer'ın hız sınırına nazik davran.
                             delay(120)
-                            val result = SongMetadataProvider.search(song.title, null)
+                            // Bilinen sanatçı sorguya eklenir; albümü eksik
+                            // şarkılarda eşleşme isabeti belirgin artar.
+                            val knownArtist = song.artist
+                                .takeUnless { SongMetadataMatcher.isUnknownArtist(it) }
+                            val result = SongMetadataProvider.search(song.title, knownArtist)
                             val candidates = result.getOrNull()
                             if (candidates == null) {
                                 Log.w("SongMetadata", "Sanatçı araması başarısız: ${song.title}")
@@ -154,7 +183,7 @@ object SongMetadataRepository {
 
                             val match = SongMetadataMatcher.pickBest(
                                 queryTitle = song.title,
-                                queryArtist = null,
+                                queryArtist = knownArtist,
                                 queryDurationMs = song.duration,
                                 candidates = candidates
                             )
@@ -164,6 +193,9 @@ object SongMetadataRepository {
                             }
 
                             prefs.edit { putString("artist_$key", match.artist) }
+                            match.album?.takeIf { it.isNotBlank() }?.let { album ->
+                                prefs.edit { putString("album_$key", album) }
+                            }
                             val artworkPath = resolveArtworkForMatch(
                                 context = context,
                                 audio = song,
@@ -172,7 +204,7 @@ object SongMetadataRepository {
                                 prefs = prefs
                             )
                             withContext(Dispatchers.Main) {
-                                onResolved(song.id, match.artist, artworkPath)
+                                onResolved(song.id, match.artist, artworkPath, match.album)
                             }
                         }
                     } finally {

@@ -96,7 +96,9 @@ fun HomeScreen(
             val recentlyAdded = allAudioList
                 .sortedByDescending { it.dateAdded }
                 .take(6)
-            val recentlyPlayed = run {
+            // Dinleme geçmişi en yeniden eskiye sıralıdır; "Yeniden dinleyin"
+            // rafı aynı geçmişten albüm bazında gruplanır.
+            val history = run {
                 val byId = allAudioList.associateBy { it.id }
                 prefs.getString("stats_history", "")
                     .orEmpty()
@@ -105,19 +107,41 @@ fun HomeScreen(
                     .mapNotNull { it.trim().toLongOrNull() }
                     .mapNotNull { byId[it] }
                     .distinctBy { it.id }
-                    .take(8)
                     .toList()
             }
+            val recentlyPlayed = history.take(8)
+            val listenAgain = history
+                .groupBy { song ->
+                    val album = song.albumName
+                        ?.takeIf { it.isNotBlank() && !it.equals("<unknown>", ignoreCase = true) }
+                        ?: song.folderName
+                    album.ifBlank { strings.get("unknown_album") }
+                }
+                .entries
+                .take(8)
+                .map { (album, songs) ->
+                    val first = songs.first()
+                    HomeAlbumShelfItem(
+                        key = album,
+                        title = album,
+                        artist = first.albumArtist
+                            ?.takeIf { it.isNotBlank() && !it.equals("<unknown>", ignoreCase = true) }
+                            ?: first.artist,
+                        coverSong = songs.maxByOrNull { it.artworkPath != null } ?: first,
+                        songs = songs
+                    )
+                }
             val artists = groupSongsByArtist(allAudioList, strings.get("unknown_artist"))
                 .entries
                 .sortedByDescending { it.value.size }
                 .take(12)
-            HomeSections(top, recentlyAdded, recentlyPlayed, artists)
+            HomeSections(top, recentlyAdded, recentlyPlayed, listenAgain, artists)
         }
     }
     val topSongs = sections.topSongs
     val recentlyAdded = sections.recentlyAdded
     val recentlyPlayed = sections.recentlyPlayed
+    val listenAgain = sections.listenAgain
     val artists = sections.artists
 
     val totalMinutes = remember(prefs, currentAudioId) {
@@ -156,6 +180,17 @@ fun HomeScreen(
                     songCount = allAudioList.size,
                     strings = strings
                 )
+            }
+
+            if (listenAgain.isNotEmpty()) {
+                item(key = "listen_again") {
+                    HomeListenAgainSection(
+                        albums = listenAgain,
+                        currentAudioId = currentAudioId,
+                        strings = strings,
+                        onPlayAlbum = onPlayArtist
+                    )
+                }
             }
 
             if (topSongs.isNotEmpty()) {
@@ -232,9 +267,10 @@ private data class HomeSections(
     val topSongs: List<AudioFile>,
     val recentlyAdded: List<AudioFile>,
     val recentlyPlayed: List<AudioFile>,
+    val listenAgain: List<HomeAlbumShelfItem>,
     val artists: List<Map.Entry<String, List<AudioFile>>>
 ) {
     companion object {
-        val EMPTY = HomeSections(emptyList(), emptyList(), emptyList(), emptyList())
+        val EMPTY = HomeSections(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
     }
 }

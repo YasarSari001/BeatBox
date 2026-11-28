@@ -82,7 +82,7 @@ class LibraryState(
                 songs = cached.songs
                 folders = cached.folders
                 isLoading = false
-                enrichUnknownArtists()
+                enrichMissing()
                 return
             }
         }
@@ -128,7 +128,7 @@ class LibraryState(
                 }
 
                 startDisplayMetadataPass(enriched, scannedFolders, selected, minDuration)
-                enrichUnknownArtists()
+                enrichMissing()
             } finally {
                 isRefreshing = false
             }
@@ -148,13 +148,23 @@ class LibraryState(
         }
     }
 
-    private fun enrichUnknownArtists() {
+    /**
+     * Sanatçısı veya albümü eksik şarkıları çevrim içi kaynaklardan tamamlar.
+     * Her sonuç geldiğinde yalnızca ilgili şarkı güncellenir.
+     */
+    private fun enrichMissing() {
         // Aday filtreleme binlerce SharedPreferences anahtarını okur; bu iş
         // arka planda yapılır, sonuç ana iş parçacığında state'e yazılır.
         scope.launch(Dispatchers.IO) {
-            SongMetadataRepository.enrichUnknownArtists(context, songs) { id, artist, artworkPath ->
-               withContext(Dispatchers.Main) {
-                    songs = SongMetadataRepository.applyResolved(songs, id, artist, artworkPath)
+            SongMetadataRepository.enrichMissing(context, songs) { id, artist, artworkPath, album ->
+                withContext(Dispatchers.Main) {
+                    songs = SongMetadataRepository.applyResolved(
+                        songs = songs,
+                        id = id,
+                        artist = artist,
+                        artworkPath = artworkPath,
+                        album = album
+                    )
                 }
             }
         }

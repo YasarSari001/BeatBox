@@ -16,7 +16,9 @@ data class SongMetadataCandidate(
     val artist: String,
     val durationSeconds: Int,
     val artworkUrl: String? = null,
-    val source: String = ""
+    val source: String = "",
+    /** Adayın albüm adı; bilinmiyorsa null. */
+    val album: String? = null
 )
 
 object SongMetadataMatcher {
@@ -34,6 +36,12 @@ object SongMetadataMatcher {
         if (artist == null) return true
         return unknownArtists.contains(artist.trim().lowercase(Locale.ROOT))
     }
+
+    /**
+     * Albüm adı eksik mi? MediaStore albümü boş, null veya "<unknown>" olarak
+     * döndürebilir; üç durumda da çevrim içi adla doldurulabilir.
+     */
+    fun isMissingAlbum(album: String?): Boolean = isUnknownArtist(album)
 
     /**
      * Karşılaştırma için metni sadeleştirir: küçük harf, Türkçe karakterlerin
