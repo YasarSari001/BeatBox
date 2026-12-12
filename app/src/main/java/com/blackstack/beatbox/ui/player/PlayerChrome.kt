@@ -43,6 +43,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Nightlight
 import androidx.compose.material.icons.rounded.Pause
@@ -267,6 +268,7 @@ internal fun PlayerTrackInfo(
     strings: Strings,
     onToggleFav: () -> Unit,
     onShare: () -> Unit,
+    onShareCard: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val artistLabel = audio.artist
@@ -307,6 +309,14 @@ internal fun PlayerTrackInfo(
                 Color.White.copy(alpha = 0.10f)
             }
         )
+        if (onShareCard != null) {
+            Spacer(Modifier.width(8.dp))
+            PlayerScaleIconButton(
+                icon = Icons.Rounded.Image,
+                contentDescription = strings.get("share_card_title"),
+                onClick = onShareCard
+            )
+        }
         Spacer(Modifier.width(8.dp))
         PlayerScaleIconButton(
             icon = Icons.Rounded.Share,

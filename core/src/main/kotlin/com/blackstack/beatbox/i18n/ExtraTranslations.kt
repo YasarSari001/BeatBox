@@ -1084,6 +1084,77 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
     "seek_position" to mapOf(
         "en" to "Playback position", "tr" to "Çalma konumu"
     ),
+    "share_card_title" to mapOf(
+        "en" to "Lyric card", "tr" to "Söz kartı"
+    ),
+    "share_card_template" to mapOf(
+        "en" to "Template", "tr" to "Şablon"
+    ),
+    "share_card_select_lines" to mapOf(
+        "en" to "Pick up to %d lines for the card", "tr" to "Kart için en fazla %d söz seç"
+    ),
+    "share_format_post" to mapOf(
+        "en" to "Post 4:5", "tr" to "Gönderi 4:5"
+    ),
+    "share_format_story" to mapOf(
+        "en" to "Story 9:16", "tr" to "Story 9:16"
+    ),
+    "share_card_save" to mapOf(
+        "en" to "Save", "tr" to "Kaydet"
+    ),
+    "share_card_saved" to mapOf(
+        "en" to "Card saved to the gallery.", "tr" to "Kart galeriye kaydedildi."
+    ),
+    "share_card_save_failed" to mapOf(
+        "en" to "Could not save the card. Share it instead.",
+        "tr" to "Kart kaydedilemedi. Paylaşmayı dene."
+    ),
+    "share_card_instagram" to mapOf(
+        "en" to "Instagram story", "tr" to "Instagram story"
+    ),
+    "share_card_video" to mapOf(
+        "en" to "Create song video", "tr" to "Söz videosu oluştur"
+    ),
+    "share_card_video_working" to mapOf(
+        "en" to "Preparing video… %s", "tr" to "Video hazırlanıyor… %s"
+    ),
+    "share_card_video_share" to mapOf(
+        "en" to "Share video", "tr" to "Videoyu paylaş"
+    ),
+    "share_card_video_failed" to mapOf(
+        "en" to "Could not create the video.", "tr" to "Video oluşturulamadı."
+    ),
+    "share_card_video_codec_failed" to mapOf(
+        "en" to "The video encoder on this device did not work. Try this card as an image instead.",
+        "tr" to "Bu cihazdaki video kodlayıcı çalışmadı. Kartı görsel olarak paylaşmayı dene."
+    ),
+    "share_card_video_hint" to mapOf(
+        "en" to "Lyrics follow the song. The video is silent; add music in the app you share to.",
+        "tr" to "Sözler şarkıyla senkron akar. Video sessizdir; paylaştığın uygulamada müzik ekleyebilirsin."
+    ),
+    "share_card_no_lyrics" to mapOf(
+        "en" to "No lyrics for this song. The card shows the song info.",
+        "tr" to "Bu şarkı için söz yok. Kart şarkı bilgisiyle oluşturulur."
+    ),
+    "share_card_action" to mapOf(
+        "en" to "Share", "tr" to "Paylaş"
+    ),
+    "share_card_share_failed" to mapOf(
+        "en" to "Could not share the card. Try again.",
+        "tr" to "Kart paylaşılamadı. Tekrar dene."
+    ),
+    "card_template_aurora" to mapOf(
+        "en" to "Aurora", "tr" to "Aurora"
+    ),
+    "card_template_night" to mapOf(
+        "en" to "Night", "tr" to "Gece"
+    ),
+    "card_template_paper" to mapOf(
+        "en" to "Paper", "tr" to "Kağıt"
+    ),
+    "card_template_vinyl" to mapOf(
+        "en" to "Cover", "tr" to "Kapak"
+    ),
     "update_error_title" to mapOf(
         "en" to "Update could not be installed", "tr" to "Güncelleme kurulamadı",
         "es" to "No se pudo instalar la actualización",

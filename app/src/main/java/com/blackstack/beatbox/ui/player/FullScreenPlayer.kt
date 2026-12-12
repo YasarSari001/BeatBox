@@ -59,7 +59,10 @@ import kotlin.math.roundToInt
 import com.blackstack.beatbox.ui.components.AlbumArtImage
 import com.blackstack.beatbox.lyrics.LyricsDatabase
 import com.blackstack.beatbox.lyrics.LyricsProvider
+import com.blackstack.beatbox.lyrics.LyricsState
 import com.blackstack.beatbox.ui.lyrics.LyricsScreen
+import com.blackstack.beatbox.ui.lyrics.LyricsShareCardSheet
+import com.blackstack.beatbox.ui.lyrics.ShareCardLine
 import com.blackstack.beatbox.lyrics.LyricsViewModel
 import com.blackstack.beatbox.ui.components.MusicVisualizer
 import com.blackstack.beatbox.ui.components.VisualizerState
@@ -113,6 +116,7 @@ fun FullScreenPlayer(
     var showQueueSheet by remember { mutableStateOf(false) }
     var showVolumeControl by remember { mutableStateOf(false) }
     var showSongInfoDialog by remember { mutableStateOf(false) }
+    var showShareCard by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
     var showSpeedDialog by remember { mutableStateOf(false) }
 
@@ -245,6 +249,12 @@ fun FullScreenPlayer(
 
     DisposableEffect(Unit) {
         onDispose { player.musicService?.removeLyricsPositionCallback() }
+    }
+
+    // Söz kartı oynatıcıdan da açılır; sözler o an yüklü değilse getirilir.
+    val lyricsState by lyricsViewModel.lyricsState.collectAsState()
+    LaunchedEffect(showShareCard) {
+        if (showShareCard) lyricsViewModel.loadLyrics(a)
     }
 
     val shareSong: () -> Unit = {
@@ -433,7 +443,8 @@ fun FullScreenPlayer(
                 isFav = isFav,
                 strings = strings,
                 onToggleFav = onToggleFav,
-                onShare = shareSong
+                onShare = shareSong,
+                onShareCard = { showShareCard = true }
             )
 
             Spacer(Modifier.height(2.dp))
@@ -538,6 +549,20 @@ fun FullScreenPlayer(
                 onPlayPause = onPlayPause,
                 onNext = onNext,
                 onPrev = onPrev
+            )
+        }
+
+        if (showShareCard) {
+            val cardLines = (lyricsState as? LyricsState.Success)
+                ?.lyrics?.lines
+                ?.map { ShareCardLine(text = it.text, startMs = it.timestampMs) }
+                .orEmpty()
+            LyricsShareCardSheet(
+                audio = a,
+                lines = cardLines,
+                initialLineIndex = 0,
+                strings = strings,
+                onDismiss = { showShareCard = false }
             )
         }
 

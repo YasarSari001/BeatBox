@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.AlertDialog
@@ -155,6 +156,7 @@ fun LyricsScreen(
     }
     var lyricsPrefs by remember { mutableStateOf(LyricsPreferences.load(prefs)) }
     var showOptions by remember { mutableStateOf(false) }
+    var showShareCard by remember { mutableStateOf(false) }
     val dragOffset = remember { Animatable(0f) }
     val dismissThreshold = with(density) { 120.dp.toPx() }
 
@@ -434,6 +436,20 @@ fun LyricsScreen(
         }
     }
 
+    if (showShareCard) {
+        val lyricLines = (lyricsState as? LyricsState.Success)
+            ?.lyrics?.lines
+            ?.map { ShareCardLine(text = it.text, startMs = it.timestampMs) }
+            .orEmpty()
+        LyricsShareCardSheet(
+            audio = audio,
+            lines = lyricLines,
+            initialLineIndex = currentLineIndex,
+            strings = strings,
+            onDismiss = { showShareCard = false }
+        )
+    }
+
     if (showOptions) {
         LyricsOptionsSheet(
             strings = strings,
@@ -453,6 +469,10 @@ fun LyricsScreen(
                     Toast.makeText(ctx, strings.get("lyrics_copied"), Toast.LENGTH_SHORT).show()
                 }
                 showOptions = false
+            },
+            onShareCard = {
+                showOptions = false
+                showShareCard = true
             },
             onDismiss = { showOptions = false }
         )
@@ -823,6 +843,7 @@ private fun LyricsOptionsSheet(
     onPrefsChange: (LyricsPreferences) -> Unit,
     onReload: () -> Unit,
     onCopy: () -> Unit,
+    onShareCard: () -> Unit,
     onDismiss: () -> Unit
 ) {
     ModalBottomSheet(
@@ -969,6 +990,18 @@ private fun LyricsOptionsSheet(
                     Spacer(Modifier.width(6.dp))
                     Text(strings.get("lyrics_copy"), fontSize = 12.sp, maxLines = 1)
                 }
+            }
+            OutlinedButton(
+                onClick = onShareCard,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Share,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(strings.get("share_card_title"), fontSize = 12.sp, maxLines = 1)
             }
         }
     }

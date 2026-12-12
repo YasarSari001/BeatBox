@@ -1,5 +1,6 @@
-BeatBox 3.9.11
-• Güncelleme diyaloğu artık her sürüm için yalnızca bir kez gösteriliyor; uygulamayı her açışta tekrar çıkmıyor
-• İndirme başladığında sürüm kaydediliyor; indirme ya da kurulum ekranından dönünce diyalog geri gelmiyor
-• İndirme sürerken ekran dönerse ya da uygulama kapanırsa, uygulama yeniden açıldığında indirme durumu denetleniyor ve kurulum ekranı kendiliğinden açılıyor
-• İndirme veya kurulum başarısız olursa sessiz kalınmıyor: nedeni açık bir mesajla gösteriliyor, bilinmeyen kaynak izni eksikse izin ekranına yönlendiriliyor
+BeatBox 3.9.12
+• Yeni söz kartı: seçtiğin söz satırlarını dört şablonla (Aurora, Gece, Kağıt, Kapak) paylaşabilirsin
+• Gönderi (4:5) ve story (9:16) biçimleri; kartı galeriye kaydedebilir ya da doğrudan Instagram story'ye gönderebilirsin
+• Şarkı sözleriyle senkron, sessiz bir söz videosu oluşturup paylaşabilirsin; müziği paylaştığın uygulamada eklersin
+• Söz kartı hem sözler ekranındaki menüden hem tam ekran oynatıcıdan açılır
+• Video hazırlanırken ilerleme gösterilir; kodlayıcı hata verirse nedeni açık bir mesajla yazılır ve tekrar deneyebilirsin

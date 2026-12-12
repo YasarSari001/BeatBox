@@ -1,6 +1,6 @@
 {
-  "versionCode": 23,
-  "versionName": "3.9.11",
+  "versionCode": 24,
+  "versionName": "3.9.12",
   "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox.apk",
-  "changelog": "BeatBox 3.9.11\n• Güncelleme diyaloğu artık her sürüm için yalnızca bir kez gösteriliyor; uygulamayı her açışta tekrar çıkmıyor\n• İndirme başladığında sürüm kaydediliyor; indirme ya da kurulum ekranından dönünce diyalog geri gelmiyor\n• İndirme sürerken ekran dönerse ya da uygulama kapanırsa, uygulama yeniden açıldığında indirme durumu denetleniyor ve kurulum ekranı kendiliğinden açılıyor\n• İndirme veya kurulum başarısız olursa sessiz kalınmıyor: nedeni açık bir mesajla gösteriliyor, bilinmeyen kaynak izni eksikse izin ekranına yönlendiriliyor"
+  "changelog": "BeatBox 3.9.12\n• Yeni söz kartı: seçtiğin söz satırlarını dört şablonla (Aurora, Gece, Kağıt, Kapak) paylaşabilirsin\n• Gönderi (4:5) ve story (9:16) biçimleri; kartı galeriye kaydedebilir ya da doğrudan Instagram story'ye gönderebilirsin\n• Şarkı sözleriyle senkron, sessiz bir söz videosu oluşturup paylaşabilirsin; müziği paylaştığın uygulamada eklersin\n• Söz kartı hem sözler ekranındaki menüden hem tam ekran oynatıcıdan açılır\n• Video hazırlanırken ilerleme gösterilir; kodlayıcı hata verirse nedeni açık bir mesajla yazılır ve tekrar deneyebilirsin"
 }
