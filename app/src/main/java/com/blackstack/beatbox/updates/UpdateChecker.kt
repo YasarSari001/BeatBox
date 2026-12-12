@@ -165,11 +165,35 @@ object UpdateChecker {
  */
 object UpdateInstaller {
 
-    fun downloadAndInstall(activity: Activity, info: UpdateInfo) {
+    // İndirme kaydı tercihlere yazılır: ekran dönerse ya da süreç ölürse
+    // indirme kaybolmaz ve uygulama öne geldiğinde durum denetlenebilir.
+    private const val PREF_DOWNLOAD_ID = "update_download_id"
+    private const val PREF_DOWNLOAD_VERSION = "update_download_version"
+    private const val PREF_DOWNLOAD_FILE = "update_download_file"
+
+    /** DownloadManager'da kayıt bulunamadı. */
+    private const val DOWNLOAD_MISSING = -1
+
+    private fun prefs(activity: Activity) =
+        activity.getSharedPreferences("BeatBoxSettings", Context.MODE_PRIVATE)
+
+    private fun clearPending(activity: Activity) {
+        prefs(activity).edit()
+            .remove(PREF_DOWNLOAD_ID)
+            .remove(PREF_DOWNLOAD_VERSION)
+            .remove(PREF_DOWNLOAD_FILE)
+            .apply()
+    }
+
+    /**
+     * APK'yı indirir ve yükleyiciyi açar. Her başarısızlık [onError] ile
+     * açık metin olarak bildirilir; sessiz kalınmaz.
+     */
+    fun downloadAndInstall(activity: Activity, info: UpdateInfo, onError: (String) -> Unit) {
         val strings = Strings(appLanguageOf(activity))
 
         if (!activity.packageManager.canRequestPackageInstalls()) {
-            Toast.makeText(activity, strings.get("update_install_permission"), Toast.LENGTH_LONG).show()
+            onError(strings.get("update_install_permission"))
             runCatching {
                 activity.startActivity(
                     Intent(
@@ -183,10 +207,6 @@ object UpdateInstaller {
 
         val manager = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val fileName = "BeatBox-${info.versionName}.apk"
-        val file = File(
-            activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
-            fileName
-        )
         val request = DownloadManager.Request(Uri.parse(info.apkUrl))
             .setTitle("BeatBox ${info.versionName}")
             .setMimeType(APK_MIME)
@@ -200,50 +220,27 @@ object UpdateInstaller {
         val downloadId = try {
             manager.enqueue(request)
         } catch (e: Exception) {
-            Toast.makeText(activity, strings.get("update_install_failed"), Toast.LENGTH_LONG).show()
+            Log.w("UpdateChecker", "download enqueue failed", e)
+            onError(strings.get("update_install_failed"))
             return
         }
+        // Süreç ölürse ya da ekran dönerse indirme kaydı tercihlerden bulunur.
+        prefs(activity).edit()
+            .putLong(PREF_DOWNLOAD_ID, downloadId)
+            .putInt(PREF_DOWNLOAD_VERSION, info.versionCode)
+            .putString(PREF_DOWNLOAD_FILE, fileName)
+            .apply()
+
         Toast.makeText(activity, strings.get("update_downloading"), Toast.LENGTH_SHORT).show()
 
+        // Uygulama öndeyken indirme bitince kurulum hemen açılır. Bu alıcı
+        // kaybolursa (ekran dönmesi, süreç ölümü) aynı işi uygulama öne
+        // geldiğinde [checkPendingDownload] yapar.
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 if (intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) != downloadId) return
                 runCatching { context.unregisterReceiver(this) }
-
-                // İndirme gerçekten tamamlandı mı? Hata olduysa sessiz kalma.
-                val successful = runCatching {
-                    manager.query(DownloadManager.Query().setFilterById(downloadId))?.use { cursor ->
-                        if (cursor.moveToFirst()) {
-                            cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) ==
-                                DownloadManager.STATUS_SUCCESSFUL
-                        } else false
-                    } ?: false
-                }.getOrDefault(false)
-
-                val uri = if (successful) {
-                    runCatching {
-                        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                    }.getOrElse { manager.getUriForDownloadedFile(downloadId) }
-                } else null
-
-                if (uri == null) {
-                    Toast.makeText(
-                        context,
-                        strings.get("update_install_failed"),
-                        Toast.LENGTH_LONG
-                    ).show()
-                    return
-                }
-
-                val install = Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(uri, APK_MIME)
-                    clipData = ClipData.newRawUri(null, uri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                val opened = runCatching { context.startActivity(install) }.isSuccess
-                if (!opened) {
-                    Toast.makeText(context, strings.get("update_install_failed"), Toast.LENGTH_LONG).show()
-                }
+                checkPendingDownload(activity, onError)
             }
         }
         ContextCompat.registerReceiver(
@@ -252,6 +249,90 @@ object UpdateInstaller {
             IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
             ContextCompat.RECEIVER_EXPORTED
         )
+    }
+
+    /**
+     * Kayıtlı bir güncelleme indirmesi varsa durumunu denetler:
+     * tamamlandıysa kurulum ekranını açar, başarısızsa açık hata verir.
+     * Sürüyor ise bir şey yapmaz.
+     *
+     * Uygulama her öne geldiğinde çağrılır; bu sayede ekran dönmesi ya da
+     * süreç ölümü kurulumun açılmasını engellemez.
+     */
+    fun checkPendingDownload(activity: Activity, onError: (String) -> Unit) {
+        val prefs = prefs(activity)
+        val downloadId = prefs.getLong(PREF_DOWNLOAD_ID, -1L)
+        if (downloadId <= 0L) return
+
+        val targetVersion = prefs.getInt(PREF_DOWNLOAD_VERSION, 0)
+        // Güncelleme zaten kurulduysa kurulum ekranı yeniden açılmaz.
+        if (targetVersion in 1..BuildConfig.VERSION_CODE) {
+            clearPending(activity)
+            return
+        }
+
+        val manager = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val status = runCatching {
+            manager.query(DownloadManager.Query().setFilterById(downloadId))?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                } else {
+                    DOWNLOAD_MISSING
+                }
+            } ?: DOWNLOAD_MISSING
+        }.getOrDefault(DOWNLOAD_MISSING)
+
+        when (status) {
+            DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PENDING -> Unit
+            DownloadManager.STATUS_SUCCESSFUL -> {
+                val fileName = prefs.getString(PREF_DOWNLOAD_FILE, null)
+                // Kayıt önce silinir: kurulum açılırken tekrar tekrar
+                // açılmaya çalışılmaz.
+                clearPending(activity)
+                openInstaller(activity, downloadId, fileName, onError)
+            }
+            else -> {
+                clearPending(activity)
+                onError(Strings(appLanguageOf(activity)).get("update_download_failed"))
+            }
+        }
+    }
+
+    /** İndirilen APK'yı paket yükleyiciye açar; açılamazsa hata bildirir. */
+    private fun openInstaller(
+        activity: Activity,
+        downloadId: Long,
+        fileName: String?,
+        onError: (String) -> Unit,
+    ) {
+        val strings = Strings(appLanguageOf(activity))
+        val manager = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val file = fileName?.let {
+            File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), it)
+        }
+        val uri = file?.takeIf { it.exists() }?.let { downloaded ->
+            runCatching {
+                FileProvider.getUriForFile(
+                    activity,
+                    "${activity.packageName}.fileprovider",
+                    downloaded
+                )
+            }.getOrNull()
+        } ?: runCatching { manager.getUriForDownloadedFile(downloadId) }.getOrNull()
+
+        if (uri == null) {
+            onError(strings.get("update_install_failed"))
+            return
+        }
+
+        val install = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, APK_MIME)
+            clipData = ClipData.newRawUri(null, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (runCatching { activity.startActivity(install) }.isFailure) {
+            onError(strings.get("update_install_failed"))
+        }
     }
 
     private const val APK_MIME = "application/vnd.android.package-archive"

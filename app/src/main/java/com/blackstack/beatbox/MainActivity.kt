@@ -52,6 +52,7 @@ import com.blackstack.beatbox.playback.PlaybackErrorState
 import com.blackstack.beatbox.i18n.appLanguageOf
 import com.blackstack.beatbox.playback.trimImageCaches
 import com.blackstack.beatbox.ui.components.UpdateDialog
+import com.blackstack.beatbox.ui.components.UpdateErrorDialog
 import com.blackstack.beatbox.updates.UpdateChecker
 import com.blackstack.beatbox.updates.UpdateInfo
 import com.blackstack.beatbox.updates.UpdateInstaller
@@ -64,6 +65,8 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     var isPlaying = mutableStateOf(false)
     /** GitHub'daki update.json yeni sürüm bildirdiğinde dolar. */
     var pendingUpdate by mutableStateOf<UpdateInfo?>(null)
+    /** İndirme/kurulum hatası; doluysa neden açık bir diyalogla gösterilir. */
+    var updateError by mutableStateOf<String?>(null)
     /** Aynı anda birden fazla güncelleme isteği gitmesini engeller. */
     private var updateCheckRunning = false
 
@@ -245,20 +248,24 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     }
 
     /**
-     * Uygulama her açıldığında ve her öne geldiğinde GitHub'daki update.json
-     * okunur; kullanıcı "Sonra" dediyse o sürüm atlanır.
+     * Uygulama her öne geldiğinde GitHub'daki update.json okunur. Diyalog her
+     * sürüm için yalnızca bir kez gösterilir: sürüm numarası gösterilirken
+     * `update_notified_version` anahtarına yazılır, böylece açılışta tekrar
+     * açılmaz. "Sonra" ile atlanan sürüm ayrıca `update_skipped_version`
+     * anahtarında tutulur (eski kurulumlar için).
      */
     private fun checkForUpdates() {
-        if (updateCheckRunning || pendingUpdate != null) return
+        if (updateCheckRunning || pendingUpdate != null || updateError != null) return
         updateCheckRunning = true
         lifecycleScope.launch {
             val info = UpdateChecker.fetch()
             updateCheckRunning = false
-            if (info != null && UpdateChecker.isNewer(info) &&
-                info.versionCode != prefs.getInt("update_skipped_version", 0)
-            ) {
-                pendingUpdate = info
-            }
+            if (info == null || !UpdateChecker.isNewer(info)) return@launch
+            // Bu sürüm daha önce bildirildi: diyalog yeniden açılmaz.
+            if (info.versionCode <= prefs.getInt("update_notified_version", 0)) return@launch
+            if (info.versionCode == prefs.getInt("update_skipped_version", 0)) return@launch
+            prefs.edit { putInt("update_notified_version", info.versionCode) }
+            pendingUpdate = info
         }
     }
 
@@ -274,7 +281,12 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             updateCheckRunning = false
             when (result) {
                 is UpdateChecker.CheckResult.Available -> {
-                    prefs.edit { remove("update_skipped_version") }
+                    prefs.edit {
+                        remove("update_skipped_version")
+                        // Elle kontrol edilen sürüm de bildirilmiş sayılır.
+                        putInt("update_notified_version", result.info.versionCode)
+                    }
+                    updateError = null
                     pendingUpdate = result.info
                 }
                 UpdateChecker.CheckResult.UpToDate ->
@@ -295,7 +307,15 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
     private fun skipUpdate(info: UpdateInfo) {
         pendingUpdate = null
-        prefs.edit { putInt("update_skipped_version", info.versionCode) }
+        prefs.edit {
+            putInt("update_skipped_version", info.versionCode)
+            putInt("update_notified_version", info.versionCode)
+        }
+    }
+
+    /** İndirme başladığında sürümü işaretler; diyalog bir daha açılmaz. */
+    private fun markUpdateDownloaded(info: UpdateInfo) {
+        prefs.edit { putInt("update_notified_version", info.versionCode) }
     }
 
     fun setKeepScreenOn(enabled: Boolean) {
@@ -519,9 +539,24 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                         strings = s,
                         onDownload = {
                             pendingUpdate = null
-                            UpdateInstaller.downloadAndInstall(this@MainActivity, update)
+                            // İndirme başladı: sürüm kaydedilir, diyalog her
+                            // açılışta geri gelmez.
+                            markUpdateDownloaded(update)
+                            UpdateInstaller.downloadAndInstall(
+                                this@MainActivity,
+                                update
+                            ) { message -> updateError = message }
                         },
                         onDismiss = { skipUpdate(update) },
+                    )
+                }
+
+                val error = updateError
+                if (error != null) {
+                    UpdateErrorDialog(
+                        message = error,
+                        strings = s,
+                        onDismiss = { updateError = null },
                     )
                 }
             }
@@ -660,6 +695,10 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
+
+        // Yarım kalmış bir güncelleme indirmesi varsa önce o tamamlanır:
+        // kurulum ekranı açılır ya da neden açılamadığı açıkça gösterilir.
+        UpdateInstaller.checkPendingDownload(this) { message -> updateError = message }
 
         // Her öne gelişte güncelleme denetlenir (açılış da buradan geçer).
         checkForUpdates()

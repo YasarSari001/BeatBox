@@ -1,6 +1,6 @@
 {
-  "versionCode": 22,
-  "versionName": "3.9.10",
+  "versionCode": 23,
+  "versionName": "3.9.11",
   "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox.apk",
-  "changelog": "BeatBox 3.9.10\n• Ana sayfanın en üstüne \"Kaldığın yerden devam\" kartı eklendi: yarıda bıraktığınız şarkı kapağı, ilerleme halkası ve konumuyla görünüyor\n• Karta tek dokunuş şarkıyı kaydedilen saniyeden devam ettirir; kart, şarkı yüklü ve duraklatılmışken de görünür\n• Aynı şarkı iki kez görünmesin diye, devam kartı o şarkıyı gösterirken üstteki büyük kart gizlenir\n• Şarkı yüklüyken halka ve süre canlı güncellenir; yüklü değilken son kaydedilen konum gösterilir"
+  "changelog": "BeatBox 3.9.11\n• Güncelleme diyaloğu artık her sürüm için yalnızca bir kez gösteriliyor; uygulamayı her açışta tekrar çıkmıyor\n• İndirme başladığında sürüm kaydediliyor; indirme ya da kurulum ekranından dönünce diyalog geri gelmiyor\n• İndirme sürerken ekran dönerse ya da uygulama kapanırsa, uygulama yeniden açıldığında indirme durumu denetleniyor ve kurulum ekranı kendiliğinden açılıyor\n• İndirme veya kurulum başarısız olursa sessiz kalınmıyor: nedeni açık bir mesajla gösteriliyor, bilinmeyen kaynak izni eksikse izin ekranına yönlendiriliyor"
 }

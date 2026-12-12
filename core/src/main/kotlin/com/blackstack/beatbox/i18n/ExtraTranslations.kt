@@ -1083,5 +1083,32 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
     ),
     "seek_position" to mapOf(
         "en" to "Playback position", "tr" to "Çalma konumu"
+    ),
+    "update_error_title" to mapOf(
+        "en" to "Update could not be installed", "tr" to "Güncelleme kurulamadı",
+        "es" to "No se pudo instalar la actualización",
+        "fr" to "La mise à jour n'a pas pu être installée",
+        "de" to "Update konnte nicht installiert werden",
+        "it" to "Impossibile installare l'aggiornamento",
+        "pt" to "Não foi possível instalar a atualização",
+        "ru" to "Не удалось установить обновление",
+        "ja" to "アップデートをインストールできませんでした",
+        "zh" to "无法安装更新",
+        "ar" to "تعذر تثبيت التحديث",
+        "ko" to "업데이트를 설치할 수 없습니다"
+    ),
+    "update_download_failed" to mapOf(
+        "en" to "The update download failed. Check your connection and try again from Settings.",
+        "tr" to "Güncelleme indirilemedi. Bağlantını kontrol edip Ayarlar'dan tekrar dene.",
+        "es" to "La descarga de la actualización falló. Revisa tu conexión y vuelve a intentarlo desde Ajustes.",
+        "fr" to "Le téléchargement de la mise à jour a échoué. Vérifie ta connexion et réessaie depuis les Réglages.",
+        "de" to "Der Download des Updates ist fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut in den Einstellungen.",
+        "it" to "Download dell'aggiornamento non riuscito. Controlla la connessione e riprova dalle Impostazioni.",
+        "pt" to "Falha ao baixar a atualização. Verifique a conexão e tente de novo nas Configurações.",
+        "ru" to "Не удалось скачать обновление. Проверьте подключение и повторите попытку в настройках.",
+        "ja" to "アップデートをダウンロードできませんでした。接続を確認し、設定から再試行してください。",
+        "zh" to "更新下载失败。请检查网络连接，并到设置中重试。",
+        "ar" to "فشل تنزيل التحديث. تحقق من اتصالك وحاول مرة أخرى من الإعدادات.",
+        "ko" to "업데이트 다운로드에 실패했습니다. 연결을 확인하고 설정에서 다시 시도하세요."
     )
 )

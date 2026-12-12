@@ -78,3 +78,40 @@ fun UpdateDialog(
         },
     )
 }
+
+/**
+ * İndirme ya da kurulum başarısız olduğunda gösterilen açık mesaj.
+ * Sessiz kalıp aynı diyaloğu tekrar açmak yerine nedeni yazar.
+ */
+@Composable
+fun UpdateErrorDialog(
+    message: String,
+    strings: Strings,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+            ) {
+                Text(strings.get("ok"), fontWeight = FontWeight.SemiBold)
+            }
+        },
+        title = {
+            Text(
+                text = strings.get("update_error_title"),
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        text = {
+            Text(
+                text = message,
+                fontSize = 14.sp,
+            )
+        },
+    )
+}

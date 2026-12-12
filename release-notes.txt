@@ -1,5 +1,5 @@
-BeatBox 3.9.10
-• Ana sayfanın en üstüne "Kaldığın yerden devam" kartı eklendi: yarıda bıraktığınız şarkı kapağı, ilerleme halkası ve konumuyla görünüyor
-• Karta tek dokunuş şarkıyı kaydedilen saniyeden devam ettirir; kart, şarkı yüklü ve duraklatılmışken de görünür
-• Aynı şarkı iki kez görünmesin diye, devam kartı o şarkıyı gösterirken üstteki büyük kart gizlenir
-• Şarkı yüklüyken halka ve süre canlı güncellenir; yüklü değilken son kaydedilen konum gösterilir
+BeatBox 3.9.11
+• Güncelleme diyaloğu artık her sürüm için yalnızca bir kez gösteriliyor; uygulamayı her açışta tekrar çıkmıyor
+• İndirme başladığında sürüm kaydediliyor; indirme ya da kurulum ekranından dönünce diyalog geri gelmiyor
+• İndirme sürerken ekran dönerse ya da uygulama kapanırsa, uygulama yeniden açıldığında indirme durumu denetleniyor ve kurulum ekranı kendiliğinden açılıyor
+• İndirme veya kurulum başarısız olursa sessiz kalınmıyor: nedeni açık bir mesajla gösteriliyor, bilinmeyen kaynak izni eksikse izin ekranına yönlendiriliyor
