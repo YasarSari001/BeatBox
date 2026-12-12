@@ -738,7 +738,7 @@ fun LyricsShareCardSheet(
 
             Text(
                 text = strings.get("share_card_template"),
-                color = ComposeColor.White.copy(alpha = 0.72f),
+                color = ComposeColor.White.copy(alpha = 0.92f),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.8.sp,
@@ -764,7 +764,7 @@ fun LyricsShareCardSheet(
 
             Text(
                 text = strings.get("card_font_title"),
-                color = ComposeColor.White.copy(alpha = 0.72f),
+                color = ComposeColor.White.copy(alpha = 0.92f),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.8.sp,
@@ -790,7 +790,7 @@ fun LyricsShareCardSheet(
             Text(
                 text = strings.get("share_card_select_lines")
                     .replace("%d", "4"),
-                color = ComposeColor.White.copy(alpha = 0.72f),
+                color = ComposeColor.White.copy(alpha = 0.92f),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.8.sp,
@@ -798,7 +798,7 @@ fun LyricsShareCardSheet(
             if (usableLines.isEmpty()) {
                 Text(
                     text = strings.get("share_card_no_lyrics"),
-                    color = ComposeColor.White.copy(alpha = 0.6f),
+                    color = ComposeColor.White.copy(alpha = 0.82f),
                     fontSize = 13.sp,
                 )
             } else {
@@ -826,7 +826,7 @@ fun LyricsShareCardSheet(
                         ) {
                             Text(
                                 text = line.text,
-                                color = if (isSelected) ComposeColor.White else ComposeColor.White.copy(alpha = 0.66f),
+                                color = if (isSelected) ComposeColor.White else ComposeColor.White.copy(alpha = 0.88f),
                                 fontSize = 13.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -931,7 +931,7 @@ fun LyricsShareCardSheet(
             // Senkron söz videosu.
             Text(
                 text = strings.get("share_card_video_length"),
-                color = ComposeColor.White.copy(alpha = 0.72f),
+                color = ComposeColor.White.copy(alpha = 0.92f),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.8.sp,
@@ -989,7 +989,7 @@ fun LyricsShareCardSheet(
                     Text(
                         text = strings.get("share_card_video_working")
                             .replace("%s", "${(state.progress * 100).toInt()}%"),
-                        color = ComposeColor.White.copy(alpha = 0.8f),
+                        color = ComposeColor.White.copy(alpha = 0.95f),
                         fontSize = 13.sp,
                     )
                     LinearProgressIndicator(
@@ -1040,7 +1040,7 @@ fun LyricsShareCardSheet(
 
             Text(
                 text = strings.get("share_card_video_hint"),
-                color = ComposeColor.White.copy(alpha = 0.55f),
+                color = ComposeColor.White.copy(alpha = 0.80f),
                 fontSize = 11.sp,
             )
         }
@@ -1154,10 +1154,10 @@ private fun FontChip(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) accent.copy(alpha = 0.22f) else ComposeColor.White.copy(alpha = 0.06f))
+            .background(if (selected) accent.copy(alpha = 0.22f) else ComposeColor.White.copy(alpha = 0.10f))
             .border(
                 width = if (selected) 2.dp else 1.dp,
-                color = if (selected) accent else ComposeColor.White.copy(alpha = 0.14f),
+                color = if (selected) accent else ComposeColor.White.copy(alpha = 0.26f),
                 shape = RoundedCornerShape(14.dp),
             )
             .clickable(onClick = onClick)
@@ -1166,14 +1166,14 @@ private fun FontChip(
     ) {
         Text(
             text = "Aa",
-            color = if (selected) ComposeColor.White else ComposeColor.White.copy(alpha = 0.8f),
+            color = if (selected) ComposeColor.White else ComposeColor.White.copy(alpha = 0.95f),
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = family,
         )
         Text(
             text = label,
-            color = ComposeColor.White.copy(alpha = 0.6f),
+            color = ComposeColor.White.copy(alpha = 0.82f),
             fontSize = 10.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1211,10 +1211,10 @@ private fun FormatChip(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) accent.copy(alpha = 0.22f) else ComposeColor.White.copy(alpha = 0.06f))
+            .background(if (selected) accent.copy(alpha = 0.22f) else ComposeColor.White.copy(alpha = 0.10f))
             .border(
                 width = if (selected) 2.dp else 1.dp,
-                color = if (selected) accent else ComposeColor.White.copy(alpha = 0.14f),
+                color = if (selected) accent else ComposeColor.White.copy(alpha = 0.26f),
                 shape = RoundedCornerShape(12.dp),
             )
             .clickable(onClick = onClick)
@@ -1223,7 +1223,7 @@ private fun FormatChip(
     ) {
         Text(
             text = label,
-            color = if (selected) ComposeColor.White else ComposeColor.White.copy(alpha = 0.7f),
+            color = if (selected) ComposeColor.White else ComposeColor.White.copy(alpha = 0.88f),
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
         )
@@ -1263,7 +1263,7 @@ private fun TemplateChip(
             .clip(RoundedCornerShape(14.dp))
             .border(
                 width = if (selected) 2.dp else 1.dp,
-                color = if (selected) accent else ComposeColor.White.copy(alpha = 0.14f),
+                color = if (selected) accent else ComposeColor.White.copy(alpha = 0.26f),
                 shape = RoundedCornerShape(14.dp),
             )
             .padding(4.dp),
@@ -1279,7 +1279,7 @@ private fun TemplateChip(
         Spacer(Modifier.height(6.dp))
         Text(
             text = label,
-            color = if (selected) ComposeColor.White else ComposeColor.White.copy(alpha = 0.7f),
+            color = if (selected) ComposeColor.White else ComposeColor.White.copy(alpha = 0.88f),
             fontSize = 11.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

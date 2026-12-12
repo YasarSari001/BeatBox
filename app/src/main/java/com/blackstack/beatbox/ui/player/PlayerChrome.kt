@@ -133,7 +133,8 @@ internal fun PlayerBackdrop(audio: AudioFile, modifier: Modifier = Modifier) {
                     .graphicsLayer {
                         scaleX = if (useBlur) 1.2f else 1f
                         scaleY = if (useBlur) 1.2f else 1f
-                        alpha = if (useBlur) 0.64f else 0.18f
+                        // Kapak daha görünür olsun diye saydamlık yükseltildi.
+                        alpha = if (useBlur) 0.78f else 0.26f
                     }
                     .then(if (useBlur) Modifier.blur(90.dp) else Modifier)
             )
@@ -158,8 +159,8 @@ internal fun PlayerBackdrop(audio: AudioFile, modifier: Modifier = Modifier) {
                     )
                     drawRect(
                         Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 0.24f),
-                            0.45f to Color.Black.copy(alpha = 0.10f),
+                            0f to Color.Black.copy(alpha = 0.16f),
+                            0.45f to Color.Black.copy(alpha = 0.04f),
                             1f to Color.Black.copy(alpha = 0.84f)
                         )
                     )
@@ -290,7 +291,7 @@ internal fun PlayerTrackInfo(
             Spacer(Modifier.height(2.dp))
             Text(
                 text = artistLabel,
-                color = Color.White.copy(alpha = 0.68f),
+                color = Color.White.copy(alpha = 0.85f),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
@@ -306,7 +307,7 @@ internal fun PlayerTrackInfo(
             containerColor = if (isFav) {
                 Color(0xFFFF4D8D).copy(alpha = 0.18f)
             } else {
-                Color.White.copy(alpha = 0.10f)
+                Color.White.copy(alpha = 0.16f)
             }
         )
         if (onShareCard != null) {

@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
@@ -60,7 +61,9 @@ fun BeatBoxTheme(
         buildBeatBoxColorScheme(config, artworkSeedColor, darkTheme, context)
     }
     val colorScheme = remember(baseScheme, pureBlack) {
-        if (pureBlack) baseScheme.pureBlack() else baseScheme
+        val base = if (pureBlack) baseScheme.pureBlack() else baseScheme
+        // Tüm ekranlarda metin ve zemin ayrımı güçlendirilir.
+        base.withHigherContrast()
     }
     val animatedScheme = animateColorScheme(
         colorScheme = colorScheme,
@@ -120,7 +123,7 @@ fun generateColorScheme(
     seedColor: Color,
     darkTheme: Boolean,
     paletteStyle: ThemePaletteStyle,
-    contrastLevel: Double = 0.0,
+    contrastLevel: Double = BaseContrastLevel,
 ): ColorScheme {
     val seed = seedColor.toArgb()
     // HCT şema üretimi ucuz değildir; ayarlar ekranındaki palet önizlemeleri ve
@@ -142,6 +145,57 @@ fun generateColorScheme(
 }
 
 private val schemeCache = object : android.util.LruCache<String, ColorScheme>(16) {}
+
+/** Üretilen şemalarda kullanılan taban kontrast. 0 varsayılan, 1 en yüksek. */
+private const val BaseContrastLevel = 0.4
+
+/** [this] rengi [other] rengine [fraction] oranında yaklaştırır. */
+private fun Color.blendWith(other: Color, fraction: Float): Color {
+    val f = fraction.coerceIn(0f, 1f)
+    return Color(
+        red = red + (other.red - red) * f,
+        green = green + (other.green - green) * f,
+        blue = blue + (other.blue - blue) * f,
+        alpha = alpha,
+    )
+}
+
+/**
+ * Arayüz genelinde kontrastı artırır.
+ *
+ * Zeminler koyulaşır (açık temada açar), metin ve çizgiler hedef renge
+ * yaklaşır, kartlar zeminden ayrışır. Böylece her ekranda yazı daha okunur
+ * olur; tek tek bileşenleri değiştirmek gerekmez.
+ */
+fun ColorScheme.withHigherContrast(): ColorScheme {
+    val dark = surface.luminance() < 0.5f
+    val ground = if (dark) Color.Black else Color.White
+    val ink = if (dark) Color.White else Color.Black
+    val panel = if (dark) Color.White else Color.Black
+
+    fun darker(color: Color, amount: Float) = color.blendWith(ground, amount)
+    fun stronger(color: Color, amount: Float) = color.blendWith(ink, amount)
+    fun lifted(color: Color, amount: Float) = color.blendWith(panel, amount)
+
+    return copy(
+        background = darker(background, 0.18f),
+        surface = darker(surface, 0.18f),
+        surfaceDim = darker(surfaceDim, 0.20f),
+        surfaceContainerLowest = darker(surfaceContainerLowest, 0.22f),
+        surfaceContainerLow = darker(surfaceContainerLow, 0.14f),
+        surfaceContainer = darker(surfaceContainer, 0.10f),
+        // Kartlar zeminden ayrışsın diye hafifçe yukarı çekilir.
+        surfaceContainerHigh = lifted(surfaceContainerHigh, 0.05f),
+        surfaceContainerHighest = lifted(surfaceContainerHighest, 0.08f),
+        surfaceVariant = lifted(surfaceVariant, 0.06f),
+        // Metin ve çizgiler daha güçlü.
+        onBackground = stronger(onBackground, 0.45f),
+        onSurface = stronger(onSurface, 0.45f),
+        onSurfaceVariant = stronger(onSurfaceVariant, 0.40f),
+        outline = stronger(outline, 0.40f),
+        outlineVariant = stronger(outlineVariant, 0.30f),
+    )
+}
 
 /** Saf siyah modu; Metrolist'in `pureBlack` uzantısıyla aynıdır. */
 fun ColorScheme.pureBlack(): ColorScheme = copy(

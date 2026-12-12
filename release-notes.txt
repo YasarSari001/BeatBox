@@ -1,6 +1,5 @@
-BeatBox 3.9.14
-• Söz videosunda artık ses var: şarkının sesi videoya ekleniyor ve sözler müzikle birlikte akıyor
-• Spotify tarzı yeni kart şablonu: üstte kapak ve şarkı adı, ortada büyük söz satırları
-• Video süresi seçilebiliyor: 6, 10, 15 veya 30 saniye
-• Dört yazı tipi seçeneği: Düz, Serif, Mono ve İnce
-• Video hareketleri çoğaldı: her söz satırı aşağıdan yükselip beliriyor, kapak yavaşça yakınlaşıyor, arka plan degradesi kayıyor
+BeatBox 3.9.15
+• Tüm arayüzde kontrast arttı: zeminler daha koyu, metin ve çizgiler daha belirgin
+• Sanatçı adı, menü etiketleri ve küçük yazılar daha okunur
+• Oynatıcı arka planında albüm kapağının rengi daha görünür; üstteki karartma azaltıldı
+• Söz kartı sayfasındaki başlıklar, seçili sözler ve düğme çerçeveleri daha net
