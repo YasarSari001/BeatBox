@@ -1,6 +1,6 @@
 {
-  "versionCode": 25,
-  "versionName": "3.9.13",
+  "versionCode": 26,
+  "versionName": "3.9.14",
   "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox.apk",
-  "changelog": "BeatBox 3.9.13\n• Söz kartı artık tam ekran oynatıcının ⋮ menüsünde de var; kart sayfasına menünün en üstündeki \"Söz kartı\" maddesiyle ulaşılır\n• Başlık satırındaki resim simgesi duruyor; menü maddesi onu bulamayanlar için eklendi"
+  "changelog": "BeatBox 3.9.14\n• Söz videosunda artık ses var: şarkının sesi videoya ekleniyor ve sözler müzikle birlikte akıyor\n• Spotify tarzı yeni kart şablonu: üstte kapak ve şarkı adı, ortada büyük söz satırları\n• Video süresi seçilebiliyor: 6, 10, 15 veya 30 saniye\n• Dört yazı tipi seçeneği: Düz, Serif, Mono ve İnce\n• Video hareketleri çoğaldı: her söz satırı aşağıdan yükselip beliriyor, kapak yavaşça yakınlaşıyor, arka plan degradesi kayıyor"
 }

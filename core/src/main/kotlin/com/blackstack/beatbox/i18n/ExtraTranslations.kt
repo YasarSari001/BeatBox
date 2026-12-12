@@ -1129,8 +1129,32 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
         "tr" to "Bu cihazdaki video kodlayıcı çalışmadı. Kartı görsel olarak paylaşmayı dene."
     ),
     "share_card_video_hint" to mapOf(
-        "en" to "Lyrics follow the song. The video is silent; add music in the app you share to.",
-        "tr" to "Sözler şarkıyla senkron akar. Video sessizdir; paylaştığın uygulamada müzik ekleyebilirsin."
+        "en" to "The song's sound is added to the video. Lyrics and music move together.",
+        "tr" to "Şarkının sesi videoya eklenir. Sözler ve müzik birlikte akar."
+    ),
+    "share_card_video_length" to mapOf(
+        "en" to "Video length", "tr" to "Video süresi"
+    ),
+    "share_card_seconds" to mapOf(
+        "en" to "%d s", "tr" to "%d sn"
+    ),
+    "card_font_title" to mapOf(
+        "en" to "Font", "tr" to "Yazı tipi"
+    ),
+    "card_font_sans" to mapOf(
+        "en" to "Plain", "tr" to "Düz"
+    ),
+    "card_font_serif" to mapOf(
+        "en" to "Serif", "tr" to "Serif"
+    ),
+    "card_font_mono" to mapOf(
+        "en" to "Mono", "tr" to "Mono"
+    ),
+    "card_font_condensed" to mapOf(
+        "en" to "Slim", "tr" to "İnce"
+    ),
+    "card_template_spotify" to mapOf(
+        "en" to "Spotify", "tr" to "Spotify"
     ),
     "share_card_no_lyrics" to mapOf(
         "en" to "No lyrics for this song. The card shows the song info.",

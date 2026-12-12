@@ -12,6 +12,8 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
@@ -42,6 +44,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Movie
@@ -73,6 +76,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -105,6 +109,19 @@ enum class ShareCardTemplate(val labelKey: String) {
     NIGHT("card_template_night"),
     PAPER("card_template_paper"),
     VINYL("card_template_vinyl"),
+    SPOTIFY("card_template_spotify"),
+}
+
+/** Kartın söz yazı tipi. [family] sistem yazı tipi ailesidir. */
+enum class ShareCardFont(val labelKey: String, val family: String) {
+    SANS("card_font_sans", "sans-serif"),
+    SERIF("card_font_serif", "serif"),
+    MONO("card_font_mono", "monospace"),
+    CONDENSED("card_font_condensed", "sans-serif-condensed"),
+    ;
+
+    /** Kalın yazı tipi. */
+    val typeface: Typeface get() = Typeface.create(family, Typeface.BOLD)
 }
 
 /** Paylaşım biçimi: akış gönderisi (4:5) ya da story (9:16). */
@@ -126,15 +143,28 @@ data class ShareCardSpec(
     val accent: Int,
     val artwork: Bitmap?,
     val footer: String,
+    /** Söz yazı tipi. */
+    val font: ShareCardFont = ShareCardFont.SANS,
     /** Varsa alt tarafta ince bir ilerleme çubuğu çizilir (video kareleri). */
     val progress: Float? = null,
+    /** Söz giriş animasyonu: 0 gizli, 1 tam görünür (video kareleri). */
+    val lyricReveal: Float = 1f,
+    /** Kapak boyutu çarpanı; video karelerinde yavaş yakınlaşma için. */
+    val artScale: Float = 1f,
+    /** Arka plan kayması 0..1; video karelerinde degrade kayar. */
+    val sweep: Float = 0f,
 )
+
+/** Video süresi seçenekleri. */
+enum class CardVideoLength(val seconds: Int) {
+    SHORT(6), MEDIUM(10), LONG(15), MAX(30)
+}
 
 private const val CARD_W = 1080
 private const val VIDEO_W = 720
 private const val VIDEO_H = 1280
 private const val VIDEO_FPS = 24
-private const val VIDEO_SECONDS = 12
+
 
 /** Kartın yüksekliği, biçime göre genişlikten hesaplanır. */
 private fun cardHeight(width: Int, format: ShareCardFormat): Int =
@@ -155,45 +185,85 @@ fun renderShareCard(spec: ShareCardSpec, width: Int = CARD_W): Bitmap {
     val lightText = spec.template != ShareCardTemplate.PAPER
     val textColor = if (lightText) Color.WHITE else Color.rgb(28, 26, 24)
     val mutedColor = if (lightText) 0xB3FFFFFF.toInt() else 0x991C1A18.toInt()
+    val fullSpread = spec.template == ShareCardTemplate.VINYL
+    val spotify = spec.template == ShareCardTemplate.SPOTIFY
+    val typeface = spec.font.typeface
 
     // Kapak: "Kapak" şablonunda kartın tamamı kapaktır, küçük kapak çizilmez.
     val coverSize = (if (spec.format == ShareCardFormat.STORY) 360f else 300f) * u
     val contentTop: Float
-    if (spec.template != ShareCardTemplate.VINYL) {
-        val coverTop = (if (spec.format == ShareCardFormat.STORY) 190f else 150f) * u
-        drawRoundedArtwork(
-            canvas = canvas,
-            artwork = spec.artwork,
-            left = (w - coverSize) / 2f,
-            top = coverTop,
-            size = coverSize,
-            radius = 40f * u,
-            accent = spec.accent,
-        )
-        contentTop = coverTop + coverSize + 100f * u
-    } else {
-        contentTop = (if (spec.format == ShareCardFormat.STORY) 520f else 420f) * u
+    when {
+        // Spotify kartı: sol üstte küçük kapak, yanında şarkı adı ve sanatçı.
+        spotify -> {
+            val art = 150f * u * spec.artScale
+            val artTop = 100f * u
+            drawRoundedArtwork(
+                canvas = canvas,
+                artwork = spec.artwork,
+                left = 80f * u,
+                top = artTop,
+                size = art,
+                radius = 24f * u,
+                accent = spec.accent,
+            )
+            val headerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = textColor
+                textSize = 40f * u
+                this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            }
+            val headerSubPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = mutedColor
+                textSize = 28f * u
+                this.typeface = typeface
+            }
+            val textLeft = 80f * u + art + 30f * u
+            val maxText = w - textLeft - 80f * u
+            canvas.drawText(ellipsize(spec.title, headerPaint, maxText), textLeft, artTop + 62f * u, headerPaint)
+            canvas.drawText(ellipsize(spec.artist, headerSubPaint, maxText), textLeft, artTop + 108f * u, headerSubPaint)
+            contentTop = artTop + art + 110f * u
+        }
+        !fullSpread -> {
+            val coverTop = (if (spec.format == ShareCardFormat.STORY) 190f else 150f) * u
+            val size = coverSize * spec.artScale
+            drawRoundedArtwork(
+                canvas = canvas,
+                artwork = spec.artwork,
+                left = (w - size) / 2f,
+                top = coverTop,
+                size = size,
+                radius = 40f * u,
+                accent = spec.accent,
+            )
+            contentTop = coverTop + size + 100f * u
+        }
+        else -> contentTop = (if (spec.format == ShareCardFormat.STORY) 520f else 420f) * u
     }
 
     // Seçili sözler: alanda dikey ortalanır, taşarsa yazı küçülür.
     val titleY = h - 240f * u
     val blockBottom = titleY - 90f * u
-    val blockHeight = blockBottom - contentTop
+    val blockHeight = (blockBottom - contentTop).coerceAtLeast(200f * u)
     val text = spec.lines.joinToString("\n")
     var textSize = when (spec.lines.size) {
         0, 1 -> 76f
         2 -> 66f
         else -> 56f
     } * u
-    var layout = buildLyricsLayout(text, textSize, w - 240f * u, textColor, spec.template == ShareCardTemplate.VINYL)
+    var layout = buildLyricsLayout(text, textSize, w - 240f * u, textColor, fullSpread, typeface)
     var guard = 0
     while (layout.height > blockHeight && textSize > 34f * u && guard < 24) {
         textSize -= 3f * u
-        layout = buildLyricsLayout(text, textSize, w - 240f * u, textColor, spec.template == ShareCardTemplate.VINYL)
+        layout = buildLyricsLayout(text, textSize, w - 240f * u, textColor, fullSpread, typeface)
         guard++
     }
+    // Giriş animasyonu: söz satırı aşağıdan yükselip belirir.
+    val reveal = spec.lyricReveal.coerceIn(0f, 1f)
     canvas.save()
-    canvas.translate(120f * u, contentTop + ((blockHeight - layout.height) / 2f).coerceAtLeast(0f))
+    canvas.translate(
+        120f * u,
+        contentTop + ((blockHeight - layout.height) / 2f).coerceAtLeast(0f) + (1f - reveal) * 60f * u,
+    )
+    layout.paint.alpha = (255 * reveal).toInt()
     layout.draw(canvas)
     canvas.restore()
 
@@ -201,28 +271,35 @@ fun renderShareCard(spec: ShareCardSpec, width: Int = CARD_W): Bitmap {
     val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = textColor
         this.textSize = 42f * u
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        this.typeface = Typeface.create(typeface, Typeface.BOLD)
         textAlign = Paint.Align.CENTER
     }
     val artistPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = mutedColor
         this.textSize = 32f * u
+        this.typeface = typeface
         textAlign = Paint.Align.CENTER
     }
     val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = spec.accent or 0xFF000000.toInt()
         this.textSize = 26f * u
         letterSpacing = 0.24f
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        this.typeface = Typeface.create(typeface, Typeface.BOLD)
         textAlign = Paint.Align.CENTER
     }
 
-    canvas.drawText(ellipsize(spec.title, titlePaint, w - 200f * u), w / 2f, titleY, titlePaint)
-    canvas.drawText(ellipsize(spec.artist, artistPaint, w - 200f * u), w / 2f, titleY + 50f * u, artistPaint)
+    if (spotify) {
+        // Şarkı adı üstte; altta yalnızca ince bir imza satırı kalır.
+        footerPaint.textAlign = Paint.Align.LEFT
+        canvas.drawText(spec.footer.uppercase(), 80f * u, h - 110f * u, footerPaint)
+    } else {
+        canvas.drawText(ellipsize(spec.title, titlePaint, w - 200f * u), w / 2f, titleY, titlePaint)
+        canvas.drawText(ellipsize(spec.artist, artistPaint, w - 200f * u), w / 2f, titleY + 50f * u, artistPaint)
 
-    val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = mutedColor }
-    canvas.drawRect(w / 2f - 40f * u, titleY + 84f * u, w / 2f + 40f * u, titleY + 86f * u, linePaint)
-    canvas.drawText(spec.footer.uppercase(), w / 2f, titleY + 130f * u, footerPaint)
+        val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = mutedColor }
+        canvas.drawRect(w / 2f - 40f * u, titleY + 84f * u, w / 2f + 40f * u, titleY + 86f * u, linePaint)
+        canvas.drawText(spec.footer.uppercase(), w / 2f, titleY + 130f * u, footerPaint)
+    }
 
     // Video karelerinde altta ince ilerleme çubuğu.
     spec.progress?.let { value ->
@@ -242,10 +319,12 @@ fun renderShareCard(spec: ShareCardSpec, width: Int = CARD_W): Bitmap {
 /** Şablona göre arka planı çizer. */
 private fun drawCardBackground(canvas: Canvas, spec: ShareCardSpec, w: Float, h: Float) {
     val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    // Hareket: degrade konumu kare boyunca hafifçe kayar.
+    val shift = (spec.sweep.coerceIn(0f, 1f) - 0.5f) * 0.2f
     when (spec.template) {
         ShareCardTemplate.AURORA -> {
             fill.shader = LinearGradient(
-                0f, 0f, w, h,
+                0f, shift * h, w, (1f + shift) * h,
                 intArrayOf(
                     withAlpha(spec.accent, 0.85f),
                     withAlpha(spec.accent, 0.35f),
@@ -278,6 +357,18 @@ private fun drawCardBackground(canvas: Canvas, spec: ShareCardSpec, w: Float, h:
             }
             // Yazı okunurluğu için koyu perde.
             canvas.drawRect(0f, 0f, w, h, fill.apply { shader = null; color = 0xB3000000.toInt() })
+        }
+        // Spotify kartı: koyu zemin, üstte şarkı renginden ışık.
+        ShareCardTemplate.SPOTIFY -> {
+            canvas.drawRect(0f, 0f, w, h, fill.apply { color = 0xFF121212.toInt() })
+            fill.shader = LinearGradient(
+                0f, -0.2f * h, 0f, 0.9f * h,
+                intArrayOf(withAlpha(spec.accent, 0.75f), 0x00121212),
+                null,
+                Shader.TileMode.CLAMP,
+            )
+            canvas.drawRect(0f, 0f, w, h, fill)
+            fill.shader = null
         }
     }
 }
@@ -345,11 +436,12 @@ private fun buildLyricsLayout(
     width: Float,
     color: Int,
     withShadow: Boolean,
+    typeface: Typeface,
 ): StaticLayout {
     val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         this.color = color
         this.textSize = textSize
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        this.typeface = typeface
         if (withShadow) setShadowLayer(12f, 0f, 4f, 0x99000000.toInt())
     }
     return StaticLayout.Builder.obtain(text, 0, text.length, paint, width.toInt())
@@ -550,6 +642,8 @@ fun LyricsShareCardSheet(
 
     var template by remember { mutableStateOf(ShareCardTemplate.AURORA) }
     var format by remember { mutableStateOf(ShareCardFormat.FEED) }
+    var font by remember { mutableStateOf(ShareCardFont.SANS) }
+    var videoLength by remember { mutableStateOf(CardVideoLength.MEDIUM) }
     var selected by remember(usableLines) {
         val start = initialLineIndex.coerceIn(0, (usableLines.size - 1).coerceAtLeast(0))
         val initial = usableLines.getOrNull(start)
@@ -577,6 +671,7 @@ fun LyricsShareCardSheet(
         accent = accent.toArgb(),
         artwork = artwork,
         footer = strings.get("app_name"),
+        font = font,
     )
 
     val card by produceState<Bitmap?>(initialValue = null, spec) {
@@ -648,8 +743,11 @@ fun LyricsShareCardSheet(
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.8.sp,
             )
+            // Şablonlar yatay kayar; beş şablon dar ekrana sığmaz.
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ShareCardTemplate.values().forEach { item ->
@@ -659,7 +757,32 @@ fun LyricsShareCardSheet(
                         accent = accent,
                         selected = item == template,
                         onClick = { template = item },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.width(92.dp),
+                    )
+                }
+            }
+
+            Text(
+                text = strings.get("card_font_title"),
+                color = ComposeColor.White.copy(alpha = 0.72f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.8.sp,
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ShareCardFont.values().forEach { item ->
+                    FontChip(
+                        label = strings.get(item.labelKey),
+                        family = item.composeFamily(),
+                        selected = item == font,
+                        accent = accent,
+                        onClick = { font = item },
+                        modifier = Modifier.width(84.dp),
                     )
                 }
             }
@@ -806,6 +929,28 @@ fun LyricsShareCardSheet(
             }
 
             // Senkron söz videosu.
+            Text(
+                text = strings.get("share_card_video_length"),
+                color = ComposeColor.White.copy(alpha = 0.72f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.8.sp,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                CardVideoLength.values().forEach { item ->
+                    FormatChip(
+                        label = strings.get("share_card_seconds").replace("%d", "${item.seconds}"),
+                        selected = item == videoLength,
+                        accent = accent,
+                        onClick = { videoLength = item },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
             val startVideo: () -> Unit = {
                 message = null
                 videoState = CardVideoState.Working(0f)
@@ -814,9 +959,12 @@ fun LyricsShareCardSheet(
                 scope.launch {
                     val result = withContext(Dispatchers.Default) {
                         createCardVideo(
+                            context = context,
+                            audio = audio,
                             spec = videoSpec,
                             lines = usableLines,
                             startMs = startMs,
+                            seconds = videoLength.seconds,
                             outputDir = shareDir(context),
                             onProgress = { value ->
                                 // İlerleme ana iş parçacığında yayınlanır. Geç
@@ -900,43 +1048,78 @@ fun LyricsShareCardSheet(
 }
 
 /**
- * Seçili satırdan başlayarak en fazla 12 saniyelik sessiz video üretir.
+ * Seçili satırdan başlayarak, seçilen sürede sözlerle senkron video üretir.
  *
- * Sözler zaman damgalarına göre değişir; altta ilerleme çubuğu akar.
+ * Ses şarkıdan kopyalanır. Sözler girişte aşağıdan yükselir, kapak yavaşça
+ * yakınlaşır, arka plan degradesi kayar ve altta ilerleme çubuğu akar.
  */
 private fun createCardVideo(
+    context: Context,
+    audio: AudioFile,
     spec: ShareCardSpec,
     lines: List<ShareCardLine>,
     startMs: Long,
+    seconds: Int,
     onProgress: (Float) -> Unit,
     outputDir: File,
 ): Result<File> = runCatching {
     val timed = lines.sortedBy { it.startMs }
     val from = startMs.coerceAtLeast(0L)
-    // Son sözden iki saniye sonra biter; en az 6, en fazla 12 saniye.
-    val lastLineMs = timed.lastOrNull()?.startMs ?: from
-    val durationMs = minOf(VIDEO_SECONDS * 1000L, lastLineMs + 2_000L - from)
-        .coerceAtLeast(VIDEO_SECONDS * 500L)
-
+    val durationMs = seconds.coerceAtLeast(1) * 1000L
     val frameCount = ((durationMs * VIDEO_FPS) / 1000).toInt().coerceAtLeast(1)
     val output = File(outputDir, "beatbox-story-${System.currentTimeMillis()}.mp4")
+    // Ses bulunamazsa video sessiz üretilir; paylaşım yine de çalışır.
+    val audioSource = openCardAudio(context, audio, from, durationMs)
 
     CardVideoWriter(width = VIDEO_W, height = VIDEO_H, fps = VIDEO_FPS).write(
         output = output,
         frameCount = frameCount,
+        audio = audioSource,
         drawFrame = { index ->
             val t = from + index * 1000L / VIDEO_FPS
             // O an söylenen satır; söz yoksa seçili satırlar sabit kalır.
             val active = timed.lastOrNull { it.startMs <= t }
+            val lineStart = active?.startMs ?: from
+            // Satır 0,35 saniyede aşağıdan yükselerek belirir.
+            val entered = ((t - lineStart) / 350f).coerceIn(0f, 1f)
             val frameSpec = spec.copy(
                 lines = active?.let { listOf(it.text) } ?: spec.lines,
                 progress = (index + 1f) / frameCount,
+                lyricReveal = 1f - (1f - entered) * (1f - entered),
+                artScale = 1f + 0.05f * index / frameCount,
+                sweep = index.toFloat() / frameCount,
             )
             renderShareCard(frameSpec, VIDEO_W)
         },
         onProgress = onProgress,
     )
     output
+}
+
+/** Şarkının ses kanalını video için hazırlar; bulunamazsa video sessiz olur. */
+private fun openCardAudio(
+    context: Context,
+    audio: AudioFile,
+    startMs: Long,
+    durationMs: Long,
+): CardAudioSource? {
+    val extractor = MediaExtractor()
+    return runCatching {
+        extractor.setDataSource(context, audio.uri, null)
+        val track = (0 until extractor.trackCount).firstOrNull { index ->
+            extractor.getTrackFormat(index).getString(MediaFormat.KEY_MIME)
+                ?.startsWith("audio/") == true
+        } ?: error("no audio track")
+        CardAudioSource(
+            extractor = extractor,
+            trackIndex = track,
+            startUs = startMs * 1000L,
+            durationUs = durationMs * 1000L,
+        )
+    }.getOrElse {
+        runCatching { extractor.release() }
+        null
+    }
 }
 
 /** Video hatasını kullanıcıya gösterilecek açık metne çevirir. */
@@ -948,6 +1131,54 @@ private fun videoErrorMessage(strings: Strings, error: Throwable): String {
     }
     val detail = error.message?.takeIf { it.isNotBlank() }
     return if (detail == null) title else "$title\n$detail"
+}
+
+/** Compose tarafında yazı tipi eşlemesi. */
+private fun ShareCardFont.composeFamily(): FontFamily = when (this) {
+    ShareCardFont.SANS -> FontFamily.SansSerif
+    ShareCardFont.SERIF -> FontFamily.Serif
+    ShareCardFont.MONO -> FontFamily.Monospace
+    ShareCardFont.CONDENSED -> FontFamily.SansSerif
+}
+
+/** Yazı tipi seçim kutusu: "Aa" örneği ve adı. */
+@Composable
+private fun FontChip(
+    label: String,
+    family: FontFamily,
+    selected: Boolean,
+    accent: ComposeColor,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) accent.copy(alpha = 0.22f) else ComposeColor.White.copy(alpha = 0.06f))
+            .border(
+                width = if (selected) 2.dp else 1.dp,
+                color = if (selected) accent else ComposeColor.White.copy(alpha = 0.14f),
+                shape = RoundedCornerShape(14.dp),
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = "Aa",
+            color = if (selected) ComposeColor.White else ComposeColor.White.copy(alpha = 0.8f),
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = family,
+        )
+        Text(
+            text = label,
+            color = ComposeColor.White.copy(alpha = 0.6f),
+            fontSize = 10.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 /** Söz videosu oluşturma düğmesi. */
@@ -1021,6 +1252,9 @@ private fun TemplateChip(
         )
         ShareCardTemplate.VINYL -> Brush.linearGradient(
             listOf(accent.copy(alpha = 0.55f), ComposeColor(0xFF2A2A33))
+        )
+        ShareCardTemplate.SPOTIFY -> Brush.verticalGradient(
+            listOf(accent.copy(alpha = 0.75f), ComposeColor(0xFF121212))
         )
     }
     Column(
