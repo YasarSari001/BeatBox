@@ -1,6 +1,3 @@
-BeatBox 3.9.12
-• Yeni söz kartı: seçtiğin söz satırlarını dört şablonla (Aurora, Gece, Kağıt, Kapak) paylaşabilirsin
-• Gönderi (4:5) ve story (9:16) biçimleri; kartı galeriye kaydedebilir ya da doğrudan Instagram story'ye gönderebilirsin
-• Şarkı sözleriyle senkron, sessiz bir söz videosu oluşturup paylaşabilirsin; müziği paylaştığın uygulamada eklersin
-• Söz kartı hem sözler ekranındaki menüden hem tam ekran oynatıcıdan açılır
-• Video hazırlanırken ilerleme gösterilir; kodlayıcı hata verirse nedeni açık bir mesajla yazılır ve tekrar deneyebilirsin
+BeatBox 3.9.13
+• Söz kartı artık tam ekran oynatıcının ⋮ menüsünde de var; kart sayfasına menünün en üstündeki "Söz kartı" maddesiyle ulaşılır
+• Başlık satırındaki resim simgesi duruyor; menü maddesi onu bulamayanlar için eklendi

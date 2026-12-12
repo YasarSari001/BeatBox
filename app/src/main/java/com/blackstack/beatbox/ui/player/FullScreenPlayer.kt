@@ -303,6 +303,18 @@ fun FullScreenPlayer(
                             expanded = showMoreMenu,
                             onDismissRequest = { showMoreMenu = false }
                         ) {
+                            // Kart, başlık satırındaki simgeye ek olarak menüde de
+                            // durur; küçük ekranda simge gözden kaçabilir.
+                            DropdownMenuItem(
+                                text = { Text(strings.get("share_card_title")) },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.Image, contentDescription = null)
+                                },
+                                onClick = {
+                                    showMoreMenu = false
+                                    showShareCard = true
+                                }
+                            )
                             if (onOpenSleepTimer != null) {
                                 DropdownMenuItem(
                                     text = { Text(strings.get("sleep_timer")) },
