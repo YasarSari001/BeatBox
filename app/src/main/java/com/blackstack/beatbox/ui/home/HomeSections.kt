@@ -8,6 +8,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,10 +52,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -80,8 +87,10 @@ import com.blackstack.beatbox.ui.components.VisualizerState
 import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.ui.components.EmptyArtKind
 import com.blackstack.beatbox.ui.components.EmptyStateArt
+import com.blackstack.beatbox.ui.components.formatTime
 import com.blackstack.beatbox.ui.theme.BeatBoxMotion
 import com.blackstack.beatbox.ui.theme.LocalReducedMotion
+import com.blackstack.beatbox.ui.theme.rememberPerformanceMode
 import java.util.Calendar
 import kotlinx.coroutines.delay
 
@@ -518,6 +527,210 @@ private fun HomeAlbumCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+/** "Kaldığın yerden devam" kartında gösterilen yarıda bırakılmış şarkı. */
+internal data class HomeResumePoint(
+    val song: AudioFile,
+    /** Kaydedilmiş çalma konumu (ms). */
+    val positionMs: Long
+)
+
+/**
+ * Sayfanın en üstündeki "kaldığın yerden devam" kartı.
+ *
+ * Kapak, ilerleme halkası ve tek dokunuşla devam sunar. Konum ve şarkı,
+ * mevcut tercih dosyasındaki kayıttan gelir; yeni bir veri modeli yoktur.
+ */
+@Composable
+internal fun HomeResumeCard(
+    point: HomeResumePoint,
+    strings: Strings,
+    /** Şarkı hâlâ oynatıcıda yüklüyse canlı konum veren lambda. */
+    liveProgress: (() -> Float)?,
+    isPlaying: Boolean,
+    onResume: () -> Unit
+) {
+    val song = point.song
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val reducedMotion = LocalReducedMotion.current
+    val performanceMode = rememberPerformanceMode()
+    val haptic = LocalHapticFeedback.current
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && !reducedMotion) 0.975f else 1f,
+        animationSpec = if (reducedMotion) tween(0) else BeatBoxMotion.Snappy,
+        label = "home_resume_press"
+    )
+
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val shape = RoundedCornerShape(24.dp)
+
+    val duration = song.duration.coerceAtLeast(1L)
+
+    // Şarkı yüklüyken (duraklatılmış olsa da) konum canlı okunur; tercihlere
+    // yazılan değer 5 saniyelik dilimden eski kalabilir.
+    var liveFraction by remember(song.id) { mutableFloatStateOf(-1f) }
+    LaunchedEffect(song.id, liveProgress, isPlaying) {
+        val live = liveProgress ?: return@LaunchedEffect
+        while (true) {
+            liveFraction = live().coerceIn(0f, 1f)
+            delay(if (isPlaying) 800 else 2_000)
+        }
+    }
+    val fraction = if (liveFraction >= 0f) {
+        liveFraction
+    } else {
+        (point.positionMs.toFloat() / duration).coerceIn(0f, 1f)
+    }
+    val shownPosition = if (liveFraction >= 0f) {
+        (liveFraction * duration).toLong()
+    } else {
+        point.positionMs
+    }
+    val animatedFraction by animateFloatAsState(
+        targetValue = fraction,
+        animationSpec = if (reducedMotion || performanceMode) tween(0) else tween(700),
+        label = "home_resume_ring"
+    )
+    val trackColor = Color.White.copy(alpha = 0.18f)
+    val label = strings.get("continue_listening")
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        primary.copy(alpha = 0.20f),
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+                    )
+                )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.18f),
+                        primary.copy(alpha = 0.22f)
+                    )
+                ),
+                shape = shape
+            )
+            .clickable(
+                interactionSource = interaction,
+                indication = null
+            ) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onResume()
+            }
+            .clearAndSetSemantics {
+                contentDescription = "$label: ${song.title}"
+                role = Role.Button
+                onClick {
+                    onResume()
+                    true
+                }
+            }
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Kapak, ilerleme halkasının içinde durur.
+        Box(
+            modifier = Modifier.size(64.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val strokeWidth = 3.dp.toPx()
+                val inset = strokeWidth / 2f
+                val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+                drawArc(
+                    color = trackColor,
+                    startAngle = -90f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = arcSize,
+                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                )
+                if (animatedFraction > 0f) {
+                    drawArc(
+                        brush = Brush.linearGradient(listOf(primary, secondary)),
+                        startAngle = -90f,
+                        sweepAngle = 360f * animatedFraction,
+                        useCenter = false,
+                        topLeft = Offset(inset, inset),
+                        size = arcSize,
+                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .size(54.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
+            ) {
+                AlbumArtImage(song, Modifier.fillMaxSize(), isHQ = true)
+            }
+        }
+
+        Spacer(Modifier.width(14.dp))
+
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = label,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.1.sp,
+                color = primary.copy(alpha = 0.95f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = song.title,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "${formatTime(shownPosition)} / ${formatTime(song.duration)}",
+                fontSize = 11.sp,
+                color = onSurface.copy(alpha = 0.62f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Spacer(Modifier.width(10.dp))
+
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(Brush.linearGradient(listOf(primary, secondary.copy(alpha = 0.90f)))),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.PlayArrow,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(24.dp)
+            )
+        }
     }
 }
 

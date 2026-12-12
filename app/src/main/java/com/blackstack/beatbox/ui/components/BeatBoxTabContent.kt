@@ -104,6 +104,14 @@ fun BeatBoxTabContent(
                         player.playAudio(song)
                         updateSongStats(prefs, song)
                     },
+                    onResumeSong = { song, positionMs ->
+                        // Geçmiş sırası korunur: devam eden şarkıdan sonra
+                        // kuyruk son dinlenenlerle ilerler.
+                        onCurrentPlaylistChange(allAudioList)
+                        onCurrentAudioChange(song)
+                        player.playAudio(song, positionMs)
+                        updateSongStats(prefs, song)
+                    },
                     onShuffleAll = {
                         if (allAudioList.isNotEmpty()) {
                             val shuffled = allAudioList.shuffled()

@@ -245,6 +245,9 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
                                 .putLong("stats_total_seconds", totalSecs)
                                 .putLong("stats_total_minutes", totalSecs / 60L)
                                 .apply()
+                            // "Kaldığın yerden devam" kartı için son konum aynı
+                            // tercih dosyasına yazılır; ayrı bir veri modeli yok.
+                            saveResumePoint()
                             actualSecs = 0
                         } catch (e: Exception) {
                             android.util.Log.w("BeatBox", "Error saving stats: ${e.message}")
@@ -344,7 +347,7 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
         }
     }
 
-    fun play(audio: AudioFile, crossfade: Boolean = false) {
+    fun play(audio: AudioFile, crossfade: Boolean = false, startPositionMs: Int = 0) {
         android.util.Log.d("MediaPlaybackService", "play() called for: ${audio.title}, crossfade: $crossfade")
         
         if (!requestAudioFocus()) {
@@ -414,6 +417,16 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
                             mp.playbackParams = mp.playbackParams.setSpeed(playbackSpeed)
                         } catch (e: Exception) {
                             e.printStackTrace()
+                        }
+
+                        // "Kaldığın yerden devam": dinleyici kartından gelen
+                        // konum, hazırlık biter bitmez atlanır.
+                        if (startPositionMs > 0) {
+                            try {
+                                mp.seekTo(startPositionMs)
+                            } catch (e: Exception) {
+                                android.util.Log.w("BeatBox", "Start seek failed: ${e.message}")
+                            }
                         }
                         
                         if (crossfade) {
@@ -807,6 +820,25 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
     fun pause() {
         stopCrossfadeMonitoring()
         try { mediaPlayer?.pause(); onPlaybackStateChanged?.invoke(false); currentAudio?.let { updateMediaSession(it, false); updateNotification(it, false) } } catch (_: Exception) {}
+        // Duraklatıldığı andaki konum kaydedilir; kart 5 saniyelik dilime
+        // bağlı kalmaz.
+        saveResumePoint()
+    }
+
+    /** Son çalınan şarkının konumunu tercihlere yazar (devam kartı için). */
+    private fun saveResumePoint() {
+        val audio = currentAudio ?: return
+        val position = getCurrentPosition()
+        if (position <= 0) return
+        try {
+            getSharedPreferences("BeatBoxSettings", Context.MODE_PRIVATE)
+                .edit()
+                .putLong("resume_id", audio.id)
+                .putInt("resume_position", position)
+                .apply()
+        } catch (e: Exception) {
+            android.util.Log.w("BeatBox", "Error saving resume point: ${e.message}")
+        }
     }
 
     fun resume() {

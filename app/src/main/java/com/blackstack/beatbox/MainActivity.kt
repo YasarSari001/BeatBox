@@ -528,13 +528,14 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         }
     }
 
-    fun playAudio(audio: AudioFile) {
+    /** [startPositionMs] verilirse şarkı o konumdan başlar (devam kartı). */
+    fun playAudio(audio: AudioFile, startPositionMs: Int = 0) {
         // Yeni parça denenirken önceki şarkının hata işareti kapakta kalmaz.
         PlaybackErrorState.clear()
         android.util.Log.d("MainActivity", "playAudio called for: ${audio.title}")
         android.util.Log.d("MainActivity", "musicService is null: ${musicService == null}")
         android.util.Log.d("MainActivity", "serviceBound: $serviceBound")
-        musicService?.play(audio, prefs.getBoolean("crossfade_enabled", true)) 
+        musicService?.play(audio, prefs.getBoolean("crossfade_enabled", true), startPositionMs)
     }
 
     /** İki yerel şarkıyı eş-zamanlı karıştırır. Başarısızsa "Yapılamaz" nedeni döner. */

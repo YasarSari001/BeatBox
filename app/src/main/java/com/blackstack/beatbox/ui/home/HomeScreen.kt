@@ -41,6 +41,8 @@ fun HomeScreen(
     currentAudio: AudioFile?,
     isPlaying: Boolean,
     onPlaySong: (AudioFile) -> Unit,
+    /** "Kaldığın yerden devam" kartı: şarkı ve kaydedilmiş konum (ms). */
+    onResumeSong: (AudioFile, Int) -> Unit = { _, _ -> },
     onShuffleAll: () -> Unit,
     onPlayArtist: (List<AudioFile>) -> Unit,
     onOpenPlayer: () -> Unit,
@@ -98,8 +100,8 @@ fun HomeScreen(
                 .take(6)
             // Dinleme geçmişi en yeniden eskiye sıralıdır; "Yeniden dinleyin"
             // rafı aynı geçmişten albüm bazında gruplanır.
+            val byId = allAudioList.associateBy { it.id }
             val history = run {
-                val byId = allAudioList.associateBy { it.id }
                 prefs.getString("stats_history", "")
                     .orEmpty()
                     .split(',')
@@ -131,13 +133,29 @@ fun HomeScreen(
                         songs = songs
                     )
                 }
+            // "Kaldığın yerden devam": oynatıcının kaydettiği son konum.
+            // Yalnızca gerçekten yarıda kalmış şarkılar gösterilir; başlangıca
+            // veya bitişe çok yakın konumlar atlanır. Şarkı hâlâ oynatıcıda
+            // yüklüyse (duraklatılmış) kart yine gösterilir; bu durumda hero
+            // kartı gizlenir, böylece aynı şarkı iki kez görünmez.
+            val resume = run {
+                val savedId = prefs.getLong("resume_id", -1L)
+                val savedPosition = prefs.getInt("resume_position", 0)
+                val saved = byId[savedId] ?: return@run null
+                val duration = saved.duration
+                if (duration <= 0L) return@run null
+                if (savedPosition < 5_000) return@run null
+                if (savedPosition > duration - 10_000) return@run null
+                HomeResumePoint(saved, savedPosition.toLong())
+            }
             val artists = groupSongsByArtist(allAudioList, strings.get("unknown_artist"))
                 .entries
                 .sortedByDescending { it.value.size }
                 .take(12)
-            HomeSections(top, recentlyAdded, recentlyPlayed, listenAgain, artists)
+            HomeSections(top, recentlyAdded, recentlyPlayed, listenAgain, artists, resume)
         }
     }
+    val resume = sections.resume
     val topSongs = sections.topSongs
     val recentlyAdded = sections.recentlyAdded
     val recentlyPlayed = sections.recentlyPlayed
@@ -158,6 +176,30 @@ fun HomeScreen(
             contentPadding = PaddingValues(top = 8.dp, bottom = 132.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
+            // Kart ile hero aynı şarkıyı anlatıyorsa hero çizilmez; şarkı iki
+            // kez görünmez. Şarkı yüklü ve duraklatılmışken kart burada kalır.
+            val resumeIsCurrent = resume != null && currentAudio?.id == resume.song.id
+
+            if (resume != null) {
+                item(key = "resume") {
+                    HomeResumeCard(
+                        point = resume,
+                        strings = strings,
+                        liveProgress = if (resumeIsCurrent) progress else null,
+                        isPlaying = resumeIsCurrent && isPlaying,
+                        onResume = {
+                            when {
+                                // Yüklü ve duraklatılmış: tek dokunuş devam eder.
+                                resumeIsCurrent && !isPlaying -> onPlayPause()
+                                // Zaten çalıyor: kart oynatıcıyı açar.
+                                resumeIsCurrent -> onOpenPlayer()
+                                else -> onResumeSong(resume.song, resume.positionMs.toInt())
+                            }
+                        }
+                    )
+                }
+            }
+
             item(key = "greeting") {
                 HomeGreeting(
                     strings = strings,
@@ -168,7 +210,7 @@ fun HomeScreen(
                 )
             }
 
-            item(key = "hero") {
+            if (!resumeIsCurrent) item(key = "hero") {
                 HomeHero(
                     currentAudio = currentAudio,
                     isPlaying = isPlaying,
@@ -268,9 +310,10 @@ private data class HomeSections(
     val recentlyAdded: List<AudioFile>,
     val recentlyPlayed: List<AudioFile>,
     val listenAgain: List<HomeAlbumShelfItem>,
-    val artists: List<Map.Entry<String, List<AudioFile>>>
+    val artists: List<Map.Entry<String, List<AudioFile>>>,
+    val resume: HomeResumePoint? = null
 ) {
     companion object {
-        val EMPTY = HomeSections(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
+        val EMPTY = HomeSections(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), null)
     }
 }

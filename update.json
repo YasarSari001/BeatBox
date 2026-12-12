@@ -1,6 +1,6 @@
 {
-  "versionCode": 21,
-  "versionName": "3.9.9",
+  "versionCode": 22,
+  "versionName": "3.9.10",
   "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox.apk",
-  "changelog": "BeatBox 3.9.9\n• Ana sayfaya \"Yeniden dinleyin\" rafı eklendi: son dinlediğiniz albümler kapaklarıyla listeleniyor, karta dokununca albüm baştan çalınıyor\n• Eksik albüm adları da otomatik tamamlanıyor: çevrim içi kaynaklardan (Deezer/iTunes) bulunan albüm adı yalnızca boş alanlara yazılıyor, mevcut etiketler hiçbir zaman ezilmiyor\n• Albüm adı da sanatçı ve kapak gibi önbelleğe alınıyor; çevrimdışıyken de korunuyor\n• \"Yeniden dinleyin\" kartları basınca yumuşakça küçülüyor; sistemde \"animasyonları kaldır\" açıkken ya da performans modu etkinken animasyonsuz uygulanıyor"
+  "changelog": "BeatBox 3.9.10\n• Ana sayfanın en üstüne \"Kaldığın yerden devam\" kartı eklendi: yarıda bıraktığınız şarkı kapağı, ilerleme halkası ve konumuyla görünüyor\n• Karta tek dokunuş şarkıyı kaydedilen saniyeden devam ettirir; kart, şarkı yüklü ve duraklatılmışken de görünür\n• Aynı şarkı iki kez görünmesin diye, devam kartı o şarkıyı gösterirken üstteki büyük kart gizlenir\n• Şarkı yüklüyken halka ve süre canlı güncellenir; yüklü değilken son kaydedilen konum gösterilir"
 }
