@@ -189,7 +189,8 @@ internal fun LyricsLines(
     onSeek: (Long) -> Unit,
     textSizeSp: Float = LyricsDefaultFontSize,
     glowEnabled: Boolean = true,
-    clickEnabled: Boolean = true
+    clickEnabled: Boolean = true,
+    scrollSpeed: Float = 1f
 ) {
     val textSize = textSizeSp.sp
     val lineHeight = (textSizeSp * 1.5f).sp
@@ -237,7 +238,10 @@ internal fun LyricsLines(
                     listState.animateScrollBy(
                         value = delta,
                         animationSpec = tween(
-                            durationMillis = LyricsScrollDuration,
+                            // Hız 1x iken varsayılan süre kullanılır.
+                            durationMillis = (LyricsScrollDuration / scrollSpeed)
+                                .toInt()
+                                .coerceIn(90, 2_400),
                             easing = FastOutSlowInEasing
                         )
                     )

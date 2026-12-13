@@ -19,12 +19,14 @@ import androidx.core.content.edit
  * @property textSizeSp Şarkı sözü metin boyutu
  * @property glowEnabled Aktif satırda yumuşak ışıma
  * @property clickToSeek Satıra dokunarak o ana atlama
+ * @property scrollSpeed Otomatik kaydırma hızı (0.5x - 2x)
  */
 data class LyricsPreferences(
     val enabledProviders: Set<String>,
     val textSizeSp: Float,
     val glowEnabled: Boolean,
     val clickToSeek: Boolean,
+    val scrollSpeed: Float = DEFAULT_SCROLL_SPEED,
 ) {
     companion object {
         const val PREFS_NAME = "BeatBoxSettings"
@@ -32,6 +34,7 @@ data class LyricsPreferences(
         private const val KEY_TEXT_SIZE = "lyrics_text_size"
         private const val KEY_GLOW = "lyrics_glow"
         private const val KEY_CLICK_SEEK = "lyrics_click_seek"
+        private const val KEY_SCROLL_SPEED = "lyrics_scroll_speed"
 
         /**
          * MultiProviderLyricsClient'taki kaynak adlarıyla birebir aynı olmalı.
@@ -52,6 +55,9 @@ data class LyricsPreferences(
         const val MIN_TEXT_SIZE = 16f
         const val MAX_TEXT_SIZE = 34f
         const val DEFAULT_TEXT_SIZE = 24f
+        const val MIN_SCROLL_SPEED = 0.5f
+        const val MAX_SCROLL_SPEED = 2f
+        const val DEFAULT_SCROLL_SPEED = 1f
 
         fun load(prefs: SharedPreferences): LyricsPreferences {
             val stored = prefs.getString(KEY_ENABLED_PROVIDERS, null)
@@ -68,6 +74,8 @@ data class LyricsPreferences(
                     .coerceIn(MIN_TEXT_SIZE, MAX_TEXT_SIZE),
                 glowEnabled = prefs.getBoolean(KEY_GLOW, true),
                 clickToSeek = prefs.getBoolean(KEY_CLICK_SEEK, true),
+                scrollSpeed = prefs.getFloat(KEY_SCROLL_SPEED, DEFAULT_SCROLL_SPEED)
+                    .coerceIn(MIN_SCROLL_SPEED, MAX_SCROLL_SPEED),
             )
         }
 
@@ -89,6 +97,10 @@ data class LyricsPreferences(
 
         fun saveClickToSeek(prefs: SharedPreferences, enabled: Boolean) {
             prefs.edit { putBoolean(KEY_CLICK_SEEK, enabled) }
+        }
+
+        fun saveScrollSpeed(prefs: SharedPreferences, speed: Float) {
+            prefs.edit { putFloat(KEY_SCROLL_SPEED, speed.coerceIn(MIN_SCROLL_SPEED, MAX_SCROLL_SPEED)) }
         }
     }
 }

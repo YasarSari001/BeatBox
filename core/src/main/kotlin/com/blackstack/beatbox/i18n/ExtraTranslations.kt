@@ -1156,6 +1156,61 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
     "card_template_spotify" to mapOf(
         "en" to "Spotify", "tr" to "Spotify"
     ),
+    "card_gallery" to mapOf(
+        "en" to "My cards", "tr" to "Kartlarım"
+    ),
+    "card_gallery_empty" to mapOf(
+        "en" to "No cards yet. Create one from the card page.",
+        "tr" to "Henüz kart yok. Kart sayfasından oluştur."
+    ),
+    "card_gallery_share" to mapOf(
+        "en" to "Share", "tr" to "Paylaş"
+    ),
+    "card_gallery_delete" to mapOf(
+        "en" to "Delete", "tr" to "Sil"
+    ),
+    "card_gallery_deleted" to mapOf(
+        "en" to "Card deleted.", "tr" to "Kart silindi."
+    ),
+    "card_style_title" to mapOf(
+        "en" to "Style", "tr" to "Görünüm"
+    ),
+    "card_style_photo" to mapOf(
+        "en" to "Background photo", "tr" to "Arka plan fotoğrafı"
+    ),
+    "card_style_photo_clear" to mapOf(
+        "en" to "Remove background photo", "tr" to "Arka plan fotoğrafını kaldır"
+    ),
+    "card_align_left" to mapOf(
+        "en" to "Left", "tr" to "Sol"
+    ),
+    "card_align_center" to mapOf(
+        "en" to "Center", "tr" to "Orta"
+    ),
+    "card_quality_hd" to mapOf(
+        "en" to "720p", "tr" to "720p"
+    ),
+    "card_quality_full" to mapOf(
+        "en" to "1080p", "tr" to "1080p"
+    ),
+    "card_smart_crop" to mapOf(
+        "en" to "Smart crop", "tr" to "Akıllı kırpma"
+    ),
+    "card_smart_crop_on" to mapOf(
+        "en" to "Smart crop on", "tr" to "Akıllı kırpma açık"
+    ),
+    "lyrics_search_in" to mapOf(
+        "en" to "Find in lyrics", "tr" to "Sözde ara"
+    ),
+    "lyrics_search_hint" to mapOf(
+        "en" to "Word in the song", "tr" to "Şarkıda geçen kelime"
+    ),
+    "lyrics_search_empty" to mapOf(
+        "en" to "No matching line.", "tr" to "Eşleşen satır yok."
+    ),
+    "lyrics_scroll_speed" to mapOf(
+        "en" to "Auto scroll speed: %sx", "tr" to "Otomatik kaydırma hızı: %sx"
+    ),
     "share_card_no_lyrics" to mapOf(
         "en" to "No lyrics for this song. The card shows the song info.",
         "tr" to "Bu şarkı için söz yok. Kart şarkı bilgisiyle oluşturulur."

@@ -157,6 +157,7 @@ fun LyricsScreen(
     var lyricsPrefs by remember { mutableStateOf(LyricsPreferences.load(prefs)) }
     var showOptions by remember { mutableStateOf(false) }
     var showShareCard by remember { mutableStateOf(false) }
+    var showLineSearch by remember { mutableStateOf(false) }
     val dragOffset = remember { Animatable(0f) }
     val dismissThreshold = with(density) { 120.dp.toPx() }
 
@@ -328,7 +329,8 @@ fun LyricsScreen(
                             onSeek = seekTo,
                             textSizeSp = lyricsPrefs.textSizeSp,
                             glowEnabled = lyricsPrefs.glowEnabled,
-                            clickEnabled = lyricsPrefs.clickToSeek
+                            clickEnabled = lyricsPrefs.clickToSeek,
+                            scrollSpeed = lyricsPrefs.scrollSpeed
                         )
                     }
                 }
@@ -474,7 +476,22 @@ fun LyricsScreen(
                 showOptions = false
                 showShareCard = true
             },
+            onSearchLines = {
+                showOptions = false
+                showLineSearch = true
+            },
             onDismiss = { showOptions = false }
+        )
+    }
+
+    if (showLineSearch) {
+        val allLines = (lyricsState as? LyricsState.Success)?.lyrics?.lines.orEmpty()
+        LyricsLineSearchDialog(
+            lines = allLines,
+            strings = strings,
+            accent = primaryColor,
+            onSeek = { ms -> seekTo(ms) },
+            onDismiss = { showLineSearch = false }
         )
     }
 
@@ -844,6 +861,7 @@ private fun LyricsOptionsSheet(
     onReload: () -> Unit,
     onCopy: () -> Unit,
     onShareCard: () -> Unit,
+    onSearchLines: () -> Unit,
     onDismiss: () -> Unit
 ) {
     ModalBottomSheet(
@@ -961,6 +979,26 @@ private fun LyricsOptionsSheet(
                     }
                 )
             }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = strings.get("lyrics_scroll_speed")
+                    .replace("%s", String.format("%.1f", current.scrollSpeed)),
+                color = Color.White.copy(alpha = 0.72f),
+                fontSize = 13.sp
+            )
+            Slider(
+                value = current.scrollSpeed,
+                onValueChange = { speed ->
+                    LyricsPreferences.saveScrollSpeed(prefs, speed)
+                    onPrefsChange(current.copy(scrollSpeed = speed))
+                },
+                valueRange = LyricsPreferences.MIN_SCROLL_SPEED..LyricsPreferences.MAX_SCROLL_SPEED,
+                steps = 2,
+                colors = SliderDefaults.colors(
+                    thumbColor = Color.White,
+                    activeTrackColor = MaterialTheme.colorScheme.primary
+                )
+            )
             Spacer(Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -991,17 +1029,34 @@ private fun LyricsOptionsSheet(
                     Text(strings.get("lyrics_copy"), fontSize = 12.sp, maxLines = 1)
                 }
             }
-            OutlinedButton(
-                onClick = onShareCard,
-                modifier = Modifier.fillMaxWidth()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Share,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(strings.get("share_card_title"), fontSize = 12.sp, maxLines = 1)
+                OutlinedButton(
+                    onClick = onShareCard,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(strings.get("share_card_title"), fontSize = 12.sp, maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = onSearchLines,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(strings.get("lyrics_search_in"), fontSize = 12.sp, maxLines = 1)
+                }
             }
         }
     }

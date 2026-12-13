@@ -5,6 +5,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -47,6 +48,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Collections
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.Share
@@ -76,7 +79,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.runtime.LaunchedEffect
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -124,6 +131,18 @@ enum class ShareCardFont(val labelKey: String, val family: String) {
     val typeface: Typeface get() = Typeface.create(family, Typeface.BOLD)
 }
 
+/** Sözlerin kart içindeki hizası. */
+enum class ShareCardAlign(val labelKey: String, val compose: TextAlign) {
+    LEFT("card_align_left", TextAlign.Start),
+    CENTER("card_align_center", TextAlign.Center),
+}
+
+/** Video çözünürlüğü. */
+enum class CardVideoQuality(val labelKey: String, val width: Int, val height: Int) {
+    HD("card_quality_hd", 720, 1280),
+    FULL("card_quality_full", 1080, 1920),
+}
+
 /** Paylaşım biçimi: akış gönderisi (4:5) ya da story (9:16). */
 enum class ShareCardFormat(val labelKey: String, val ratioW: Int, val ratioH: Int) {
     FEED("share_format_post", 4, 5),
@@ -153,11 +172,44 @@ data class ShareCardSpec(
     val artScale: Float = 1f,
     /** Arka plan kayması 0..1; video karelerinde degrade kayar. */
     val sweep: Float = 0f,
+    /** Sözlerin hizası. */
+    val align: ShareCardAlign = ShareCardAlign.CENTER,
+    /** Kullanıcının seçtiği arka plan fotoğrafı; degrade yerine çizilir. */
+    val photo: Bitmap? = null,
 )
 
 /** Video süresi seçenekleri. */
 enum class CardVideoLength(val seconds: Int) {
-    SHORT(6), MEDIUM(10), LONG(15), MAX(30)
+    CLIP(3), SHORT(6), MEDIUM(10), LONG(15), MAX(30)
+}
+
+/** Kartın kalıcı görünüm ayarı: vurgu rengi, hiza ve fotoğraf. */
+data class CardStyle(
+    val accent: Int? = null,
+    val align: ShareCardAlign = ShareCardAlign.CENTER,
+    val photoUri: String? = null,
+) {
+    companion object {
+        private fun key(template: ShareCardTemplate, field: String) =
+            "card_style_${template.name.lowercase()}_$field"
+
+        fun load(prefs: android.content.SharedPreferences, template: ShareCardTemplate): CardStyle {
+            val accent = prefs.getInt(key(template, "accent"), 0).takeIf { it != 0 }
+            val align = runCatching {
+                ShareCardAlign.valueOf(prefs.getString(key(template, "align"), null)!!)
+            }.getOrDefault(ShareCardAlign.CENTER)
+            val photo = prefs.getString(key(template, "photo"), null)
+            return CardStyle(accent = accent, align = align, photoUri = photo)
+        }
+
+        fun save(prefs: android.content.SharedPreferences, template: ShareCardTemplate, style: CardStyle) {
+            prefs.edit()
+                .putInt(key(template, "accent"), style.accent ?: 0)
+                .putString(key(template, "align"), style.align.name)
+                .putString(key(template, "photo"), style.photoUri)
+                .apply()
+        }
+    }
 }
 
 private const val CARD_W = 1080
@@ -182,7 +234,7 @@ fun renderShareCard(spec: ShareCardSpec, width: Int = CARD_W): Bitmap {
 
     drawCardBackground(canvas, spec, w, h)
 
-    val lightText = spec.template != ShareCardTemplate.PAPER
+    val lightText = spec.template != ShareCardTemplate.PAPER || spec.photo != null
     val textColor = if (lightText) Color.WHITE else Color.rgb(28, 26, 24)
     val mutedColor = if (lightText) 0xB3FFFFFF.toInt() else 0x991C1A18.toInt()
     val fullSpread = spec.template == ShareCardTemplate.VINYL
@@ -249,11 +301,11 @@ fun renderShareCard(spec: ShareCardSpec, width: Int = CARD_W): Bitmap {
         2 -> 66f
         else -> 56f
     } * u
-    var layout = buildLyricsLayout(text, textSize, w - 240f * u, textColor, fullSpread, typeface)
+    var layout = buildLyricsLayout(text, textSize, w - 240f * u, textColor, fullSpread, typeface, spec.align)
     var guard = 0
     while (layout.height > blockHeight && textSize > 34f * u && guard < 24) {
         textSize -= 3f * u
-        layout = buildLyricsLayout(text, textSize, w - 240f * u, textColor, fullSpread, typeface)
+        layout = buildLyricsLayout(text, textSize, w - 240f * u, textColor, fullSpread, typeface, spec.align)
         guard++
     }
     // Giriş animasyonu: söz satırı aşağıdan yükselip belirir.
@@ -319,6 +371,14 @@ fun renderShareCard(spec: ShareCardSpec, width: Int = CARD_W): Bitmap {
 /** Şablona göre arka planı çizer. */
 private fun drawCardBackground(canvas: Canvas, spec: ShareCardSpec, w: Float, h: Float) {
     val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    // Kullanıcı fotoğraf seçtiyse degrade yerine fotoğraf çizilir.
+    val photo = spec.photo
+    if (photo != null) {
+        drawCoverCropped(canvas, photo, w, h)
+        // Yazı okunurluğu için koyu perde.
+        canvas.drawRect(0f, 0f, w, h, fill.apply { color = 0x8C000000.toInt() })
+        return
+    }
     // Hareket: degrade konumu kare boyunca hafifçe kayar.
     val shift = (spec.sweep.coerceIn(0f, 1f) - 0.5f) * 0.2f
     when (spec.template) {
@@ -437,6 +497,7 @@ private fun buildLyricsLayout(
     color: Int,
     withShadow: Boolean,
     typeface: Typeface,
+    align: ShareCardAlign = ShareCardAlign.CENTER,
 ): StaticLayout {
     val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         this.color = color
@@ -445,7 +506,10 @@ private fun buildLyricsLayout(
         if (withShadow) setShadowLayer(12f, 0f, 4f, 0x99000000.toInt())
     }
     return StaticLayout.Builder.obtain(text, 0, text.length, paint, width.toInt())
-        .setAlignment(Layout.Alignment.ALIGN_CENTER)
+        .setAlignment(
+            if (align == ShareCardAlign.LEFT) Layout.Alignment.ALIGN_NORMAL
+            else Layout.Alignment.ALIGN_CENTER
+        )
         .setLineSpacing(18f, 1f)
         .setIncludePad(false)
         .build()
@@ -507,12 +571,43 @@ private suspend fun loadCardArtwork(context: Context, audio: AudioFile): Bitmap?
         }.getOrNull()
     }
 
-/** Kart dosyalarının tutulduğu klasör. Eski dosyalar silinir. */
-private fun shareDir(context: Context): File {
+/** Kart dosyalarının tutulduğu klasör. Bir aydan eski dosyalar silinir. */
+internal fun shareDir(context: Context): File {
     val dir = File(context.getExternalFilesDir(null), "share").apply { mkdirs() }
-    val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+    val cutoff = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000L
     dir.listFiles()?.forEach { if (it.lastModified() < cutoff) it.delete() }
     return dir
+}
+
+/** Seçilen arka plan fotoğrafını kart boyutuna uygun çözer. */
+internal fun decodeCardPhoto(context: Context, uriString: String?): Bitmap? {
+    val uri = uriString?.let { Uri.parse(it) } ?: return null
+    return runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, bounds)
+        }
+        var sample = 1
+        while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1600) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, options)
+        }
+    }.getOrNull()
+}
+
+/** Var olan kart dosyasını paylaşır. @return Başarısızsa hata. */
+internal fun shareCardFile(
+    context: Context,
+    file: File,
+    mimeType: String,
+    text: String,
+    chooserTitle: String,
+): Throwable? {
+    val uri = runCatching {
+        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    }.getOrElse { return it }
+    return shareFile(context, uri, mimeType, text, chooserTitle)
 }
 
 /** Bitmap'i PNG olarak yazıp paylaşılabilir URI döndürür. */
@@ -525,7 +620,7 @@ private fun writeCardFile(context: Context, bitmap: Bitmap, prefix: String = "ca
     }.getOrNull()
 
 /** Dosyayı genel paylaş menüsüyle açar. @return Başarısızsa hata. */
-private fun shareFile(
+internal fun shareFile(
     context: Context,
     uri: Uri,
     mimeType: String,
@@ -633,7 +728,13 @@ fun LyricsShareCardSheet(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val accent = MaterialTheme.colorScheme.primary
+    val themeAccent = MaterialTheme.colorScheme.primary
+    val prefs = remember(context) {
+        context.getSharedPreferences(
+            com.blackstack.beatbox.lyrics.LyricsPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE,
+        )
+    }
 
     // Boş satırlar ve yalnızca nota işareti olan satırlar kartta yer kaplamaz.
     val usableLines = remember(lines) {
@@ -644,6 +745,32 @@ fun LyricsShareCardSheet(
     var format by remember { mutableStateOf(ShareCardFormat.FEED) }
     var font by remember { mutableStateOf(ShareCardFont.SANS) }
     var videoLength by remember { mutableStateOf(CardVideoLength.MEDIUM) }
+    var quality by remember { mutableStateOf(CardVideoQuality.HD) }
+    var smartCrop by remember { mutableStateOf(false) }
+    var showGallery by remember { mutableStateOf(false) }
+    // Görünüm ayarları şablon başına saklanır; şablon değişince yüklenir.
+    var style by remember { mutableStateOf(CardStyle.load(prefs, ShareCardTemplate.AURORA)) }
+    LaunchedEffect(template) { style = CardStyle.load(prefs, template) }
+    val accent = style.accent?.let { ComposeColor(it) } ?: themeAccent
+
+    // Arka plan fotoğrafı: kullanıcı galeriden seçer, izin kalıcı tutulur.
+    val pickPhoto = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+            style = style.copy(photoUri = uri.toString())
+            CardStyle.save(prefs, template, style)
+        }
+    }
+    val photo by produceState<Bitmap?>(initialValue = null, style.photoUri) {
+        value = withContext(Dispatchers.IO) { decodeCardPhoto(context, style.photoUri) }
+    }
     var selected by remember(usableLines) {
         val start = initialLineIndex.coerceIn(0, (usableLines.size - 1).coerceAtLeast(0))
         val initial = usableLines.getOrNull(start)
@@ -668,10 +795,12 @@ fun LyricsShareCardSheet(
         lines = selected.map { it.text }.ifEmpty { listOf(audio.title) },
         template = template,
         format = format,
-        accent = accent.toArgb(),
         artwork = artwork,
         footer = strings.get("app_name"),
         font = font,
+        accent = (style.accent ?: themeAccent.toArgb()),
+        align = style.align,
+        photo = photo,
     )
 
     val card by produceState<Bitmap?>(initialValue = null, spec) {
@@ -784,6 +913,85 @@ fun LyricsShareCardSheet(
                         onClick = { font = item },
                         modifier = Modifier.width(84.dp),
                     )
+                }
+            }
+
+            // Görünüm: vurgu rengi, hiza ve arka plan fotoğrafı. Ayarlar
+            // şablon başına saklanır.
+            Text(
+                text = strings.get("card_style_title"),
+                color = ComposeColor.White.copy(alpha = 0.92f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.8.sp,
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                val choices = listOf(
+                    themeAccent,
+                    ComposeColor(0xFF22D3EE),
+                    ComposeColor(0xFFA855F7),
+                    ComposeColor(0xFFF472B6),
+                    ComposeColor(0xFF4ADE80),
+                    ComposeColor(0xFFFBBF24),
+                )
+                choices.forEach { color ->
+                    val selectedColor = (style.accent ?: themeAccent.toArgb()) == color.toArgb()
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(color)
+                            .border(
+                                width = if (selectedColor) 3.dp else 1.dp,
+                                color = if (selectedColor) ComposeColor.White
+                                else ComposeColor.White.copy(alpha = 0.30f),
+                                shape = androidx.compose.foundation.shape.CircleShape,
+                            )
+                            .clickable {
+                                style = style.copy(accent = color.toArgb())
+                                CardStyle.save(prefs, template, style)
+                            },
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ShareCardAlign.values().forEach { item ->
+                    FormatChip(
+                        label = strings.get(item.labelKey),
+                        selected = style.align == item,
+                        accent = accent,
+                        onClick = {
+                            style = style.copy(align = item)
+                            CardStyle.save(prefs, template, style)
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                FormatChip(
+                    label = strings.get("card_style_photo"),
+                    selected = style.photoUri != null,
+                    accent = accent,
+                    onClick = { pickPhoto.launch(arrayOf("image/*")) },
+                    modifier = Modifier.weight(1.4f),
+                )
+            }
+            if (style.photoUri != null) {
+                OutlinedButton(
+                    onClick = {
+                        style = style.copy(photoUri = null)
+                        CardStyle.save(prefs, template, style)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(strings.get("card_style_photo_clear"), fontSize = 12.sp)
                 }
             }
 
@@ -928,6 +1136,15 @@ fun LyricsShareCardSheet(
                 }
             }
 
+            OutlinedButton(
+                onClick = { showGallery = true },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Rounded.Collections, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(strings.get("card_gallery"), fontSize = 12.sp, maxLines = 1)
+            }
+
             // Senkron söz videosu.
             Text(
                 text = strings.get("share_card_video_length"),
@@ -951,11 +1168,40 @@ fun LyricsShareCardSheet(
                 }
             }
 
+            // Video kalitesi.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                CardVideoQuality.values().forEach { item ->
+                    FormatChip(
+                        label = strings.get(item.labelKey),
+                        selected = item == quality,
+                        accent = accent,
+                        onClick = { quality = item },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                FormatChip(
+                    label = strings.get(if (smartCrop) "card_smart_crop_on" else "card_smart_crop"),
+                    selected = smartCrop,
+                    accent = accent,
+                    onClick = { smartCrop = !smartCrop },
+                    modifier = Modifier.weight(1.6f),
+                )
+            }
+
             val startVideo: () -> Unit = {
                 message = null
                 videoState = CardVideoState.Working(0f)
                 val videoSpec = spec.copy(format = ShareCardFormat.STORY)
-                val startMs = selected.minOfOrNull { it.startMs } ?: 0L
+                // Akıllı kırpma: en uzun seçili satır en iyi söz kabul edilir.
+                val startMs = if (smartCrop) {
+                    selected.maxByOrNull { it.text.length }?.startMs
+                        ?: selected.minOfOrNull { it.startMs } ?: 0L
+                } else {
+                    selected.minOfOrNull { it.startMs } ?: 0L
+                }
                 scope.launch {
                     val result = withContext(Dispatchers.Default) {
                         createCardVideo(
@@ -965,6 +1211,8 @@ fun LyricsShareCardSheet(
                             lines = usableLines,
                             startMs = startMs,
                             seconds = videoLength.seconds,
+                            width = quality.width,
+                            height = quality.height,
                             outputDir = shareDir(context),
                             onProgress = { value ->
                                 // İlerleme ana iş parçacığında yayınlanır. Geç
@@ -1045,6 +1293,14 @@ fun LyricsShareCardSheet(
             )
         }
     }
+
+    if (showGallery) {
+        CardGalleryDialog(
+            strings = strings,
+            accent = themeAccent,
+            onDismiss = { showGallery = false },
+        )
+    }
 }
 
 /**
@@ -1060,6 +1316,8 @@ private fun createCardVideo(
     lines: List<ShareCardLine>,
     startMs: Long,
     seconds: Int,
+    width: Int,
+    height: Int,
     onProgress: (Float) -> Unit,
     outputDir: File,
 ): Result<File> = runCatching {
@@ -1071,7 +1329,7 @@ private fun createCardVideo(
     // Ses bulunamazsa video sessiz üretilir; paylaşım yine de çalışır.
     val audioSource = openCardAudio(context, audio, from, durationMs)
 
-    CardVideoWriter(width = VIDEO_W, height = VIDEO_H, fps = VIDEO_FPS).write(
+    CardVideoWriter(width = width, height = height, fps = VIDEO_FPS).write(
         output = output,
         frameCount = frameCount,
         audio = audioSource,
@@ -1089,7 +1347,7 @@ private fun createCardVideo(
                 artScale = 1f + 0.05f * index / frameCount,
                 sweep = index.toFloat() / frameCount,
             )
-            renderShareCard(frameSpec, VIDEO_W)
+            renderShareCard(frameSpec, width)
         },
         onProgress = onProgress,
     )

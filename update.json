@@ -1,6 +1,6 @@
 {
-  "versionCode": 27,
-  "versionName": "3.9.15",
+  "versionCode": 28,
+  "versionName": "3.9.16",
   "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox.apk",
-  "changelog": "BeatBox 3.9.15\n• Tüm arayüzde kontrast arttı: zeminler daha koyu, metin ve çizgiler daha belirgin\n• Sanatçı adı, menü etiketleri ve küçük yazılar daha okunur\n• Oynatıcı arka planında albüm kapağının rengi daha görünür; üstteki karartma azaltıldı\n• Söz kartı sayfasındaki başlıklar, seçili sözler ve düğme çerçeveleri daha net"
+  "changelog": "BeatBox 3.9.16\n• Kartlarım: oluşturduğun söz kartlarını ve videoları tek listede gör, paylaş ya da sil\n• Görünüm ayarları: vurgu rengi seç, sözleri sola ya da ortaya hizala, arka plan fotoğrafı koy. Ayarlar şablon başına saklanır\n• Video kalitesi: 720p veya 1080p\n• Akıllı kırpma: video en uzun seçili söz satırından başlar; 3 saniyelik kısa kırpma seçeneği eklendi\n• Sözde ara: şarkı içinde kelime ara, sonuca dokun ve o ana atla\n• Otomatik kaydırma hızı: sözlerin kayma hızını 0.5x ile 2x arasında ayarla"
 }
