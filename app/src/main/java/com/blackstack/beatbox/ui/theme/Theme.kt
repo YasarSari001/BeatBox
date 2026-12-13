@@ -62,8 +62,9 @@ fun BeatBoxTheme(
     }
     val colorScheme = remember(baseScheme, pureBlack) {
         val base = if (pureBlack) baseScheme.pureBlack() else baseScheme
-        // Tüm ekranlarda metin ve zemin ayrımı güçlendirilir.
-        base.withHigherContrast()
+        // Tüm ekranlarda metin ve zemin ayrımı güçlendirilir; vurgu renkleri
+        // soluk pastel tonlardan canlı tonlara çekilir.
+        base.withHigherContrast().withVividAccents()
     }
     val animatedScheme = animateColorScheme(
         colorScheme = colorScheme,
@@ -195,6 +196,49 @@ fun ColorScheme.withHigherContrast(): ColorScheme {
         outline = stronger(outline, 0.40f),
         outlineVariant = stronger(outlineVariant, 0.30f),
     )
+}
+
+/** Vurgu renklerinin doygunluk çarpanı; koyu zeminde daha fazla açılır. */
+private const val AccentChromaBoostDark = 1.6f
+private const val AccentChromaBoostLight = 1.4f
+
+/** HCT renk uzayındaki en yüksek doygunluk sınırı. */
+private const val MaxHctChroma = 130.0
+
+/**
+ * Vurgu renklerinin doygunluğunu artırır.
+ *
+ * Material şeması koyu temada soluk pastel tonlar üretir. Burada yalnızca
+ * doygunluk (chroma) yükseltilir; açıklık (tone) korunur, böylece metin
+ * okunabilirliği bozulmaz. Renkler daha canlı ve daha "neon" görünür.
+ */
+fun ColorScheme.withVividAccents(): ColorScheme {
+    val dark = surface.luminance() < 0.5f
+    val factor = if (dark) AccentChromaBoostDark else AccentChromaBoostLight
+
+    fun vivid(color: Color) = color.withBoostedChroma(factor)
+
+    return copy(
+        primary = vivid(primary),
+        primaryContainer = vivid(primaryContainer),
+        inversePrimary = vivid(inversePrimary),
+        secondary = vivid(secondary),
+        secondaryContainer = vivid(secondaryContainer),
+        tertiary = vivid(tertiary),
+        tertiaryContainer = vivid(tertiaryContainer),
+        error = vivid(error),
+        errorContainer = vivid(errorContainer),
+    )
+}
+
+/** Renk doygunluğunu [factor] katına çıkarır; açıklık aynı kalır. */
+private fun Color.withBoostedChroma(factor: Float): Color {
+    if (alpha < 1f) return this
+    return runCatching {
+        val hct = Hct.fromInt(toArgb())
+        val chroma = (hct.chroma * factor).coerceAtMost(MaxHctChroma)
+        Color(Hct.from(hct.hue, chroma, hct.tone).toInt())
+    }.getOrDefault(this)
 }
 
 /** Saf siyah modu; Metrolist'in `pureBlack` uzantısıyla aynıdır. */

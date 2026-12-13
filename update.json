@@ -1,6 +1,6 @@
 {
-  "versionCode": 31,
-  "versionName": "3.9.19",
+  "versionCode": 32,
+  "versionName": "3.9.20",
   "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox.apk",
-  "changelog": "BeatBox 3.9.19\n• Ana sayfadaki üst çubuk düzeltildi: aşağı kaydırınca gelen çubuk artık üstteki çubukla aynı boyutta ve görünümde\n• Çubuk geçişi artık yumuşak bir solma ile oluyor, çubuklar üst üste binmiyor\n• Kullanılmayan iki söz kaynağı (Netease, KuGou) kaldırıldı; bu servisler zaten yanıt vermiyordu\n• Söz araması artık daha hızlı: iki ölü servis için bekleme yok\n• Söz kaynak listesinden de bu iki kaynak çıktı"
+  "changelog": "BeatBox 3.9.20\n• Ana renkler artık daha canlı: ana, ikincil, üçüncül ve hata renklerinin doygunluğu artırıldı\n• Renklerin açıklığı aynı kaldı; yazılar yine okunur\n• Koyu temada renkler daha güçlü artıyor (1,6 kat), açık temada 1,4 kat\n• Seçtiğiniz renk, duvar kağıdı ve albüm kapağı rengi aynı şekilde kullanılıyor\n• Yalnızca renk doygunluğu değişti; başka bir davranış değişmedi"
 }

@@ -1,6 +1,6 @@
-BeatBox 3.9.19
-• Ana sayfadaki üst çubuk düzeltildi: aşağı kaydırınca gelen çubuk artık üstteki çubukla aynı boyutta ve görünümde
-• Çubuk geçişi artık yumuşak bir solma ile oluyor, çubuklar üst üste binmiyor
-• Kullanılmayan iki söz kaynağı (Netease, KuGou) kaldırıldı; bu servisler zaten yanıt vermiyordu
-• Söz araması artık daha hızlı: iki ölü servis için bekleme yok
-• Söz kaynak listesinden de bu iki kaynak çıktı
+BeatBox 3.9.20
+• Ana renkler artık daha canlı: ana, ikincil, üçüncül ve hata renklerinin doygunluğu artırıldı
+• Renklerin açıklığı aynı kaldı; yazılar yine okunur
+• Koyu temada renkler daha güçlü artıyor (1,6 kat), açık temada 1,4 kat
+• Seçtiğiniz renk, duvar kağıdı ve albüm kapağı rengi aynı şekilde kullanılıyor
+• Yalnızca renk doygunluğu değişti; başka bir davranış değişmedi
