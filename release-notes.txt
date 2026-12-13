@@ -1,6 +1,5 @@
-BeatBox 3.9.17
-• Kullanılmayan kod kaldırıldı: uygulama daha küçük ve bakımı daha kolay
-• Silinen ölü parçalar: ses çıkış göstergesi, boş durum bileşeni, dinamik renk yardımcıları ve metadata güncelleme kontrolü
-• Kullanılmayan renkler, şekiller, metinler ve ekran görüntüleri temizlendi
-• Kullanılmayan yedekleme kuralları ve izin isteği kaldırıldı
-• Görünüm ve davranış aynı kaldı
+BeatBox 3.9.18
+• Şarkı sözleri yeniden yükleniyor: yayın (release) APK'da ağ yanıtları boş geliyordu ve "Söz bulunamadı" yazıyordu
+• Sebep: küçültme (R8) sırasında söz servislerinin veri alanları ve ek açıklamaları siliniyordu
+• Düzeltme: söz modelleri ve servis arayüzleri artık korunuyor
+• Derleme yapılandırması dışında başka bir davranış değişmedi

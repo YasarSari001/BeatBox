@@ -28,6 +28,10 @@
 -keepattributes Signature, InnerClasses, EnclosingMethod
 -keepattributes RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations
 -keepattributes AnnotationDefault
+# Gson, @SerializedName'ı çalışma anında okur. Ek açıklama sınıfı
+# küçültülürse alan eşleşmesi sessizce bozulur.
+-keepattributes *Annotation*
+-keep class com.google.gson.annotations.** { *; }
 
 # Retrofit service interfaces: keep the members, allow the name to change.
 -if interface * { @retrofit2.http.* public *** *(...); }
@@ -42,14 +46,23 @@
     @com.google.gson.annotations.SerializedName <fields>;
 }
 
-# The response models themselves are referenced directly, but keeping them
-# makes the mapping explicit and survives future refactors of the package.
--keep class com.blackstack.beatbox.TTMLResponse { *; }
--keep class com.blackstack.beatbox.LRCLIBResponse { *; }
--keep class com.blackstack.beatbox.LyricsOvhResponse { *; }
--keep class com.blackstack.beatbox.Musixmatch* { *; }
--keep class com.blackstack.beatbox.Netease* { *; }
--keep class com.blackstack.beatbox.Genius* { *; }
+# Şarkı sözü ağ modelleri `com.blackstack.beatbox.lyrics` paketinde yaşar.
+# R8 sınıfı birleştirdiğinde @SerializedName değerleri düşüyor ve her yanıt
+# boş geliyordu; bu yüzden model ve arayüzler adlarıyla birlikte korunur.
+-keep class com.blackstack.beatbox.lyrics.LRCLIBResponse { *; }
+-keep class com.blackstack.beatbox.lyrics.LyricsOvhResponse { *; }
+-keep class com.blackstack.beatbox.lyrics.KuGou* { *; }
+-keep class com.blackstack.beatbox.lyrics.LrcRed* { *; }
+-keep class com.blackstack.beatbox.lyrics.Unison* { *; }
+-keep class com.blackstack.beatbox.lyrics.Netease* { *; }
+-keep class com.blackstack.beatbox.lyrics.Genius* { *; }
+-keep interface com.blackstack.beatbox.lyrics.LRCLIBApi { *; }
+-keep interface com.blackstack.beatbox.lyrics.LyricsOvhApi { *; }
+-keep interface com.blackstack.beatbox.lyrics.KuGouApi { *; }
+-keep interface com.blackstack.beatbox.lyrics.LrcRedApi { *; }
+-keep interface com.blackstack.beatbox.lyrics.UnisonApi { *; }
+-keep interface com.blackstack.beatbox.lyrics.NeteaseApi { *; }
+-keep interface com.blackstack.beatbox.lyrics.GeniusApi { *; }
 
 # ---------------------------------------------------------------------------
 # Domain models

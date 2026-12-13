@@ -1,6 +1,6 @@
 {
-  "versionCode": 29,
-  "versionName": "3.9.17",
+  "versionCode": 30,
+  "versionName": "3.9.18",
   "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox.apk",
-  "changelog": "BeatBox 3.9.17\n• Kullanılmayan kod kaldırıldı: uygulama daha küçük ve bakımı daha kolay\n• Silinen ölü parçalar: ses çıkış göstergesi, boş durum bileşeni, dinamik renk yardımcıları ve metadata güncelleme kontrolü\n• Kullanılmayan renkler, şekiller, metinler ve ekran görüntüleri temizlendi\n• Kullanılmayan yedekleme kuralları ve izin isteği kaldırıldı\n• Görünüm ve davranış aynı kaldı"
+  "changelog": "BeatBox 3.9.18\n• Şarkı sözleri yeniden yükleniyor: yayın (release) APK'da ağ yanıtları boş geliyordu ve \"Söz bulunamadı\" yazıyordu\n• Sebep: küçültme (R8) sırasında söz servislerinin veri alanları ve ek açıklamaları siliniyordu\n• Düzeltme: söz modelleri ve servis arayüzleri artık korunuyor\n• Derleme yapılandırması dışında başka bir davranış değişmedi"
 }
