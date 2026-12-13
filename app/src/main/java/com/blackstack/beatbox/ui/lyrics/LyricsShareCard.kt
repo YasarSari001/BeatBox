@@ -213,8 +213,6 @@ data class CardStyle(
 }
 
 private const val CARD_W = 1080
-private const val VIDEO_W = 720
-private const val VIDEO_H = 1280
 private const val VIDEO_FPS = 24
 
 

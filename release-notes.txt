@@ -1,7 +1,6 @@
-BeatBox 3.9.16
-• Kartlarım: oluşturduğun söz kartlarını ve videoları tek listede gör, paylaş ya da sil
-• Görünüm ayarları: vurgu rengi seç, sözleri sola ya da ortaya hizala, arka plan fotoğrafı koy. Ayarlar şablon başına saklanır
-• Video kalitesi: 720p veya 1080p
-• Akıllı kırpma: video en uzun seçili söz satırından başlar; 3 saniyelik kısa kırpma seçeneği eklendi
-• Sözde ara: şarkı içinde kelime ara, sonuca dokun ve o ana atla
-• Otomatik kaydırma hızı: sözlerin kayma hızını 0.5x ile 2x arasında ayarla
+BeatBox 3.9.17
+• Kullanılmayan kod kaldırıldı: uygulama daha küçük ve bakımı daha kolay
+• Silinen ölü parçalar: ses çıkış göstergesi, boş durum bileşeni, dinamik renk yardımcıları ve metadata güncelleme kontrolü
+• Kullanılmayan renkler, şekiller, metinler ve ekran görüntüleri temizlendi
+• Kullanılmayan yedekleme kuralları ve izin isteği kaldırıldı
+• Görünüm ve davranış aynı kaldı

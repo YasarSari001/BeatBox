@@ -17,12 +17,3 @@ val BeatBoxShapes = Shapes(
     large = RoundedCornerShape(24.dp),
     extraLarge = RoundedCornerShape(28.dp)
 )
-
-/** Yüzen cam paneller ve alt sayfalar için. */
-val GlassPanelShape = RoundedCornerShape(28.dp)
-
-/** Mini player, kontrol dock'u ve pill navigasyon için. */
-val PillShape = RoundedCornerShape(percent = 50)
-
-/** Albüm kapağı ve büyük görsel kartlar için. */
-val ArtworkShape = RoundedCornerShape(32.dp)

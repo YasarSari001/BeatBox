@@ -48,10 +48,6 @@ import java.util.concurrent.TimeUnit
 import com.blackstack.beatbox.AudioFile
 import com.blackstack.beatbox.Strings
 
-@Composable fun EmptyState(icon: ImageVector, t: String) {
-    Box(Modifier.fillMaxSize(), Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(icon, null, Modifier.size(64.dp), Color.Gray); Spacer(Modifier.height(16.dp)); Text(t, color = Color.Gray) } }
-}
-
 @Composable fun PermissionScreen(strings: Strings, onClick: () -> Unit) {
     Box(Modifier.fillMaxSize(), Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

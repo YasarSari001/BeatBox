@@ -1,36 +1,6 @@
 package com.blackstack.beatbox.ui.theme
 
-import android.content.Context
-import android.os.Build
-import androidx.annotation.RequiresApi
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.ui.graphics.Color
-
-/**
- * Android 12 (API 31) ve üzeri için duvar kağıdından dinamik renk şeması üretir.
- *
- * Metrolist'in SystemDynamicColorScheme kavramından ilham alınmıştır ama
- * Material Kolor bağımlılığı kullanılmamıştır; sadece Material3'nin yerleşik
- * dynamicDarkColorScheme/dynamicLightColorScheme kullanılır.
- *
- * Samsung cihazlarda bazı sistem renk rolleri güncel olmayabilir; bu durumda
- * fallback olarak Material3'nin standart dinamik şeması kullanılır.
- */
-@RequiresApi(Build.VERSION_CODES.S)
-internal fun beatBoxDynamicColorScheme(
-    context: Context,
-    darkTheme: Boolean,
-): ColorScheme {
-    // Material3'nin yerleşik dinamik renk şeması kullanılır.
-    return if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-}
-
-/**
- * API 31+'de dinamik renk desteklenmiyorsa null döner.
- */
-fun isDynamicColorSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 /**
  * Metin/rengin okunabilirliğini kontrol eder; gerekirse renk swap yapar.

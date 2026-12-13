@@ -83,31 +83,3 @@ fun RequestLegacyWritePermission(enabled: Boolean) {
         if (!granted) launcher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
     }
 }
-
-/**
- * Android 11+ için "Tüm dosyalara erişim" iznini ister.
- * Scoped Storage kapsamı dışındaki dosya işlemleri (ID3 yazma, kapak kaydetme vb.)
- * için gereklidir. İzin reddedilirse uygulama scoped storage sınırları içinde
- * çalışmaya devam eder.
- */
-@Composable
-fun RequestManageExternalStoragePermission(enabled: Boolean) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
-
-    val context = LocalContext.current
-    val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { }
-
-    LaunchedEffect(enabled) {
-        if (!enabled || hasManageExternalStoragePermission(context)) return@LaunchedEffect
-        val appSettings = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
-            .setData(Uri.parse("package:${context.packageName}"))
-        val launched = runCatching { launcher.launch(appSettings) }.isSuccess
-        if (!launched) {
-            runCatching {
-                launcher.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-            }
-        }
-    }
-}

@@ -394,11 +394,6 @@ class Strings(val lang: AppLanguage) {
             "de" to "Aktualisieren", "it" to "Aggiorna", "pt" to "Atualizar", "ru" to "Обновить",
             "ja" to "更新", "zh" to "刷新", "ar" to "تحديث", "ko" to "새로고침"
         ),
-        "songs_count" to mapOf(
-            "en" to "Songs", "tr" to "Şarkı", "es" to "Canciones", "fr" to "Chansons",
-            "de" to "Lieder", "it" to "Canzoni", "pt" to "Músicas", "ru" to "Песни",
-            "ja" to "曲", "zh" to "歌曲", "ar" to "أغاني", "ko" to "노래"
-        ),
         "shuffle" to mapOf(
             "en" to "Shuffle", "tr" to "Karıştır", "es" to "Aleatorio", "fr" to "Aléatoire",
             "de" to "Zufällig", "it" to "Casuale", "pt" to "Aleatório", "ru" to "Случайно",
@@ -419,36 +414,6 @@ class Strings(val lang: AppLanguage) {
             "fr" to "Bienvenue sur BeatBox", "de" to "Willkommen bei BeatBox", "it" to "Benvenuto su BeatBox",
             "pt" to "Bem-vindo ao BeatBox", "ru" to "Добро пожаловать в BeatBox", "ja" to "BeatBoxへようこそ",
             "zh" to "欢迎使用BeatBox", "ar" to "مرحبا بك في BeatBox", "ko" to "BeatBox에 오신 것을 환영합니다"
-        ),
-        "welcome_desc" to mapOf(
-            "en" to "Experience music like never before.", "tr" to "Müziği daha önce hiç olmadığı gibi deneyimleyin.",
-            "es" to "Experimenta la música como nunca antes.", "fr" to "Découvrez la musique comme jamais auparavant.",
-            "de" to "Erleben Sie Musik wie nie zuvor.", "it" to "Vivi la musica come mai prima d'ora.",
-            "pt" to "Experimente a música como nunca antes.", "ru" to "Испытайте музыку как никогда раньше.",
-            "ja" to "これまでにない音楽体験を。", "zh" to "前所未有的音乐体验。", "ar" to "استمتع بالموسيقى كما لم يحدث من قبل.",
-            "ko" to "이전과는 다른 음악 경험을 해보세요."
-        ),
-        "shake_desc" to mapOf(
-            "en" to "Shake your phone to shuffle songs.", "tr" to "Şarkıları karıştırmak için telefonu sallayın.",
-            "es" to "Agita tu teléfono para mezclar canciones.", "fr" to "Secouez votre téléphone pour mélanger les chansons.",
-            "de" to "Schütteln Sie Ihr Telefon, um Lieder zu mischen.", "it" to "Agita il telefono per mescolare le canzoni.",
-            "pt" to "Agite seu telefone para embaralhar músicas.", "ru" to "Встряхните телефон, чтобы перемешать песни.",
-            "ja" to "電話を振って曲をシャッフルします。", "zh" to "摇动手机以随机播放歌曲。", "ar" to "هز هاتفك لخلط الأغاني.",
-            "ko" to "휴대폰을 흔들어 노래를 섞으세요."
-        ),
-        "earphone_desc" to mapOf(
-            "en" to "Auto-play when earphones are plugged in.", "tr" to "Kulaklık takıldığında otomatik çalma.",
-            "es" to "Reproducción automática al conectar auriculares.", "fr" to "Lecture automatique lors de la connexion des écouteurs.",
-            "de" to "Automatische Wiedergabe beim Anschließen von Kopfhörern.", "it" to "Riproduzione automatica quando si collegano le cuffie.",
-            "pt" to "Reprodução automática ao conectar fones de ouvido.", "ru" to "Автовоспроизведение при подключении наушников.",
-            "ja" to "イヤホンを接続すると自動再生されます。", "zh" to "插入耳机时自动播放。", "ar" to "التشغيل التلقائي عند توصيل سماعات الأذن.",
-            "ko" to "이어폰을 연결하면 자동 재생됩니다."
-        ),
-        "ready_desc" to mapOf(
-            "en" to "You are all set!", "tr" to "Her şey hazır!", "es" to "¡Todo listo!",
-            "fr" to "Vous êtes prêt!", "de" to "Sie sind bereit!", "it" to "Sei pronto!",
-            "pt" to "Você está pronto!", "ru" to "Вы готовы!", "ja" to "準備完了！",
-            "zh" to "一切就绪！", "ar" to "أنت جاهز!", "ko" to "모든 준비가 완료되었습니다!"
         ),
         "ready" to mapOf(
             "en" to "Let's Go!", "tr" to "Başlayalım!", "es" to "¡Vamos!", "fr" to "Allons-y!",
@@ -506,12 +471,6 @@ class Strings(val lang: AppLanguage) {
             "pt" to "Tempo total de audição", "ru" to "Общее время прослушивания", "ja" to "総リスニング時間",
             "zh" to "总收听时间", "ar" to "إجمالي وقت الاستماع", "ko" to "총 청취 시간"
         ),
-        "top_songs" to mapOf(
-            "en" to "Top Songs", "tr" to "En Çok Dinlenenler", "es" to "Canciones principales",
-            "fr" to "Meilleures chansons", "de" to "Top-Songs", "it" to "Canzoni più ascoltate",
-            "pt" to "Músicas principais", "ru" to "Топ песен", "ja" to "トップソング",
-            "zh" to "热门歌曲", "ar" to "أفضل الأغاني", "ko" to "인기 곡"
-        ),
         "stats" to mapOf(
             "en" to "Statistics", "tr" to "İstatistikler", "es" to "Estadísticas", "fr" to "Statistiques",
             "de" to "Statistiken", "it" to "Statistiche", "pt" to "Estatísticas", "ru" to "Статистика",
@@ -527,11 +486,6 @@ class Strings(val lang: AppLanguage) {
             "de" to "Zur Wiedergabeliste hinzufügen", "it" to "Aggiungi alla playlist", "pt" to "Adicionar à playlist",
             "ru" to "Добавить в плейлист", "ja" to "プレイリストに追加", "zh" to "添加到播放列表",
             "ar" to "إضافة إلى القائمة", "ko" to "재생목록에 추가"
-        ),
-        "most_played" to mapOf(
-            "en" to "Most Played", "tr" to "En Çok Çalınanlar", "es" to "Más reproducidas", "fr" to "Les plus jouées",
-            "de" to "Am meisten gespielt", "it" to "Più riprodotte", "pt" to "Mais tocadas", "ru" to "Самые проигрываемые",
-            "ja" to "最も再生された", "zh" to "播放最多", "ar" to "الأكثر تشغيلاً", "ko" to "가장 많이 재생됨"
         ),
         "recently_added" to mapOf(
             "en" to "Recently Added", "tr" to "Son Eklenenler", "es" to "Añadidas recientemente", "fr" to "Récemment ajoutées",
@@ -631,20 +585,6 @@ class Strings(val lang: AppLanguage) {
             "pt" to "Acordo do usuário", "ru" to "Пользовательское соглашение", "ja" to "ユーザー契約",
             "zh" to "用户协议", "ar" to "اتفاقية المستخدم", "ko" to "사용자 계약"
         ),
-        "user_agreement_short" to mapOf(
-            "en" to "By using BeatBox, you agree to our terms. We respect your privacy - no data is collected or shared. All music stays on your device.",
-            "tr" to "BeatBox'ı kullanarak şartlarımızı kabul etmiş olursunuz. Gizliliğinize saygı duyuyoruz - hiçbir veri toplanmaz veya paylaşılmaz. Tüm müzikler cihazınızda kalır.",
-            "es" to "Al usar BeatBox, aceptas nuestros términos. Respetamos tu privacidad: no se recopilan ni comparten datos. Toda la música permanece en tu dispositivo.",
-            "fr" to "En utilisant BeatBox, vous acceptez nos conditions. Nous respectons votre vie privée - aucune donnée n'est collectée ou partagée. Toute la musique reste sur votre appareil.",
-            "de" to "Durch die Nutzung von BeatBox stimmen Sie unseren Bedingungen zu. Wir respektieren Ihre Privatsphäre - es werden keine Daten gesammelt oder geteilt. Alle Musik bleibt auf Ihrem Gerät.",
-            "it" to "Utilizzando BeatBox, accetti i nostri termini. Rispettiamo la tua privacy - nessun dato viene raccolto o condiviso. Tutta la musica rimane sul tuo dispositivo.",
-            "pt" to "Ao usar o BeatBox, você concorda com nossos termos. Respeitamos sua privacidade - nenhum dado é coletado ou compartilhado. Toda a música permanece no seu dispositivo.",
-            "ru" to "Используя BeatBox, вы соглашаетесь с нашими условиями. Мы уважаем вашу конфиденциальность - никакие данные не собираются и не передаются. Вся музыка остается на вашем устройстве.",
-            "ja" to "BeatBoxを使用することで、当社の利用規約に同意したことになります。プライバシーを尊重します - データは収集または共有されません。すべての音楽はデバイスに残ります。",
-            "zh" to "使用BeatBox即表示您同意我们的条款。我们尊重您的隐私 - 不收集或共享任何数据。所有音乐都保留在您的设备上。",
-            "ar" to "باستخدام BeatBox، فإنك توافق على شروطنا. نحن نحترم خصوصيتك - لا يتم جمع أو مشاركة أي بيانات. تبقى جميع الموسيقى على جهازك.",
-            "ko" to "BeatBox를 사용함으로써 당사의 약관에 동의하는 것입니다. 귀하의 개인정보를 존중합니다 - 데이터가 수집되거나 공유되지 않습니다. 모든 음악은 기기에 남아 있습니다."
-        ),
         "user_agreement_full" to mapOf(
             "en" to "BeatBox User Agreement\n\nLast Updated: 2025\n\n1. General Terms\nBy using the BeatBox application, you agree to this agreement. The app is designed to play music files on your device.\n\n2. Privacy and Data Usage\n• BeatBox requires permission to access music files on your device.\n• No personal data or music files are sent to our servers.\n• All data is stored locally on your device.\n• No internet connection required.\n\n3. Permissions\n• Music and Audio Files: Required to access your music library.\n• Microphone (Visualizer): Used only for audio visualization, no recording.\n• Notifications: Required for music control.\n\n4. Copyright\n• Users must be the legal owner of music files on their devices.\n• BeatBox is not responsible for copyright violations.\n• Only listen to music you legally own.\n\n5. Disclaimer\n• The app is provided \"as is\".\n• We are not responsible for data loss or device damage.\n• You use the app at your own risk.\n\n6. Changes\nThis agreement may be updated at any time. Updates will be announced within the app.\n\n7. Contact\nFor questions: dev.blackstackslabs@gmail.com\n\nBeatBox v3.0 - Developed by BlackStack Labs.",
             "tr" to "BeatBox Kullanıcı Sözleşmesi\n\nSon Güncelleme: 2025\n\n1. Genel Koşullar\nBeatBox uygulamasını kullanarak bu sözleşmeyi kabul etmiş sayılırsınız. Uygulama, cihazınızdaki müzik dosyalarını oynatmak için tasarlanmıştır.\n\n2. Gizlilik ve Veri Kullanımı\n• BeatBox, cihazınızdaki müzik dosyalarına erişim izni gerektirir.\n• Hiçbir kişisel veri veya müzik dosyası sunucularımıza gönderilmez.\n• Tüm veriler cihazınızda yerel olarak saklanır.\n• İnternet bağlantısı gerektirmez.\n\n3. İzinler\n• Müzik ve Ses Dosyaları: Müzik kütüphanenize erişim için gereklidir.\n• Mikrofon (Visualizer): Sadece ses görselleştirme için kullanılır, kayıt yapılmaz.\n• Bildirimler: Müzik kontrolü için gereklidir.\n\n4. Telif Hakları\n• Kullanıcılar, cihazlarındaki müzik dosyalarının yasal sahibi olmalıdır.\n• BeatBox, telif hakkı ihlallerinden sorumlu değildir.\n• Sadece yasal olarak sahip olduğunuz müzikleri dinleyin.\n\n5. Sorumluluk Reddi\n• Uygulama \"olduğu gibi\" sunulmaktadır.\n• Veri kaybı veya cihaz hasarından sorumlu değiliz.\n• Uygulamayı kendi sorumluluğunuzda kullanırsınız.\n\n6. Değişiklikler\nBu sözleşme herhangi bir zamanda güncellenebilir. Güncellemeler uygulama içinde duyurulacaktır.\n\n7. İletişim\nSorularınız için: dev.blackstackslabs@gmail.com\n\nBeatBox v3.0 - BlackStack Labs tarafından geliştirilmiştir.",
@@ -659,12 +599,6 @@ class Strings(val lang: AppLanguage) {
             "ar" to "اتفاقية مستخدم BeatBox\n\nآخر تحديث: 2025\n\n1. الشروط العامة\nباستخدام تطبيق BeatBox، فإنك توافق على هذه الاتفاقية. التطبيق مصمم لتشغيل ملفات الموسيقى على جهازك.\n\n2. الخصوصية واستخدام البيانات\n• يتطلب BeatBox إذنًا للوصول إلى ملفات الموسيقى على جهازك.\n• لا يتم إرسال أي بيانات شخصية أو ملفات موسيقى إلى خوادمنا.\n• يتم تخزين جميع البيانات محليًا على جهازك.\n• لا يلزم الاتصال بالإنترنت.\n\n3. الأذونات\n• ملفات الموسيقى والصوت: مطلوب للوصول إلى مكتبة الموسيقى الخاصة بك.\n• الميكروفون (المصور): يستخدم فقط لتصور الصوت، بدون تسجيل.\n• الإشعارات: مطلوب للتحكم في الموسيقى.\n\n4. حقوق النشر\n• يجب أن يكون المستخدمون المالكين القانونيين لملفات الموسيقى على أجهزتهم.\n• BeatBox غير مسؤول عن انتهاكات حقوق النشر.\n• استمع فقط إلى الموسيقى التي تمتلكها بشكل قانوني.\n\n5. إخلاء المسؤولية\n• يتم توفير التطبيق \"كما هو\".\n• نحن غير مسؤولين عن فقدان البيانات أو تلف الجهاز.\n• أنت تستخدم التطبيق على مسؤوليتك الخاصة.\n\n6. التغييرات\nيمكن تحديث هذه الاتفاقية في أي وقت. سيتم الإعلان عن التحديثات داخل التطبيق.\n\n7. الاتصال\nللأسئلة: dev.blackstackslabs@gmail.com\n\nBeatBox v3.0 - تم التطوير بواسطة BlackStack Labs.",
             "ko" to "BeatBox 사용자 계약\n\n마지막 업데이트: 2025\n\n1. 일반 조건\nBeatBox 애플리케이션을 사용함으로써 본 계약에 동의하는 것입니다. 이 앱은 기기의 음악 파일을 재생하도록 설계되었습니다.\n\n2. 개인정보 보호 및 데이터 사용\n• BeatBox는 기기의 음악 파일에 액세스할 수 있는 권한이 필요합니다.\n• 개인 데이터나 음악 파일은 당사 서버로 전송되지 않습니다.\n• 모든 데이터는 기기에 로컬로 저장됩니다.\n• 인터넷 연결이 필요하지 않습니다.\n\n3. 권한\n• 음악 및 오디오 파일: 음악 라이브러리에 액세스하는 데 필요합니다.\n• 마이크(시각화 도구): 오디오 시각화에만 사용되며 녹음되지 않습니다.\n• 알림: 음악 제어에 필요합니다.\n\n4. 저작권\n• 사용자는 기기의 음악 파일의 합법적인 소유자여야 합니다.\n• BeatBox는 저작권 침해에 대해 책임지지 않습니다.\n• 합법적으로 소유한 음악만 들으십시오.\n\n5. 면책 조항\n• 앱은 \"있는 그대로\" 제공됩니다.\n• 데이터 손실이나 기기 손상에 대해 책임지지 않습니다.\n• 앱 사용은 본인의 책임입니다.\n\n6. 변경 사항\n본 계약은 언제든지 업데이트될 수 있습니다. 업데이트는 앱 내에서 공지됩니다.\n\n7. 연락처\n문의 사항: dev.blackstackslabs@gmail.com\n\nBeatBox v3.0 - BlackStack Labs에서 개발했습니다."
         ),
-        "read_full_agreement" to mapOf(
-            "en" to "Read Full Agreement", "tr" to "Tam Sözleşmeyi Oku", "es" to "Leer acuerdo completo",
-            "fr" to "Lire l'accord complet", "de" to "Vollständige Vereinbarung lesen", "it" to "Leggi accordo completo",
-            "pt" to "Ler acordo completo", "ru" to "Прочитать полное соглашение", "ja" to "完全な契約を読む",
-            "zh" to "阅读完整协议", "ar" to "قراءة الاتفاقية الكاملة", "ko" to "전체 계약 읽기"
-        ),
         "about_desc" to mapOf(
             "en" to "BeatBox v3.0\nDeveloped by BlackStack Labs\n\nFeedback: dev.blackstackslabs@gmail.com",
             "tr" to "BeatBox v3.0\nBlackStack Labs tarafından geliştirilmiştir\n\nGörüşleriniz için: dev.blackstackslabs@gmail.com",
@@ -678,12 +612,6 @@ class Strings(val lang: AppLanguage) {
             "zh" to "BeatBox v3.0\n由BlackStack Labs开发\n\n反馈: dev.blackstackslabs@gmail.com",
             "ar" to "BeatBox v3.0\nتم التطوير بواسطة BlackStack Labs\n\nالملاحظات: dev.blackstackslabs@gmail.com",
             "ko" to "BeatBox v3.0\nBlackStack Labs에서 개발\n\n피드백: dev.blackstackslabs@gmail.com"
-        ),
-        "earphone_intelligence" to mapOf(
-            "en" to "Earphone Intelligence", "tr" to "Kulaklık Zekası", "es" to "Inteligencia de auriculares",
-            "fr" to "Intelligence des écouteurs", "de" to "Kopfhörer-Intelligenz", "it" to "Intelligenza cuffie",
-            "pt" to "Inteligência de fones", "ru" to "Интеллект наушников", "ja" to "イヤホンインテリジェンス",
-            "zh" to "耳机智能", "ar" to "ذكاء سماعات الأذن", "ko" to "이어폰 인텔리전스"
         ),
         "gradient" to mapOf(
             "en" to "Gradient", "tr" to "Geçişli", "es" to "Degradado", "fr" to "Dégradé",
@@ -749,12 +677,6 @@ class Strings(val lang: AppLanguage) {
             "de" to "Wiederholen", "it" to "Riprova", "pt" to "Tentar novamente", "ru" to "Повторить",
             "ja" to "再試行", "zh" to "重试", "ar" to "إعادة المحاولة", "ko" to "재시도"
         ),
-        "audio_output_device" to mapOf(
-            "en" to "Audio Output Device", "tr" to "Ses Çıkış Cihazı", "es" to "Dispositivo de salida de audio",
-            "fr" to "Périphérique de sortie audio", "de" to "Audio-Ausgabegerät", "it" to "Dispositivo di uscita audio",
-            "pt" to "Dispositivo de saída de áudio", "ru" to "Устройство вывода звука", "ja" to "オーディオ出力デバイス",
-            "zh" to "音频输出设备", "ar" to "جهاز إخراج الصوت", "ko" to "오디오 출력 장치"
-        ),
         "bluetooth" to mapOf(
             "en" to "Bluetooth", "tr" to "Bluetooth", "es" to "Bluetooth", "fr" to "Bluetooth",
             "de" to "Bluetooth", "it" to "Bluetooth", "pt" to "Bluetooth", "ru" to "Bluetooth",
@@ -769,17 +691,6 @@ class Strings(val lang: AppLanguage) {
             "en" to "Phone Speaker", "tr" to "Telefon Hoparlörü", "es" to "Altavoz del teléfono", "fr" to "Haut-parleur du téléphone",
             "de" to "Telefon-Lautsprecher", "it" to "Altoparlante del telefono", "pt" to "Alto-falante do telefone", "ru" to "Динамик телефона",
             "ja" to "電話スピーカー", "zh" to "手机扬声器", "ar" to "مكبر صوت الهاتف", "ko" to "휴대폰 스피커"
-        ),
-        "switched_to" to mapOf(
-            "en" to "Switched to", "tr" to "Geçildi:", "es" to "Cambiado a", "fr" to "Basculé vers",
-            "de" to "Gewechselt zu", "it" to "Passato a", "pt" to "Mudado para", "ru" to "Переключено на",
-            "ja" to "切り替え:", "zh" to "切换到", "ar" to "تم التبديل إلى", "ko" to "전환됨:"
-        ),
-        "failed_to_switch_device" to mapOf(
-            "en" to "Failed to switch device", "tr" to "Cihaz değiştirilemedi", "es" to "Error al cambiar dispositivo",
-            "fr" to "Échec du changement de périphérique", "de" to "Gerätewechsel fehlgeschlagen", "it" to "Impossibile cambiare dispositivo",
-            "pt" to "Falha ao mudar dispositivo", "ru" to "Не удалось переключить устройство", "ja" to "デバイスの切り替えに失敗しました",
-            "zh" to "切换设备失败", "ar" to "فشل تبديل الجهاز", "ko" to "장치 전환 실패"
         ),
         "onboarding_title_1" to mapOf(
             "en" to "Welcome to BeatBox", "tr" to "BeatBox'a Hoş Geldiniz", "es" to "Bienvenido a BeatBox",
@@ -897,12 +808,6 @@ class Strings(val lang: AppLanguage) {
             "fr" to "Partager le morceau", "de" to "Titel teilen", "it" to "Condividi brano",
             "pt" to "Compartilhar música", "ru" to "Поделиться песней", "ja" to "曲を共有",
             "zh" to "分享歌曲", "ar" to "مشاركة الأغنية", "ko" to "노래 공유"
-        ),
-        "now_playing_queue" to mapOf(
-            "en" to "Playing Queue", "tr" to "Oynatılan Liste", "es" to "Cola de reproducción",
-            "fr" to "File de lecture", "de" to "Wiedergabeschlange", "it" to "Coda di riproduzione",
-            "pt" to "Fila de reprodução", "ru" to "Очередь воспроизведения", "ja" to "再生キュー",
-            "zh" to "播放队列", "ar" to "قائمة التشغيل الحالية", "ko" to "재생 대기열"
         ),
         "song_info" to mapOf(
             "en" to "Song Info", "tr" to "Şarkı Bilgileri", "es" to "Información de la canción",

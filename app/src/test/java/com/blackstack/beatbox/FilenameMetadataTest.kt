@@ -4,7 +4,6 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import com.blackstack.beatbox.metadata.FilenameMetadata
 import com.blackstack.beatbox.metadata.cleanDisplayTitle
-import com.blackstack.beatbox.metadata.needsMetadataUpdate
 import com.blackstack.beatbox.metadata.parseFilenameMetadata
 
 /**
@@ -75,38 +74,6 @@ class FilenameMetadataTest : StringSpec({
 
     "başlığı boş bırakan dosya adı çözümlenmez" {
         parseFilenameMetadata("Daft Punk - ") shouldBe null
-    }
-
-    "başlık farklıysa güncelleme gerekir" {
-        needsMetadataUpdate(
-            currentTitle = "Unknown",
-            currentArtist = "Unknown",
-            parsed = FilenameMetadata("Get Lucky", "Daft Punk")
-        ) shouldBe true
-    }
-
-    "sanatçı farklıysa güncelleme gerekir" {
-        needsMetadataUpdate(
-            currentTitle = "Get Lucky",
-            currentArtist = "Unknown",
-            parsed = FilenameMetadata("Get Lucky", "Daft Punk")
-        ) shouldBe true
-    }
-
-    "değerler aynıysa dosya yeniden yazılmaz" {
-        needsMetadataUpdate(
-            currentTitle = "Get Lucky",
-            currentArtist = "Daft Punk",
-            parsed = FilenameMetadata("Get Lucky", "Daft Punk")
-        ) shouldBe false
-    }
-
-    "sanatçısız dosyada başlık aynıysa güncelleme gerekmez" {
-        needsMetadataUpdate(
-            currentTitle = "Get Lucky",
-            currentArtist = "Bilinmeyen",
-            parsed = FilenameMetadata("Get Lucky", null)
-        ) shouldBe false
     }
 
     "görünen başlıktan tanıtım etiketleri atılır" {

@@ -57,23 +57,6 @@ fun parseFilenameMetadata(rawName: String): FilenameMetadata? {
     )
 }
 
-/**
- * ID3 etiketinin yeniden yazılması gerekip gerekmediğini söyler.
- *
- * Uygulama artık etiket yazmadığı için bu karşılaştırma yalnızca başlık ve
- * sanatçının dosya adıyla aynı olup olmadığını anlatır; görünüm katmanı
- * gereksiz kopya üretmemek için kullanabilir.
- */
-fun needsMetadataUpdate(
-    currentTitle: String,
-    currentArtist: String,
-    parsed: FilenameMetadata
-): Boolean {
-    if (currentTitle != parsed.title) return true
-    val artist = parsed.artist ?: return false
-    return currentArtist != artist
-}
-
 /** Parantez, köşeli parantez veya süslü parantez içindeki gruplar. */
 private val bracketGroup = Regex("""[\(\[\{]([^\)\]\}]*)[\)\]\}]""")
 
