@@ -45,9 +45,7 @@ data class LyricsPreferences(
             "LRCLIB",
             "lrc.red",
             "Unison",
-            "KuGou",
             "Lyrics.ovh",
-            "Netease Cloud Music",
         )
 
         val DEFAULT_ENABLED: Set<String> = PROVIDERS.toSet()

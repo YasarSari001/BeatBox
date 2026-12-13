@@ -51,17 +51,13 @@
 # boş geliyordu; bu yüzden model ve arayüzler adlarıyla birlikte korunur.
 -keep class com.blackstack.beatbox.lyrics.LRCLIBResponse { *; }
 -keep class com.blackstack.beatbox.lyrics.LyricsOvhResponse { *; }
--keep class com.blackstack.beatbox.lyrics.KuGou* { *; }
 -keep class com.blackstack.beatbox.lyrics.LrcRed* { *; }
 -keep class com.blackstack.beatbox.lyrics.Unison* { *; }
--keep class com.blackstack.beatbox.lyrics.Netease* { *; }
 -keep class com.blackstack.beatbox.lyrics.Genius* { *; }
 -keep interface com.blackstack.beatbox.lyrics.LRCLIBApi { *; }
 -keep interface com.blackstack.beatbox.lyrics.LyricsOvhApi { *; }
--keep interface com.blackstack.beatbox.lyrics.KuGouApi { *; }
 -keep interface com.blackstack.beatbox.lyrics.LrcRedApi { *; }
 -keep interface com.blackstack.beatbox.lyrics.UnisonApi { *; }
--keep interface com.blackstack.beatbox.lyrics.NeteaseApi { *; }
 -keep interface com.blackstack.beatbox.lyrics.GeniusApi { *; }
 
 # ---------------------------------------------------------------------------

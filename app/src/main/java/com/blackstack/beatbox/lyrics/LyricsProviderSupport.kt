@@ -16,55 +16,14 @@ import retrofit2.http.GET
 import retrofit2.http.Query
 import retrofit2.http.Url
 import java.text.Normalizer
-import java.util.Base64
 import java.util.Locale
 import kotlin.math.abs
 
 /*
- * Metrolist'in KuGou, lrc.red ve Unison sağlayıcılarından uyarlanan API
+ * Metrolist'in lrc.red ve Unison sağlayıcılarından uyarlanan API
  * tanımları. Tüm JSON alanları @SerializedName ile işaretlidir; R8 alan
  * adlarını değiştirdiğinde yanıtların null'a düşmesini bu önler.
  */
-
-data class KuGouSearchResponse(
-    @SerializedName("candidates") val candidates: List<KuGouCandidate>? = null,
-    @SerializedName("status") val status: Int? = null
-)
-
-data class KuGouCandidate(
-    @SerializedName("id") val id: String? = null,
-    @SerializedName("accesskey") val accesskey: String? = null,
-    @SerializedName("song") val song: String? = null,
-    @SerializedName("singer") val singer: String? = null,
-    @SerializedName("duration") val duration: Long? = null
-)
-
-data class KuGouDownloadResponse(
-    @SerializedName("content") val content: String? = null,
-    @SerializedName("fmt") val fmt: String? = null,
-    @SerializedName("status") val status: Int? = null
-)
-
-interface KuGouApi {
-    @GET("search")
-    suspend fun search(
-        @Query("ver") ver: Int = 1,
-        @Query("man") man: String = "yes",
-        @Query("client") client: String = "pc",
-        @Query("keyword") keyword: String,
-        @Query("duration") durationMs: Long? = null
-    ): KuGouSearchResponse
-
-    @GET("download")
-    suspend fun download(
-        @Query("fmt") fmt: String = "lrc",
-        @Query("charset") charset: String = "utf8",
-        @Query("client") client: String = "pc",
-        @Query("ver") ver: Int = 1,
-        @Query("id") id: String,
-        @Query("accesskey") accessKey: String
-    ): KuGouDownloadResponse
-}
 
 data class LrcRedSearchResponse(
     @SerializedName("results") val results: List<LrcRedResult>? = null,
@@ -118,8 +77,8 @@ interface UnisonApi {
 /**
  * Çoklu sağlayıcı istemcisinin eşleştirme ve getirme yardımcıları.
  *
- * Metrolist'in `LrcLibLyricsProvider`, `LrcredLyricsProvider`,
- * `KuGouLyricsProvider` ve `UnisonProvider` uygulamalarından uyarlanmıştır.
+ * Metrolist'in `LrcLibLyricsProvider`, `LrcredLyricsProvider` ve
+ * `UnisonProvider` uygulamalarından uyarlanmıştır.
  * Ayrı dosyada tutulması, ana istemci dosyasının okunabilir kalmasını sağlar.
  */
 internal object LyricsProviderSupport {
@@ -127,7 +86,6 @@ internal object LyricsProviderSupport {
     private const val PROVIDER_TIMEOUT_MS = 10_000L
     private const val LRCLIB_DURATION_TOLERANCE_MS = 10_000.0
     private const val LRCRED_DURATION_TOLERANCE_SEC = 5.0
-    private const val KUGOU_DURATION_TOLERANCE_MS = 8_000L
 
     /** İptal sinyalini yutmayı önler; diğer hatalar sağlayıcıya özgüdür. */
     fun rethrowIfCancelled(e: Exception) {
@@ -341,61 +299,6 @@ internal object LyricsProviderSupport {
         }
     }
 
-    /** KuGou araması + Base64 kodlu LRC indirmesi. */
-    suspend fun fetchKuGouLyrics(
-        api: KuGouApi,
-        trackName: String,
-        artistName: String,
-        durationMs: Long
-    ): String? {
-        val keyword = buildString {
-            append(kugouNormalizeTitle(trackName))
-            if (artistName.isNotBlank()) {
-                append(" - ")
-                append(kugouNormalizeArtist(artistName))
-            }
-        }.trim()
-        if (keyword.isEmpty()) return null
-
-        val search = api.search(
-            keyword = keyword,
-            durationMs = durationMs.takeIf { it > 0L }
-        )
-        val candidates = search.candidates.orEmpty()
-            .filter { !it.id.isNullOrBlank() && !it.accesskey.isNullOrBlank() }
-        if (candidates.isEmpty()) return null
-
-        val best = if (durationMs > 0L) {
-            candidates
-                .minByOrNull { abs((it.duration ?: 0L) - durationMs) }
-                ?.takeIf { candidate ->
-                    val candidateDuration = candidate.duration ?: 0L
-                    candidateDuration <= 0L ||
-                        abs(candidateDuration - durationMs) <= KUGOU_DURATION_TOLERANCE_MS
-                }
-        } else {
-            candidates.firstOrNull()
-        } ?: return null
-
-        val download = api.download(
-            id = best.id.orEmpty(),
-            accessKey = best.accesskey.orEmpty()
-        )
-        val decoded = decodeBase64(download.content.orEmpty()) ?: return null
-        return decoded.takeIf { it.isNotBlank() }
-    }
-
-    private fun decodeBase64(value: String): String? {
-        if (value.isBlank()) return null
-        return try {
-            Base64.getMimeDecoder().decode(value).toString(Charsets.UTF_8)
-                .takeIf { it.isNotBlank() }
-        } catch (e: Exception) {
-            rethrowIfCancelled(e)
-            null
-        }
-    }
-
     /** TTML ise gelişmiş LRC'ye çevirir; LRC/plain metni olduğu gibi bırakır. */
     private fun convertLyricsPayload(payload: String): String? {
         val trimmed = payload.trim()
@@ -418,27 +321,6 @@ internal object LyricsProviderSupport {
             Log.d("MultiProvider", "Text fetch failed for $url: ${e.message}")
             null
         }
-
-    private fun kugouNormalizeTitle(title: String): String =
-        title
-            .replace(Regex("""\(.*\)"""), "")
-            .replace(Regex("""（.*）"""), "")
-            .replace(Regex("""「.*」"""), "")
-            .replace(Regex("""『.*』"""), "")
-            .replace(Regex("""<.*>"""), "")
-            .replace(Regex("""《.*》"""), "")
-            .replace(Regex("""〈.*〉"""), "")
-            .replace(Regex("""＜.*＞"""), "")
-            .trim()
-
-    private fun kugouNormalizeArtist(artist: String): String =
-        artist
-            .replace(", ", "、")
-            .replace(" & ", "、")
-            .replace(".", "")
-            .replace(Regex("""\(.*\)"""), "")
-            .replace(Regex("""（.*）"""), "")
-            .trim()
 
     private val ACCENT_MARKS = Regex("""\p{Mn}+""")
     private val NON_ALPHANUMERIC_OR_SPACE = Regex("""[^\p{L}\p{N}\s]""")

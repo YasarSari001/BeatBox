@@ -88,50 +88,6 @@ interface LyricsOvhApi {
 
 /**
  * ============================================
- * Netease Cloud Music API (Chinese - Free)
- * ============================================
- */
-data class NeteaseSearchResponse(
-    @SerializedName("result") val result: NeteaseResult?
-)
-
-data class NeteaseResult(
-    @SerializedName("songs") val songs: List<NeteaseSong>?
-)
-
-data class NeteaseSong(
-    @SerializedName("id") val id: Long?,
-    @SerializedName("name") val name: String?,
-    @SerializedName("artists") val artists: List<NeteaseArtist>?
-)
-
-data class NeteaseArtist(
-    @SerializedName("name") val name: String?
-)
-
-data class NeteaseLyricsResponse(
-    @SerializedName("lrc") val lrc: NeteaseLrc?
-)
-
-data class NeteaseLrc(
-    @SerializedName("lyric") val lyric: String?
-)
-
-interface NeteaseApi {
-    @GET("search")
-    suspend fun search(
-        @Query("keywords") keywords: String,
-        @Query("type") type: Int = 1
-    ): NeteaseSearchResponse
-    
-    @GET("lyric")
-    suspend fun getLyrics(
-        @Query("id") id: Long
-    ): NeteaseLyricsResponse
-}
-
-/**
- * ============================================
  * Genius API (Free - No API Key for search)
  * ============================================
  */
@@ -229,18 +185,6 @@ object MultiProviderLyricsClient {
     }
 
     /**
-     * Netease Cloud Music API - Fourth provider (synced lyrics, great for Chinese/Asian music)
-     */
-    val neteaseApi: NeteaseApi by lazy {
-        Retrofit.Builder()
-            .baseUrl("https://music.163.com/api/")
-            .client(okHttpClient)
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
-            .create(NeteaseApi::class.java)
-    }
-    
-    /**
      * Genius API - Fourth provider (web scraping for lyrics, good coverage)
      */
     val geniusApi: GeniusApi by lazy {
@@ -250,18 +194,6 @@ object MultiProviderLyricsClient {
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(GeniusApi::class.java)
-    }
-
-    /**
-     * KuGou Lyrics API - line-synced LRC, geniş Asya/Türkçe katalog
-     */
-    val kuGouApi: KuGouApi by lazy {
-        Retrofit.Builder()
-            .baseUrl("https://lyrics.kugou.com/")
-            .client(okHttpClient)
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
-            .create(KuGouApi::class.java)
     }
 
     /**
@@ -418,24 +350,7 @@ object MultiProviderLyricsClient {
             Log.d("MultiProvider", "Unison failed: ${e.message}")
         }
 
-        // Provider 4: KuGou (line-synced LRC, geniş Asya kataloğu)
-        if (enabledProviders.allowsProvider("KuGou")) try {
-            Log.d("MultiProvider", "Trying KuGou...")
-            val kuGou = LyricsProviderSupport.withProviderTimeout {
-                LyricsProviderSupport.fetchKuGouLyrics(kuGouApi, trackName, artistName, duration)
-            }
-            if (kuGou != null) {
-                Log.d("MultiProvider", "✓ Found lyrics from KuGou")
-                failedSearchCache.remove(cacheKey)
-                return Pair(kuGou, "KuGou")
-            }
-            Log.d("MultiProvider", "✗ KuGou returned no lyrics")
-        } catch (e: Exception) {
-            LyricsProviderSupport.rethrowIfCancelled(e)
-            Log.d("MultiProvider", "KuGou failed: ${e.message}")
-        }
-
-        // Provider 5: Lyrics.ovh
+        // Provider 4: Lyrics.ovh
         if (enabledProviders.allowsProvider("Lyrics.ovh")) try {
             android.util.Log.d("MultiProvider", "Trying Lyrics.ovh...")
             val cleanTitleForOvh = cleanTitle(trackName)
@@ -454,26 +369,6 @@ object MultiProviderLyricsClient {
         } catch (e: Exception) {
             LyricsProviderSupport.rethrowIfCancelled(e)
             android.util.Log.e("MultiProvider", "✗ Lyrics.ovh failed: ${e.message}")
-        }
-        
-        // Provider 6: Netease Cloud Music (Great for Asian music)
-        if (enabledProviders.allowsProvider("Netease Cloud Music")) try {
-            android.util.Log.d("MultiProvider", "Trying Netease Cloud Music...")
-            val searchResponse = neteaseApi.search("$trackName $artistName")
-            
-            val songId = searchResponse.result?.songs?.firstOrNull()?.id
-            if (songId != null) {
-                val lyricsResponse = neteaseApi.getLyrics(songId)
-                lyricsResponse.lrc?.lyric?.takeIf { it.isNotBlank() }?.let {
-                    Log.d("MultiProvider", "✓ Found synced lyrics from Netease")
-                    failedSearchCache.remove(cacheKey)
-                    return Pair(it, "Netease Cloud Music")
-                }
-            }
-            android.util.Log.d("MultiProvider", "✗ Netease returned no lyrics")
-        } catch (e: Exception) {
-            LyricsProviderSupport.rethrowIfCancelled(e)
-            android.util.Log.e("MultiProvider", "✗ Netease failed: ${e.message}")
         }
         
         // All providers failed - cache failure only if not skipping cache

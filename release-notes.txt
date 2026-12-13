@@ -1,5 +1,6 @@
-BeatBox 3.9.18
-• Şarkı sözleri yeniden yükleniyor: yayın (release) APK'da ağ yanıtları boş geliyordu ve "Söz bulunamadı" yazıyordu
-• Sebep: küçültme (R8) sırasında söz servislerinin veri alanları ve ek açıklamaları siliniyordu
-• Düzeltme: söz modelleri ve servis arayüzleri artık korunuyor
-• Derleme yapılandırması dışında başka bir davranış değişmedi
+BeatBox 3.9.19
+• Ana sayfadaki üst çubuk düzeltildi: aşağı kaydırınca gelen çubuk artık üstteki çubukla aynı boyutta ve görünümde
+• Çubuk geçişi artık yumuşak bir solma ile oluyor, çubuklar üst üste binmiyor
+• Kullanılmayan iki söz kaynağı (Netease, KuGou) kaldırıldı; bu servisler zaten yanıt vermiyordu
+• Söz araması artık daha hızlı: iki ölü servis için bekleme yok
+• Söz kaynak listesinden de bu iki kaynak çıktı

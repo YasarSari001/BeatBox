@@ -59,8 +59,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -260,14 +258,10 @@ fun BeatBoxScaffold(
             }
                     androidx.compose.animation.AnimatedVisibility(
                         visible = showCompactTopBar,
-                        enter = fadeIn(animationSpec = BeatBoxMotion.expressive()) + slideInVertically(
-                            initialOffsetY = { height -> -height },
-                            animationSpec = BeatBoxMotion.slideSpec()
-                        ),
-                        exit = fadeOut(animationSpec = BeatBoxMotion.Snappy) + slideOutVertically(
-                            targetOffsetY = { height -> -height },
-                            animationSpec = BeatBoxMotion.slideSpec()
-                        ),
+                        // Geniş çubukla aynı yuvayı ve boyutu paylaşır; bu
+                        // yüzden yalnızca içerik sade bir şekilde değişir.
+                        enter = fadeIn(animationSpec = BeatBoxMotion.expressive()),
+                        exit = fadeOut(animationSpec = BeatBoxMotion.Snappy),
                         modifier = Modifier.align(Alignment.Center)
                     ) {
                         CompactTopBar(
@@ -486,7 +480,9 @@ fun BeatBoxScaffold(
     )
 }
 
-// Compact 48 dp top bar shown when scrolled past hero on Home.
+// Hero yukarı kaydığında görünen kompakt çubuk. Geniş çubukla aynı
+// genişlik, yükseklik ve cam görünümünü kullanır; geçişte çubuk yerinde
+// kalır, yalnızca içeriği değişir.
 @Composable
 private fun CompactTopBar(
     strings: Strings,
@@ -498,34 +494,24 @@ private fun CompactTopBar(
     val primary = MaterialTheme.colorScheme.primary
     val onSurface = MaterialTheme.colorScheme.onSurface
 
-    Box(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp)
-            .shadow(
-                elevation = 6.dp,
-                shape = RoundedCornerShape(24.dp),
-                ambientColor = primary.copy(alpha = 0.22f)
-            )
-            .clip(RoundedCornerShape(24.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                        MaterialTheme.colorScheme.surface.copy(alpha = 0.82f)
-                    )
-                )
-            )
+            .height(64.dp)
             .border(
                 width = 1.dp,
                 brush = Brush.linearGradient(
                     listOf(
-                        primary.copy(alpha = 0.30f),
-                        Color.White.copy(alpha = 0.08f)
+                        primary.copy(alpha = 0.15f),
+                        onSurface.copy(alpha = 0.06f)
                     )
                 ),
-                shape = RoundedCornerShape(24.dp)
-            )
+                shape = RoundedCornerShape(32.dp)
+            ),
+        shape = RoundedCornerShape(32.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
+        shadowElevation = 4.dp,
+        tonalElevation = 1.dp
     ) {
         Row(
             modifier = Modifier
@@ -536,33 +522,36 @@ private fun CompactTopBar(
         ) {
             Text(
                 text = strings.get("app_name"),
-                fontSize = 16.sp,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 0.5.sp,
-                color = onSurface
+                color = onSurface,
+                modifier = Modifier.padding(start = 12.dp)
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = onProfileClick,
                     modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
+                        .size(48.dp)
                         .background(
-                            if (userProfile.isLoggedIn)
-                                primary.copy(alpha = 0.20f)
-                            else
-                                primary.copy(alpha = 0.10f),
+                            if (userProfile.isLoggedIn) primary.copy(0.25f) else primary.copy(0.15f),
                             CircleShape
-                        ),
-                    contentAlignment = Alignment.Center
+                        )
                 ) {
                     Icon(
                         imageVector = avatarIcons.getOrElse(userProfile.avatarId) { Icons.Rounded.Person },
-                        contentDescription = strings.get("profile"),
+                        contentDescription = strings.get("user_profile"),
                         tint = if (userProfile.isLoggedIn) primary else Color.Gray,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(24.dp)
                     )
                 }
-                IconButton(onClick = onSettingsClick) {
+                IconButton(
+                    onClick = onSettingsClick,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .background(primary.copy(0.15f), CircleShape)
+                ) {
                     Icon(
                         Icons.Rounded.Settings,
                         contentDescription = strings.get("settings"),

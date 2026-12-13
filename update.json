@@ -1,6 +1,6 @@
 {
-  "versionCode": 30,
-  "versionName": "3.9.18",
+  "versionCode": 31,
+  "versionName": "3.9.19",
   "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox.apk",
-  "changelog": "BeatBox 3.9.18\n• Şarkı sözleri yeniden yükleniyor: yayın (release) APK'da ağ yanıtları boş geliyordu ve \"Söz bulunamadı\" yazıyordu\n• Sebep: küçültme (R8) sırasında söz servislerinin veri alanları ve ek açıklamaları siliniyordu\n• Düzeltme: söz modelleri ve servis arayüzleri artık korunuyor\n• Derleme yapılandırması dışında başka bir davranış değişmedi"
+  "changelog": "BeatBox 3.9.19\n• Ana sayfadaki üst çubuk düzeltildi: aşağı kaydırınca gelen çubuk artık üstteki çubukla aynı boyutta ve görünümde\n• Çubuk geçişi artık yumuşak bir solma ile oluyor, çubuklar üst üste binmiyor\n• Kullanılmayan iki söz kaynağı (Netease, KuGou) kaldırıldı; bu servisler zaten yanıt vermiyordu\n• Söz araması artık daha hızlı: iki ölü servis için bekleme yok\n• Söz kaynak listesinden de bu iki kaynak çıktı"
 }
