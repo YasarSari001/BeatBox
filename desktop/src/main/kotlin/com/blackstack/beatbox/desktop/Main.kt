@@ -1863,9 +1863,13 @@ private fun loadTheme(prefs: Preferences): DesktopTheme = DesktopTheme(
         DesktopThemeMode.valueOf(prefs.get("theme_mode", DesktopThemeMode.DARK.name))
     }.getOrDefault(DesktopThemeMode.DARK),
     accentIndex = prefs.getInt("accent_index", 0).coerceIn(0, AccentPalette.lastIndex),
+    customAccent = runCatching {
+        prefs.get("custom_accent", null)?.toIntOrNull()?.toDesktopColor()
+    }.getOrNull(),
 )
 
 private fun saveTheme(prefs: Preferences, theme: DesktopTheme) {
     prefs.put("theme_mode", theme.mode.name)
     prefs.putInt("accent_index", theme.accentIndex)
+    theme.customAccent?.let { prefs.putInt("custom_accent", it.toArgbInt()) }
 }

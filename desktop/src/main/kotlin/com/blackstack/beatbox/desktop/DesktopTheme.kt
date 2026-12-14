@@ -31,14 +31,27 @@ data class DesktopTheme(
     val accentIndex: Int = 0,
     /** ALBUM_ART modunda çalan parçanın kapak renginden türetilen override. */
     val accentOverride: Color? = null,
+    /** Kullanıcının HEX ile tanımladığı özel vurgu rengi. */
+    val customAccent: Color? = null,
 ) {
-    val accent: Color get() = accentOverride ?: AccentPalette[accentIndex.coerceIn(0, AccentPalette.lastIndex)].color
+    val accent: Color get() =
+        customAccent ?: accentOverride ?: AccentPalette[accentIndex.coerceIn(0, AccentPalette.lastIndex)].color
 }
 
 /** Cam yüzeylerde kullanılan beyaz katman oranları (Android ile aynı). */
 const val GlassAlphaLow = 0.06f
 const val GlassAlphaMedium = 0.10f
 const val GlassAlphaHigh = 0.16f
+
+/** Color'ı ARGB Int'e çevirir (prefs kalıcılığı için). */
+fun Color.toArgbInt(): Int =
+    ((red * 255).toInt() and 0xFF shl 24) or
+        ((green * 255).toInt() and 0xFF shl 16) or
+        ((blue * 255).toInt() and 0xFF shl 8) or
+        ((alpha * 255).toInt() and 0xFF)
+
+/** ARGB Int'i Color'a çevirir. */
+fun Int.toDesktopColor(): Color = Color(this)
 
 private val AuroraCyan = Color(0xFF22D3EE)
 

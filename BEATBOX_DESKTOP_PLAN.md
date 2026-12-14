@@ -160,12 +160,21 @@
 - 1 metin anahtarı × 12 dil (`theme_album_art`).
 - `:desktop:compileKotlin` ve `:desktop:test` yeşil.
 
+### 2026-12-14 — Özel vurgu rengi (HEX) ✅
+- `DesktopTheme.customAccent`: kullanıcının tanımladığı özel HEX renk; `accent` getter'ında `customAccent` > `accentOverride` > `AccentPalette[accentIndex]` sırasıyla öncelik.
+- `Color.toArgbInt()` / `Int.toDesktopColor()`: prefs kalıcılığı için ARGB dönüşüm yardımcıları.
+- `Main.kt`: `loadTheme`/`saveTheme` `custom_accent` olarak kalıcı; `onThemeChange` sıfırlama mantığı.
+- `SettingsPage`: "Özel renk (HEX)" satırı — 6 karakterli HEX girişi, `#` opsiyonel, `#RRGGBB` formatı.
+- 3 metin anahtarı × 12 dil (`accent_custom`, `accent_custom_desc`, `accent_hex`).
+- `:desktop:compileKotlin` ve `:desktop:test` yeşil.
+
 ## 7. Gelecek / Backlog (kullanıcıdan gelen geniş özellik listesi)
 Aşağıdaki özellikler masaüstü için değerlendirilecek; sıralama henüz yapılmadı:
 
 **Tema ve görünüm**
 - [x] Material You renk modeli, albüm kapağından ana renk çıkarımı — 2026-12-14 (DesktopColorExtractor, ALBUM_ART tema modu)
-- [ ] 6 hazır vurgu rengi + HEX ile özel renk, 8 palet stili
+- [x] 6 hazır vurgu rengi + HEX ile özel renk — 2026-12-14 (customAccent + SettingsPage HEX girişi + kalıcılık)
+- [ ] 8 palet stili (2 yeni renk eklenerek 6'dan 8'e çıkarma)
 - [ ] Arayüz iyileştirmeleri anahtarı (cam görünüm, geçişler)
 - [ ] Hareket bulanıklılığı (Az/Orta/Yüksek), geçiş titreşimi (Hafif/Güçlü)
 

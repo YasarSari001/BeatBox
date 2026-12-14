@@ -91,6 +91,30 @@ private val desktopStrings: Map<String, Map<String, String>> = mapOf(
         "ja" to "アルバムアートから", "zh" to "从专辑封面",
         "ar" to "من غلاف الألبوم", "ko" to "앨범 아트에서"
     ),
+    "accent_custom" to mapOf(
+        "tr" to "Özel renk (HEX)", "en" to "Custom color (HEX)",
+        "es" to "Color personalizado (HEX)", "fr" to "Couleur personnalisée (HEX)",
+        "de" to "Benutzerdefinierte Farbe (HEX)", "it" to "Colore personalizzato (HEX)",
+        "pt" to "Cor personalizada (HEX)", "ru" to "Пользовательский цвет (HEX)",
+        "ja" to "カスタムカラー (HEX)", "zh" to "自定义颜色 (HEX)",
+        "ar" to "لون مخصص (HEX)", "ko" to "사용자 지정 색상 (HEX)"
+    ),
+    "accent_custom_desc" to mapOf(
+        "tr" to "HEX kodu ile özel vurgu rengi tanımlayın.", "en" to "Define a custom accent color with a HEX code.",
+        "es" to "Defina un color de acento personalizado con un código HEX.", "fr" to "Définissez une couleur d'accent personnalisée avec un code HEX.",
+        "de" to "Definieren Sie eine benutzerdefinierte Akzentfarbe mit einem HEX-Code.", "it" to "Definisci un colore di accento personalizzato con un codice HEX.",
+        "pt" to "Defina uma cor de destaque personalizada com um código HEX.", "ru" to "Определите пользовательский цвет акцента с помощью кода HEX.",
+        "ja" to "HEXコードでカスタムアクセントカラーを定義します。", "zh" to "使用 HEX 代码定义自定义强调色。",
+        "ar" to "حدد لون تمييز مخصص باستخدام رمز HEX.", "ko" to "HEX 코드로 사용자 지정 강조 색상을 정의하세요."
+    ),
+    "accent_hex" to mapOf(
+        "tr" to "HEX kodu", "en" to "HEX code",
+        "es" to "Código HEX", "fr" to "Code HEX",
+        "de" to "HEX-Code", "it" to "Codice HEX",
+        "pt" to "Código HEX", "ru" to "Код HEX",
+        "ja" to "HEXコード", "zh" to "HEX代码",
+        "ar" to "رمز HEX", "ko" to "HEX 코드"
+    ),
     "accent_color" to mapOf(
         "tr" to "Vurgu rengi", "en" to "Accent color",
         "es" to "Color de acento", "fr" to "Couleur d'accentuation",

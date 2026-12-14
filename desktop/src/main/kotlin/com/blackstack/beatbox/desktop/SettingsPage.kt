@@ -34,6 +34,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -169,6 +170,40 @@ fun SettingsPage(
                         )
                     }
                 }
+            }
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Rounded.Edit,
+                title = strings.dt("accent_custom"),
+                subtitle = strings.dt("accent_custom_desc"),
+            ) {
+                var hex by remember {
+                    mutableStateOf(
+                        theme.customAccent?.let {
+                            "#%06X".format((it.toArgbInt() shr 8) and 0xFFFFFF)
+                        } ?: ""
+                    )
+                }
+                OutlinedTextField(
+                    value = hex,
+                    onValueChange = { newHex ->
+                        hex = newHex
+                        val clean = newHex.removePrefix("#").trim()
+                        if (clean.length == 6) {
+                            clean.toIntOrNull(16)?.let { intVal ->
+                                val color = Color(
+                                    ((intVal shr 16) and 0xFF) / 255f,
+                                    ((intVal shr 8) and 0xFF) / 255f,
+                                    (intVal and 0xFF) / 255f,
+                                )
+                                onThemeChange(theme.copy(customAccent = color))
+                            }
+                        }
+                    },
+                    label = { Text(strings.dt("accent_hex")) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
             SettingsDivider()
             SettingsRow(
