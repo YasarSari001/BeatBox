@@ -31,6 +31,29 @@ class BeatBoxOverlayState {
     var showAuth by mutableStateOf(false)
     var showProfile by mutableStateOf(false)
 
+    /**
+     * Açık katmanları tek bir metinde toplar.
+     *
+     * Titreşim ve geçiş takibi bu anahtar üzerinden yapılır; böylece her
+     * katman için ayrı dinleyici gerekmez.
+     */
+    fun navigationKey(): String = buildString {
+        if (showPlayer) append("player;")
+        if (showSettings) append("settings;")
+        playlistDetail?.let { append("playlist:${it.id};") }
+        if (showEQ) append("eq;")
+        if (showSleepTimer) append("sleep;")
+        if (showCreatePlaylist) append("create;")
+        editPlaylist?.let { append("edit:${it.id};") }
+        if (showAddToPlaylist) append("add;")
+        if (showFolder) append("folder;")
+        if (showDelete) append("delete;")
+        if (showWrapped) append("wrapped;")
+        if (showHistory) append("history;")
+        if (showAuth) append("auth;")
+        if (showProfile) append("profile;")
+    }
+
     /** Tam ekran katmanlardan biri açık mı? Geri tuşu ve erişilebilirlik için. */
     val hasFullScreenOverlay: Boolean
         get() = showPlayer || playlistDetail != null || showSettings

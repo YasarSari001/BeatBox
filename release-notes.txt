@@ -1,6 +1,7 @@
-BeatBox 3.9.20
-• Ana renkler artık daha canlı: ana, ikincil, üçüncül ve hata renklerinin doygunluğu artırıldı
-• Renklerin açıklığı aynı kaldı; yazılar yine okunur
-• Koyu temada renkler daha güçlü artıyor (1,6 kat), açık temada 1,4 kat
-• Seçtiğiniz renk, duvar kağıdı ve albüm kapağı rengi aynı şekilde kullanılıyor
-• Yalnızca renk doygunluğu değişti; başka bir davranış değişmedi
+BeatBox 3.9.21
+• Hareket bulanıklılığı eklendi: listeyi hızlı kaydırınca içerik hafifçe bulanır, durunca netleşir
+• Bulanıklık ana sayfa, kütüphane ve çalma listesi ekranlarında çalışır
+• Görünüm ayarlarına "Hareket bulanıklılığı" anahtarı geldi; istemezseniz kapatabilirsiniz
+• Menüler arası geçişlerde artık kısa titreşim var: sekmeler, tam ekran oynatıcı, sözler, ayarlar ve tüm diyaloglar
+• Titreşim sistemin "dokunma titreşimi" ayarına saygı duyar
+• Kütüphane sıralaması ve albüm kapağı yüklemesi biraz hızlandı

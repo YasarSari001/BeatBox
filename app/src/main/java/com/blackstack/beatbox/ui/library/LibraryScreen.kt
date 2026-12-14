@@ -33,6 +33,7 @@ import com.blackstack.beatbox.ui.library.sortedByLibraryKey
 import com.blackstack.beatbox.ui.components.EmptyArtKind
 import com.blackstack.beatbox.ui.components.PullToRefresh
 import com.blackstack.beatbox.ui.theme.LocalReducedMotion
+import com.blackstack.beatbox.ui.theme.scrollMotionBlur
 import kotlinx.coroutines.launch
 
 /**
@@ -127,7 +128,11 @@ fun LibraryScreen(
 
     // "Hepsi" görünümü her zaman A-Z sıralıdır; harf başlıkları buna dayanır.
     val alphabetical = if (filter == LibraryFilter.ALL || filter == LibraryFilter.SONGS) {
-        remember(songsSorted) { sortedByTitle(songsSorted) }
+        // İsme göre sıralama zaten yapıldıysa liste yeniden sıralanmaz; her
+        // kitaplık yenilemesinde tam bir sıralama tasarrufu kalır.
+        remember(songsSorted, sortOption) {
+            if (sortOption == SortOption.NAME) songsSorted else sortedByTitle(songsSorted)
+        }
     } else {
         songsSorted
     }
@@ -255,7 +260,7 @@ fun LibraryScreen(
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().scrollMotionBlur(listState),
                 contentPadding = PaddingValues(top = 8.dp, bottom = 132.dp),
                 verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {

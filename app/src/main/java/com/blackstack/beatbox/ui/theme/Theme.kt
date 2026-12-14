@@ -75,7 +75,8 @@ fun BeatBoxTheme(
     // boş durum, şarkı sözü yükleme ve liste geçişleri gibi tüm bileşenler
     // animasyonlarını tek tek kontrol etmek zorunda kalmadan durur.
     CompositionLocalProvider(
-        LocalReducedMotion provides (rememberReducedMotion() || performanceMode)
+        LocalReducedMotion provides (rememberReducedMotion() || performanceMode),
+        LocalMotionBlur provides config.motionBlur,
     ) {
         MaterialTheme(
             colorScheme = animatedScheme,

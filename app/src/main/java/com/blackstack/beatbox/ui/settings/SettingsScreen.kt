@@ -102,6 +102,7 @@ import com.blackstack.beatbox.ui.components.buttonShadow
 import com.blackstack.beatbox.ui.components.cardShadow
 import com.blackstack.beatbox.library.hasManageExternalStoragePermission
 import com.blackstack.beatbox.ui.components.iconButtonShadow
+import com.blackstack.beatbox.ui.components.rememberNavigationHaptic
 import com.blackstack.beatbox.ui.theme.ThemeConfig
 import com.blackstack.beatbox.ui.theme.DeviceProfile
 
@@ -139,8 +140,13 @@ fun SettingsScreen(
     onClose: () -> Unit,
 ) {
     var page by remember { mutableStateOf(SettingsPage.MAIN) }
+    val navHaptic = rememberNavigationHaptic()
 
-    BackHandler(enabled = page != SettingsPage.MAIN) { page = SettingsPage.MAIN }
+    // Ayar alt ekranlarına girerken ve çıkarken kısa titreşim.
+    BackHandler(enabled = page != SettingsPage.MAIN) {
+        navHaptic()
+        page = SettingsPage.MAIN
+    }
 
     when (page) {
         SettingsPage.APPEARANCE -> AppearanceSettingsScreen(
@@ -173,8 +179,8 @@ fun SettingsScreen(
             onOpenFolderDialog = onOpenFolderDialog,
             onOpenWrappedDialog = onOpenWrappedDialog,
             onOpenHistoryDialog = onOpenHistoryDialog,
-            onOpenAppearance = { page = SettingsPage.APPEARANCE },
-            onOpenIntegrations = { page = SettingsPage.INTEGRATIONS },
+            onOpenAppearance = { navHaptic(); page = SettingsPage.APPEARANCE },
+            onOpenIntegrations = { navHaptic(); page = SettingsPage.INTEGRATIONS },
             onClose = onClose,
         )
     }

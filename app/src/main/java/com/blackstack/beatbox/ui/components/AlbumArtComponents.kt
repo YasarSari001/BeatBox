@@ -51,6 +51,26 @@ import com.blackstack.beatbox.i18n.appLanguageOf
 import com.blackstack.beatbox.metadata.SongMetadataRepository
 import com.blackstack.beatbox.playback.PlaybackErrorState
 
+/**
+ * Kapaksız şarkılar için kısa süreli "kapak yok" işareti.
+ *
+ * İşaret olmadan her kaydırma geçişinde aynı şarkı için ağ ve dosya
+ * denemeleri yeniden yapılıyordu. Bir dakika içinde tekrar denenmez.
+ */
+private object ArtworkMissCache {
+    private const val TTL_MS = 60_000L
+    private val misses = object : android.util.LruCache<Long, Long>(256) {}
+
+    fun shouldSkip(id: Long): Boolean {
+        val at = misses.get(id) ?: return false
+        return System.currentTimeMillis() - at < TTL_MS
+    }
+
+    fun mark(id: Long) {
+        misses.put(id, System.currentTimeMillis())
+    }
+}
+
 @Composable fun AlbumArtImage(a: AudioFile, modifier: Modifier = Modifier, isHQ: Boolean = false) {
     val ctx = LocalContext.current
     val resolvedPath = SongMetadataRepository.resolvedArtwork[a.id]
@@ -68,6 +88,8 @@ import com.blackstack.beatbox.playback.PlaybackErrorState
                 return@LaunchedEffect
             }
             
+            if (ArtworkMissCache.shouldSkip(a.id)) return@LaunchedEffect
+
             isLoading = true
             withContext(Dispatchers.IO) {
                 var bitmap: Bitmap? = null
@@ -131,6 +153,8 @@ import com.blackstack.beatbox.playback.PlaybackErrorState
 
                 if (bitmap != null) {
                     AlbumArtCache.bitmapCache.put(a.id, bitmap)
+                } else {
+                    ArtworkMissCache.mark(a.id)
                 }
                 
                 withContext(Dispatchers.Main) {

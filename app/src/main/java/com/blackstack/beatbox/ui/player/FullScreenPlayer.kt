@@ -68,6 +68,7 @@ import com.blackstack.beatbox.ui.components.MusicVisualizer
 import com.blackstack.beatbox.ui.components.VisualizerState
 import com.blackstack.beatbox.ui.components.SongItem
 import com.blackstack.beatbox.ui.components.formatTime
+import com.blackstack.beatbox.ui.components.rememberNavigationHaptic
 import com.blackstack.beatbox.ui.theme.BeatBoxMotion
 import com.blackstack.beatbox.ui.theme.LocalReducedMotion
 import com.blackstack.beatbox.ui.theme.rememberPerformanceMode
@@ -119,6 +120,22 @@ fun FullScreenPlayer(
     var showShareCard by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
     var showSpeedDialog by remember { mutableStateOf(false) }
+
+    // Oynatıcı içindeki menü ve ekran geçişlerinde kısa titreşim.
+    val navHaptic = rememberNavigationHaptic()
+    LaunchedEffect(
+        showLyrics,
+        showQueueSheet,
+        showVolumeControl,
+        showSongInfoDialog,
+        showShareCard,
+        showMoreMenu,
+        showSpeedDialog
+    ) {
+        val anyOpen = showLyrics || showQueueSheet || showVolumeControl ||
+            showSongInfoDialog || showShareCard || showMoreMenu || showSpeedDialog
+        if (anyOpen) navHaptic()
+    }
 
     // ── Hero morph ────────────────────────────────────────────────────────
     // Kapak, mini oynatıcıdaki küçük boyutundan tam ekran boyutuna büyür.

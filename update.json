@@ -1,6 +1,6 @@
 {
-  "versionCode": 32,
-  "versionName": "3.9.20",
+  "versionCode": 33,
+  "versionName": "3.9.21",
   "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox.apk",
-  "changelog": "BeatBox 3.9.20\n• Ana renkler artık daha canlı: ana, ikincil, üçüncül ve hata renklerinin doygunluğu artırıldı\n• Renklerin açıklığı aynı kaldı; yazılar yine okunur\n• Koyu temada renkler daha güçlü artıyor (1,6 kat), açık temada 1,4 kat\n• Seçtiğiniz renk, duvar kağıdı ve albüm kapağı rengi aynı şekilde kullanılıyor\n• Yalnızca renk doygunluğu değişti; başka bir davranış değişmedi"
+  "changelog": "BeatBox 3.9.21\n• Hareket bulanıklılığı eklendi: listeyi hızlı kaydırınca içerik hafifçe bulanır, durunca netleşir\n• Bulanıklık ana sayfa, kütüphane ve çalma listesi ekranlarında çalışır\n• Görünüm ayarlarına \"Hareket bulanıklılığı\" anahtarı geldi; istemezseniz kapatabilirsiniz\n• Menüler arası geçişlerde artık kısa titreşim var: sekmeler, tam ekran oynatıcı, sözler, ayarlar ve tüm diyaloglar\n• Titreşim sistemin \"dokunma titreşimi\" ayarına saygı duyar\n• Kütüphane sıralaması ve albüm kapağı yüklemesi biraz hızlandı"
 }

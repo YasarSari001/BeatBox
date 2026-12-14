@@ -21,6 +21,7 @@ import com.blackstack.beatbox.ui.components.VisualizerState
 import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.groupSongsByArtist
 import com.blackstack.beatbox.ui.components.PullToRefresh
+import com.blackstack.beatbox.ui.theme.scrollMotionBlur
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -172,7 +173,7 @@ fun HomeScreen(
     ) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().scrollMotionBlur(listState),
             contentPadding = PaddingValues(top = 8.dp, bottom = 132.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {

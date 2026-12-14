@@ -58,6 +58,8 @@ data class ThemeConfig(
     val selectedThemeColor: Color = DefaultThemeSeedColor,
     val paletteStyle: ThemePaletteStyle = ThemePaletteStyle.TONAL_SPOT,
     val uiEnhancements: Boolean = true,
+    /** Hızlı kaydırmada listenin hafifçe bulanması. */
+    val motionBlur: Boolean = true,
 ) {
     fun isDark(systemInDarkTheme: Boolean): Boolean = when (mode) {
         ThemeMode.AUTO -> systemInDarkTheme
@@ -87,6 +89,7 @@ object ThemePreferences {
     private const val KEY_SEED = "theme_seed_color"
     private const val KEY_PALETTE = "theme_palette_style"
     private const val KEY_UI = "theme_ui_enhancements"
+    private const val KEY_MOTION_BLUR = "theme_motion_blur"
 
     fun load(prefs: SharedPreferences): ThemeConfig {
         if (!prefs.contains(KEY_MODE)) {
@@ -99,6 +102,7 @@ object ThemePreferences {
             selectedThemeColor = Color(prefs.getInt(KEY_SEED, DefaultThemeSeedColor.toArgb())),
             paletteStyle = enumValue(prefs.getString(KEY_PALETTE, null), ThemePaletteStyle.TONAL_SPOT),
             uiEnhancements = prefs.getBoolean(KEY_UI, true),
+            motionBlur = prefs.getBoolean(KEY_MOTION_BLUR, true),
         )
     }
 
@@ -110,6 +114,7 @@ object ThemePreferences {
             putInt(KEY_SEED, config.selectedThemeColor.toArgb())
             putString(KEY_PALETTE, config.paletteStyle.name)
             putBoolean(KEY_UI, config.uiEnhancements)
+            putBoolean(KEY_MOTION_BLUR, config.motionBlur)
         }
     }
 

@@ -849,6 +849,28 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
         "ja" to "滑らかな色の遷移と動き", "zh" to "平滑的颜色过渡和动画",
         "ar" to "انتقالات ألوان وحركة سلسة", "ko" to "부드러운 색상 전환과 움직임"
     ),
+    "motion_blur" to mapOf(
+        "en" to "Motion blur", "tr" to "Hareket bulanıklılığı",
+        "es" to "Desenfoque de movimiento", "fr" to "Flou de mouvement",
+        "de" to "Bewegungsunschärfe", "it" to "Sfocatura di movimento",
+        "pt" to "Desfoque de movimento", "ru" to "Смазка движения",
+        "ja" to "モーションブラー", "zh" to "运动模糊",
+        "ar" to "ضبابية الحركة", "ko" to "모션 블러"
+    ),
+    "motion_blur_desc" to mapOf(
+        "en" to "Blur the list slightly while you scroll fast",
+        "tr" to "Hızlı kaydırırken liste hafifçe bulanır",
+        "es" to "Desenfoca la lista al desplazarte rápido",
+        "fr" to "Floute la liste pendant un défilement rapide",
+        "de" to "Liste wird beim schnellen Scrollen leicht unscharf",
+        "it" to "Sfoca leggermente la lista durante lo scorrimento veloce",
+        "pt" to "Desfoca a lista ao rolar rápido",
+        "ru" to "Список слегка размывается при быстрой прокрутке",
+        "ja" to "速くスクロールするとリストが少しぼやけます",
+        "zh" to "快速滚动时列表会轻微模糊",
+        "ar" to "تمييز طفيف للقائمة أثناء التمرير السريع",
+        "ko" to "빠르게 스크롤할 때 목록이 살짝 흐려집니다"
+    ),
     "song_artwork_colors" to mapOf(
         "en" to "Album artwork colors", "tr" to "Albüm kapağı renkleri",
         "es" to "Colores de la portada", "fr" to "Couleurs de la pochette",

@@ -31,6 +31,7 @@ import com.blackstack.beatbox.ui.components.BeatBoxOverlays
 import com.blackstack.beatbox.ui.components.BeatBoxScaffold
 import com.blackstack.beatbox.ui.components.BeatBoxSkeleton
 import com.blackstack.beatbox.ui.components.BeatBoxTabContent
+import com.blackstack.beatbox.ui.components.rememberNavigationHaptic
 import com.blackstack.beatbox.ui.components.VisualizerState
 import com.blackstack.beatbox.ui.components.SplashScreen
 import com.blackstack.beatbox.ui.components.nextSongInQueue
@@ -51,6 +52,7 @@ import com.blackstack.beatbox.playback.restoreSession
 import com.blackstack.beatbox.ui.components.updateSongStats
 import com.blackstack.beatbox.performance.DevicePerformance
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -219,6 +221,16 @@ fun BeatBoxApp(
 
     BackHandler(overlays.hasFullScreenOverlay) { overlays.closeTopmost() }
 
+    // Menü ve ekran geçişlerinde kısa titreşim. Tek noktadan dinlenir:
+    // hangi katman açılırsa açılsın (oynatıcı, sözler, ayarlar, diyaloglar)
+    // kullanıcı aynı geri bildirimi alır.
+    val navHaptic = rememberNavigationHaptic()
+    LaunchedEffect(overlays) {
+        snapshotFlow { overlays.navigationKey() }
+            .distinctUntilChanged()
+            .collect { key -> if (key.isNotEmpty()) navHaptic() }
+    }
+
     var compactTopBarVisible by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize()) {
@@ -241,7 +253,12 @@ fun BeatBoxApp(
                     strings = strings,
                     ctx = ctx,
                     selectedTab = selectedTab,
-                    onTabSelected = { selectedTab = it },
+                    onTabSelected = { tab ->
+                        if (tab != selectedTab) {
+                            navHaptic()
+                            selectedTab = tab
+                        }
+                    },
                     searchQuery = searchQuery,
                     onSearchQueryChange = { searchQuery = it },
                     sortOption = sortOption,

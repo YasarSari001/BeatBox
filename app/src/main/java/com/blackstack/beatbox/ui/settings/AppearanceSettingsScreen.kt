@@ -34,6 +34,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -130,6 +131,14 @@ fun AppearanceSettingsScreen(
                             subtitle = strings.get("ui_enhancements_desc"),
                             checked = themeConfig.uiEnhancements,
                             onCheckedChange = { onThemeConfigChange(themeConfig.copy(uiEnhancements = it)) },
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            icon = Icons.Rounded.BlurOn,
+                            title = strings.get("motion_blur"),
+                            subtitle = strings.get("motion_blur_desc"),
+                            checked = themeConfig.motionBlur,
+                            onCheckedChange = { onThemeConfigChange(themeConfig.copy(motionBlur = it)) },
                         )
                         SettingsDivider()
                         SettingsToggleRow(
