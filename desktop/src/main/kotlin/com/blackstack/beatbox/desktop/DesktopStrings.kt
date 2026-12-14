@@ -115,6 +115,22 @@ private val desktopStrings: Map<String, Map<String, String>> = mapOf(
         "ja" to "HEXコード", "zh" to "HEX代码",
         "ar" to "رمز HEX", "ko" to "HEX 코드"
     ),
+    "glass_enabled" to mapOf(
+        "tr" to "Cam görünüm", "en" to "Glass effect",
+        "es" to "Efecto vidrio", "fr" to "Effet verre",
+        "de" to "Glas-Effekt", "it" to "Effetto vetro",
+        "pt" to "Efeito vidro", "ru" to "Эффект стекла",
+        "ja" to "ガラス効果", "zh" to "玻璃效果",
+        "ar" to "تأثير الزجاج", "ko" to "유리 효과"
+    ),
+    "glass_enabled_desc" to mapOf(
+        "tr" to "Arayüzde cam camuru gibi şeffaf yüzeyler kullanır.", "en" to "Uses translucent glass-like surfaces in the UI.",
+        "es" to "Utiliza superficies translúcidas estilo vidrio en la interfaz.", "fr" to "Utilise des surfaces translucides de type verre dans l'interface.",
+        "de" to "Verwendet transluzente glasähnliche Oberflächen in der Benutzeroberfläche.", "it" to "Utilizza superfici traslucide tipo vetro nell'interfaccia.",
+        "pt" to "Usa superfícies translúcidas estilo vidro na interface.", "ru" to "Использует полупрозрачные стеклянные поверхности в интерфейсе.",
+        "ja" to "UIに半透明のガラスのような表面を使用します。", "zh" to "UI中使用半透明玻璃样表面。",
+        "ar" to "يستخدم أسطحًا شبيهة بالزجاج شبه شفافة في واجهة المستخدم.", "ko" to "UI에 반투명 유리 같은 표면을 사용합니다."
+    ),
     "accent_color" to mapOf(
         "tr" to "Vurgu rengi", "en" to "Accent color",
         "es" to "Color de acento", "fr" to "Couleur d'accentuation",

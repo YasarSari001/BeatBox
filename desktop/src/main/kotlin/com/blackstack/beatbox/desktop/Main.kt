@@ -204,6 +204,12 @@ fun main() = application {
 
     var nowPlayingVisible by remember { mutableStateOf(prefs.getBoolean("now_playing_visible", true)) }
     var closeToTray by remember { mutableStateOf(prefs.getBoolean("close_to_tray", true)) }
+    var glassEnabled by remember { mutableStateOf(prefs.getBoolean("glass_enabled", false)) }
+
+    fun onGlassEnabledChanged(value: Boolean) {
+        glassEnabled = value
+    }
+
     var windowVisible by remember { mutableStateOf(true) }
     val trayController = remember { TrayController() }
 
@@ -291,6 +297,8 @@ fun main() = application {
                     closeToTray = enabled
                     prefs.putBoolean("close_to_tray", enabled)
                 },
+                glassEnabled = glassEnabled,
+                onGlassEnabledChange = ::onGlassEnabledChanged,
                 onExit = { quit() },
             )
         }
@@ -308,6 +316,8 @@ private fun BeatBoxDesktop(
     onCloseToTrayChange: (Boolean) -> Unit,
     onExit: () -> Unit,
     onAlbumArtAccentChange: ((Color) -> Unit)? = null,
+    glassEnabled: Boolean,
+    onGlassEnabledChange: (Boolean) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val videoEngine = remember { VideoEngine() }
@@ -602,13 +612,14 @@ private fun BeatBoxDesktop(
         }
     }
 
-    LaunchedEffect(crossfadeSeconds, replayGain, outputDeviceId) {
+    LaunchedEffect(crossfadeSeconds, replayGain, outputDeviceId, glassEnabled) {
         engine.crossfadeSeconds = crossfadeSeconds
         engine.replayGainEnabled = replayGain
         engine.outputDeviceId = outputDeviceId
         prefs.putFloat("crossfade_seconds", crossfadeSeconds)
         prefs.putBoolean("replay_gain", replayGain)
         prefs.put("output_device", outputDeviceId)
+        prefs.putBoolean("glass_enabled", glassEnabled)
     }
 
     LaunchedEffect(Unit) {
@@ -809,6 +820,8 @@ private fun BeatBoxDesktop(
                             },
                             closeToTray = closeToTray,
                             onCloseToTrayChange = onCloseToTrayChange,
+                            glassEnabled = glassEnabled,
+                            onGlassEnabledChange = onGlassEnabledChange,
                             crossfadeSeconds = crossfadeSeconds,
                             onCrossfadeChange = { crossfadeSeconds = it },
                             replayGain = replayGain,

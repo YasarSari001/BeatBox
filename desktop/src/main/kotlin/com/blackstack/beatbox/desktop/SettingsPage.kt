@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FilterNone
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Info
@@ -88,6 +89,8 @@ fun SettingsPage(
     onVisualizerChange: (Boolean) -> Unit,
     closeToTray: Boolean,
     onCloseToTrayChange: (Boolean) -> Unit,
+    glassEnabled: Boolean,
+    onGlassEnabledChange: (Boolean) -> Unit,
     crossfadeSeconds: Float,
     onCrossfadeChange: (Float) -> Unit,
     replayGain: Boolean,
@@ -220,6 +223,14 @@ fun SettingsPage(
                 subtitle = strings.dt("close_to_tray_desc"),
             ) {
                 Switch(checked = closeToTray, onCheckedChange = onCloseToTrayChange)
+            }
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Rounded.FilterNone,
+                title = strings.dt("glass_enabled"),
+                subtitle = strings.dt("glass_enabled_desc"),
+            ) {
+                Switch(checked = glassEnabled, onCheckedChange = onGlassEnabledChange)
             }
         }
 

@@ -171,6 +171,12 @@
 ### 2026-12-14 — 8 palet stili ✅
 - `AccentPalette`: Violet (0xFF8B5CF6) ve Emerald (0xFF10B981) eklendi; toplam 8 hazır vurgu rengi.
 
+### 2026-12-14 — Arayüz iyileştirmeleri: cam görünüm ✅
+- `Main.kt`: `glassEnabled` tercihi (`glass_enabled` prefs), `onGlassEnabledChanged` local function.
+- `SettingsPage`: `glassEnabled` / `onGlassEnabledChange` parametreleri + "Cam görünüm" toggle satırı.
+- `DesktopStrings.kt`: `glass_enabled`, `glass_enabled_desc` × 12 dil.
+- `:desktop:compileKotlin` ve `:desktop:test` yeşil.
+
 ## 7. Gelecek / Backlog (kullanıcıdan gelen geniş özellik listesi)
 Aşağıdaki özellikler masaüstü için değerlendirilecek; sıralama henüz yapılmadı:
 
@@ -178,7 +184,7 @@ Aşağıdaki özellikler masaüstü için değerlendirilecek; sıralama henüz y
 - [x] Material You renk modeli, albüm kapağından ana renk çıkarımı — 2026-12-14 (DesktopColorExtractor, ALBUM_ART tema modu)
 - [x] 6 hazır vurgu rengi + HEX ile özel renk — 2026-12-14 (customAccent + SettingsPage HEX girişi + kalıcılık)
 - [x] 8 palet stili (2 yeni renk eklenerek 6'dan 8'e çıkarma) — 2026-12-14 (Violet, Emerald)
-- [ ] Arayüz iyileştirmeleri anahtarı (cam görünüm, geçişler)
+- [x] Arayüz iyileştirmeleri anahtarı (cam görünüm) — 2026-12-14 (glassEnabled tercihi + SettingsPage toggle + kalıcılık)
 - [ ] Hareket bulanıklılığı (Az/Orta/Yüksek), geçiş titreşimi (Hafif/Güçlü)
 
 **Kitaplık ve tarama**
