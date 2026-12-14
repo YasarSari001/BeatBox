@@ -33,10 +33,11 @@
 
 ### Aşama 3 — Telefon (APK) ile Tam Uyum (2-3 ay)
 - [x] Mini player (çalma sırasında küçük çubuk) — 2026-11-23
-- [ ] Sistem bildirimi / kilit ekranı kontrolü
+- [x] Sistem bildirimi / kilit ekranı kontrolü — 2026-12-14 (Windows toast; kilit ekranında görünür)
 - [x] Şarkı sözleri (lyrics) paneli — 2026-11-23
-- [ ] Bluetooth kulaklık / çıkış cihazı seçimi
-- [ ] Tema AUTO modu (sistem dinamik rengi takibi)
+- [x] Çıkış cihazı seçimi — 2026-12-14 (AudioDevices + mixer seçimi + ayarlarda kalıcılık)
+- [x] Tema AUTO modu (sistem dinamik rengi takibi) — 2026-12-14 (DesktopDynamicColor, kayıt defteri okuma)
+- [x] 12 dili + sistem dilini otomatik seçme — 2026-12-14 (kaydedilmemişse sistem locale)
 
 ## 4. Referans Projeler
 - jaatayushh/ayushmuzic — Compose Multiplatform, libmpv, sistem tepsi, MSI paketleme
@@ -136,3 +137,45 @@
 - 8 metin anahtarı × 12 dil. `:desktop:test` yeşil; 1,1 sn'lik iki üretilmiş
   WAV ile yapılan geçiş denemesinde ikinci parçaya sorunsuz geçildiği
   doğrulandı (deneme dosyası kalıcı testlere alınmadı).
+
+### 2026-12-14 — Aşama 3 tamamlandı ✅
+- Sistem bildirimi (Windows toast): `DesktopNotifications.kt`, `onTrackChange`'ta tetiklenir;
+  kilit ekranında da görünür (Windows bildirim ayarına bağlı). 1 metin anahtarı yok (sabit metin).
+- Çıkış cihazı seçimi: `AudioDevices.kt` (Mixer.Info listeleme, `resolve()`, `deviceId()`);
+  `AudioEngine.outputDeviceId` ile seçili cihaz üzerinden çalan; `SettingsPage` dropdown;
+  tercih `output_device` olarak kalıcı; değişiklikte mevcut parça yeniden açılır.
+- Tema AUTO modu: `DesktopThemeMode.AUTO`; `DesktopDynamicColor.kt` kayıt defterinden
+  `AppsUseLightTheme` ve `ColorizationColor` okur; sistem koyu/açık ve Windows vurgu rengini
+  yansıtır; `DesktopColorScheme` + `DesktopBackgroundGradient` AUTO branch'i.
+- 12 dili + sistem dilini otomatik seçme: `Main.kt`'te kaydedilmemiş dil
+  `java.util.Locale.getDefault().language` ile eşleştirilir, eşleşme yoksa TR.
+- `:desktop:compileKotlin` ve `:desktop:test` yeşil.
+
+## 7. Gelecek / Backlog (kullanıcıdan gelen geniş özellik listesi)
+Aşağıdaki özellikler masaüstü için değerlendirilecek; sıralama henüz yapılmadı:
+
+**Tema ve görünüm**
+- Material You renk modeli, albüm kapağından ana renk çıkarımı
+- 6 hazır vurgu rengi + HEX ile özel renk, 8 palet stili
+- Arayüz iyileştirmeleri anahtarı (cam görünüm, geçişler)
+- Hareket bulanıklılığı (Az/Orta/Yüksek), geçiş titreşimi (Hafif/Güçlü)
+
+**Kitaplık ve tarama**
+- Alt klasörler, gizli dosyalar atlanıyor; "en kısa süre" filtresi eklenebilir
+- İnternetten albüm kapağı indirme (kapak yoksa)
+
+**Oynatıcı**
+- Oynatma hızı (0.5× … 2×), şarkı paylaşımı
+- Söz kartı paylaşımı ve söz kartı videosu
+- Ses odağı, kulaklık çıkarma davranışı, sarsınca karıştır, ekranı açık tut, performans modu
+
+**Çalma listeleri**
+- Akıllı favoriler, sanatçı listeleri (tek dokunuşlu oluşturma)
+- Liste oluşturma/düzenleme/silme, şarkı ekleme, kapak kolajı
+
+**Kişiselleştirme ve diğer**
+- BeatBox Wrapped (yıl içi dinleme özeti), dinleme geçmişi, önbellek temizleme
+- ListenBrainz scrobble (token, bağlantı testi)
+- Profil (ad, avatar, misafir girişi)
+- Şarkı bilgilerini otomatik tamamlama (Deezer, iTunes: sanatçı, albüm, kapak)
+- İlk açılış tanıtımı

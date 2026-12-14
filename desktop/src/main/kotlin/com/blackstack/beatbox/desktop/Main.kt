@@ -300,8 +300,11 @@ private fun BeatBoxDesktop(
 
     var language by remember {
         mutableStateOf(
-            AppLanguage.values().firstOrNull { it.name == prefs.get("language", AppLanguage.TR.name) }
-                ?: AppLanguage.TR
+            runCatching {
+                val saved = prefs.get("language", null)
+                if (saved != null) AppLanguage.valueOf(saved)
+                else AppLanguage.values().firstOrNull { it.code == systemLanguageCode() } ?: AppLanguage.TR
+            }.getOrDefault(AppLanguage.TR)
         )
     }
     val strings = remember(language) { Strings(language) }
@@ -555,6 +558,10 @@ private fun BeatBoxDesktop(
                 position = startedAt
                 duration = track.durationSeconds
                 prepareFollowing(engine, track, list, shuffleNow, repeatNow)
+                DesktopNotifications.showTrackNotification(
+                    track.title,
+                    track.artist.takeIf { it.isNotBlank() } ?: track.file.nameWithoutExtension,
+                )
             }
         }
         engine.onError = { message ->
@@ -1828,6 +1835,9 @@ private fun greeting(strings: Strings): String {
         else -> strings.get("good_evening")
     }
 }
+
+/** İşletim sisteminin dil kodunu döner (ör. "tr", "en"); eşleşme yoksa null. */
+private fun systemLanguageCode(): String = java.util.Locale.getDefault().language
 
 private fun loadTheme(prefs: Preferences): DesktopTheme = DesktopTheme(
     mode = runCatching {

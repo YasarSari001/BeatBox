@@ -75,6 +75,14 @@ private val desktopStrings: Map<String, Map<String, String>> = mapOf(
         "ja" to "AMOLED", "zh" to "AMOLED",
         "ar" to "AMOLED", "ko" to "AMOLED"
     ),
+    "theme_auto" to mapOf(
+        "tr" to "Otomatik (sistem)", "en" to "Automatic (system)",
+        "es" to "Automático (sistema)", "fr" to "Automatique (système)",
+        "de" to "Automatisch (System)", "it" to "Automatico (sistema)",
+        "pt" to "Automático (sistema)", "ru" to "Автоматически (система)",
+        "ja" to "自動 (システム)", "zh" to "自动 (系统)",
+        "ar" to "تلقائي (النظام)", "ko" to "자동 (시스템)"
+    ),
     "accent_color" to mapOf(
         "tr" to "Vurgu rengi", "en" to "Accent color",
         "es" to "Color de acento", "fr" to "Couleur d'accentuation",

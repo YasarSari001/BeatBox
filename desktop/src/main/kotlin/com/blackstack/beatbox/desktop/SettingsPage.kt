@@ -126,6 +126,7 @@ fun SettingsPage(
                     DesktopThemeMode.LIGHT -> strings.dt("theme_light")
                     DesktopThemeMode.AMOLED -> strings.dt("theme_amoled")
                     DesktopThemeMode.PURE_BLACK -> strings.dt("theme_amoled")
+                    DesktopThemeMode.AUTO -> strings.dt("theme_auto")
                 },
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -136,6 +137,7 @@ fun SettingsPage(
                                 DesktopThemeMode.LIGHT -> strings.dt("theme_light")
                                 DesktopThemeMode.AMOLED -> strings.dt("theme_amoled")
                                 DesktopThemeMode.PURE_BLACK -> strings.dt("theme_amoled")
+                                DesktopThemeMode.AUTO -> strings.dt("theme_auto")
                             },
                             selected = theme.mode == mode,
                             onClick = { onThemeChange(theme.copy(mode = mode)) },
