@@ -89,6 +89,7 @@ fun BeatBoxOverlays(
     onDeleteSong: (AudioFile) -> Unit,
     onPlaySong: (AudioFile, List<AudioFile>) -> Unit,
     onPlayPlaylist: (List<AudioFile>) -> Unit,
+    onAddToQueue: (List<AudioFile>) -> Unit,
     onUpdateSongStats: (AudioFile) -> Unit,
 ) {
         // Settings Screen
@@ -259,13 +260,17 @@ fun BeatBoxOverlays(
             )
         }
 
-        // BeatBox Wrapped Dialog
+        // Dinleme özeti (Wrapped) tam ekranı
         if (overlays.showWrapped) {
             WrappedDialog(
                 strings = strings,
                 ctx = ctx,
                 prefs = prefs,
                 allAudioList = allAudioList,
+                currentLang = currentLang,
+                onPlaySong = { song, list -> onPlaySong(song, list) },
+                onPlayPlaylist = onPlayPlaylist,
+                onAddToQueue = onAddToQueue,
                 onDismiss = { overlays.showWrapped = false }
             )
         }

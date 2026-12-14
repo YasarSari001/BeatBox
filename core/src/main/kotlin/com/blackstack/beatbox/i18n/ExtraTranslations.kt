@@ -1308,5 +1308,206 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
         "zh" to "更新下载失败。请检查网络连接，并到设置中重试。",
         "ar" to "فشل تنزيل التحديث. تحقق من اتصالك وحاول مرة أخرى من الإعدادات.",
         "ko" to "업데이트 다운로드에 실패했습니다. 연결을 확인하고 설정에서 다시 시도하세요."
+    ),
+    // Dinleme özeti (Wrapped) tam ekranı
+    "stats_listen_time" to mapOf(
+        "en" to "Listening time", "tr" to "Dinleme süren",
+        "es" to "Tiempo escuchado", "fr" to "Temps d'écoute",
+        "de" to "Hörzeit", "it" to "Tempo di ascolto",
+        "pt" to "Tempo ouvido", "ru" to "Время прослушивания",
+        "ja" to "再生時間", "zh" to "收听时长",
+        "ar" to "مدة الاستماع", "ko" to "청취 시간"
+    ),
+    "stats_plays_word" to mapOf(
+        "en" to "plays", "tr" to "çalma",
+        "es" to "reproducciones", "fr" to "écoutes",
+        "de" to "Wiedergaben", "it" to "riproduzioni",
+        "pt" to "reproduções", "ru" to "прослушиваний",
+        "ja" to "回再生", "zh" to "次播放",
+        "ar" to "تشغيل", "ko" to "회 재생"
+    ),
+    "stats_distinct_word" to mapOf(
+        "en" to "different songs", "tr" to "farklı şarkı",
+        "es" to "canciones distintas", "fr" to "morceaux différents",
+        "de" to "verschiedene Titel", "it" to "brani diversi",
+        "pt" to "músicas diferentes", "ru" to "разных песен",
+        "ja" to "曲", "zh" to "首不同歌曲",
+        "ar" to "أغاني مختلفة", "ko" to "곡"
+    ),
+    "stats_tab_overview" to mapOf(
+        "en" to "Overview", "tr" to "Genel",
+        "es" to "General", "fr" to "Général",
+        "de" to "Allgemein", "it" to "Generale",
+        "pt" to "Geral", "ru" to "Обзор",
+        "ja" to "概要", "zh" to "概览",
+        "ar" to "عام", "ko" to "개요"
+    ),
+    "stats_tab_top" to mapOf(
+        "en" to "Top", "tr" to "En çok",
+        "es" to "Más escuchadas", "fr" to "Top",
+        "de" to "Top", "it" to "Più ascoltate",
+        "pt" to "Mais tocadas", "ru" to "Топ",
+        "ja" to "トップ", "zh" to "最常听",
+        "ar" to "الأكثر", "ko" to "최다"
+    ),
+    "stats_tab_recent" to mapOf(
+        "en" to "Recent", "tr" to "Son",
+        "es" to "Recientes", "fr" to "Récents",
+        "de" to "Zuletzt", "it" to "Recenti",
+        "pt" to "Recentes", "ru" to "Недавние",
+        "ja" to "最近", "zh" to "最近",
+        "ar" to "الأحدث", "ko" to "최근"
+    ),
+    "stats_number_one" to mapOf(
+        "en" to "NUMBER 1", "tr" to "1 NUMARA",
+        "es" to "NÚMERO 1", "fr" to "NUMÉRO 1",
+        "de" to "NUMMER 1", "it" to "NUMERO 1",
+        "pt" to "NÚMERO 1", "ru" to "НОМЕР 1",
+        "ja" to "1位", "zh" to "第 1 名",
+        "ar" to "الرقم 1", "ko" to "1위"
+    ),
+    "stats_streak_word" to mapOf(
+        "en" to "day streak", "tr" to "günlük seri",
+        "es" to "días seguidos", "fr" to "jours d'affilée",
+        "de" to "Tage in Folge", "it" to "giorni di fila",
+        "pt" to "dias seguidos", "ru" to "дней подряд",
+        "ja" to "日連続", "zh" to "天连续",
+        "ar" to "أيام متتالية", "ko" to "일 연속"
+    ),
+    "stats_last_7_days" to mapOf(
+        "en" to "Last 7 days", "tr" to "Son 7 gün",
+        "es" to "Últimos 7 días", "fr" to "7 derniers jours",
+        "de" to "Letzte 7 Tage", "it" to "Ultimi 7 giorni",
+        "pt" to "Últimos 7 dias", "ru" to "Последние 7 дней",
+        "ja" to "過去7日間", "zh" to "最近 7 天",
+        "ar" to "آخر 7 أيام", "ko" to "최근 7일"
+    ),
+    "stats_busiest_day" to mapOf(
+        "en" to "Busiest day: %s", "tr" to "En yoğun gün: %s",
+        "es" to "Día más activo: %s", "fr" to "Jour le plus actif : %s",
+        "de" to "Aktivster Tag: %s", "it" to "Giorno più attivo: %s",
+        "pt" to "Dia mais ativo: %s", "ru" to "Самый активный день: %s",
+        "ja" to "最も聞いた日: %s", "zh" to "最活跃的一天：%s",
+        "ar" to "أكثر يوم نشاطًا: %s", "ko" to "가장 많이 들은 날: %s"
+    ),
+    "stats_rediscover" to mapOf(
+        "en" to "Rediscover", "tr" to "Yeniden keşfet",
+        "es" to "Redescubre", "fr" to "À redécouvrir",
+        "de" to "Wiederentdecken", "it" to "Riscopri",
+        "pt" to "Redescubra", "ru" to "Открой заново",
+        "ja" to "再発見", "zh" to "重新发现",
+        "ar" to "اكتشف مجددًا", "ko" to "다시 발견"
+    ),
+    "stats_rediscover_desc" to mapOf(
+        "en" to "Not played for over 30 days", "tr" to "30 günden uzun süredir çalınmadı",
+        "es" to "Sin reproducir hace más de 30 días", "fr" to "Pas écouté depuis plus de 30 jours",
+        "de" to "Seit über 30 Tagen nicht gehört", "it" to "Non ascoltate da più di 30 giorni",
+        "pt" to "Sem tocar há mais de 30 dias", "ru" to "Не звучали более 30 дней",
+        "ja" to "30日以上再生されていません", "zh" to "超过 30 天未播放",
+        "ar" to "لم تُشغَّل منذ أكثر من 30 يومًا", "ko" to "30일 넘게 듣지 않음"
+    ),
+    "stats_last_12_months" to mapOf(
+        "en" to "Last 12 months", "tr" to "Son 12 ay",
+        "es" to "Últimos 12 meses", "fr" to "12 derniers mois",
+        "de" to "Letzte 12 Monate", "it" to "Ultimi 12 mesi",
+        "pt" to "Últimos 12 meses", "ru" to "Последние 12 месяцев",
+        "ja" to "過去12か月", "zh" to "最近 12 个月",
+        "ar" to "آخر 12 شهرًا", "ko" to "최근 12개월"
+    ),
+    "stats_less" to mapOf(
+        "en" to "Less", "tr" to "Az",
+        "es" to "Menos", "fr" to "Moins",
+        "de" to "Weniger", "it" to "Meno",
+        "pt" to "Menos", "ru" to "Меньше",
+        "ja" to "少", "zh" to "少",
+        "ar" to "أقل", "ko" to "적게"
+    ),
+    "stats_more" to mapOf(
+        "en" to "More", "tr" to "Çok",
+        "es" to "Más", "fr" to "Plus",
+        "de" to "Mehr", "it" to "Più",
+        "pt" to "Mais", "ru" to "Больше",
+        "ja" to "多", "zh" to "多",
+        "ar" to "أكثر", "ko" to "많이"
+    ),
+    "stats_days_unit" to mapOf(
+        "en" to "days", "tr" to "gün",
+        "es" to "días", "fr" to "jours",
+        "de" to "Tage", "it" to "giorni",
+        "pt" to "dias", "ru" to "дней",
+        "ja" to "日", "zh" to "天",
+        "ar" to "يومًا", "ko" to "일"
+    ),
+    "stats_longest_streak" to mapOf(
+        "en" to "longest streak", "tr" to "en uzun seri",
+        "es" to "racha más larga", "fr" to "plus longue série",
+        "de" to "längste Serie", "it" to "serie più lunga",
+        "pt" to "maior sequência", "ru" to "самая длинная серия",
+        "ja" to "最長連続", "zh" to "最长连续",
+        "ar" to "أطول سلسلة", "ko" to "최장 연속"
+    ),
+    "stats_active_days" to mapOf(
+        "en" to "active days", "tr" to "aktif gün",
+        "es" to "días activos", "fr" to "jours actifs",
+        "de" to "aktive Tage", "it" to "giorni attivi",
+        "pt" to "dias ativos", "ru" to "активных дней",
+        "ja" to "活動日数", "zh" to "活跃天数",
+        "ar" to "أيام نشطة", "ko" to "활동일"
+    ),
+    "stats_best_day" to mapOf(
+        "en" to "best day", "tr" to "en iyi gün",
+        "es" to "mejor día", "fr" to "meilleur jour",
+        "de" to "bester Tag", "it" to "giorno migliore",
+        "pt" to "melhor dia", "ru" to "лучший день",
+        "ja" to "ベストな日", "zh" to "最佳一天",
+        "ar" to "أفضل يوم", "ko" to "최고의 날"
+    ),
+    "stats_reset" to mapOf(
+        "en" to "Reset statistics", "tr" to "İstatistikleri sıfırla",
+        "es" to "Restablecer estadísticas", "fr" to "Réinitialiser les statistiques",
+        "de" to "Statistiken zurücksetzen", "it" to "Reimposta statistiche",
+        "pt" to "Redefinir estatísticas", "ru" to "Сбросить статистику",
+        "ja" to "統計をリセット", "zh" to "重置统计",
+        "ar" to "إعادة تعيين الإحصائيات", "ko" to "통계 초기화"
+    ),
+    "stats_reset_confirm" to mapOf(
+        "en" to "Delete all listening statistics?", "tr" to "Tüm dinleme istatistikleri silinsin mi?",
+        "es" to "¿Borrar todas las estadísticas de escucha?", "fr" to "Supprimer toutes les statistiques d'écoute ?",
+        "de" to "Alle Hörstatistiken löschen?", "it" to "Eliminare tutte le statistiche di ascolto?",
+        "pt" to "Apagar todas as estatísticas de audição?", "ru" to "Удалить всю статистику прослушивания?",
+        "ja" to "すべての再生統計を削除しますか？", "zh" to "删除所有收听统计？",
+        "ar" to "حذف جميع إحصائيات الاستماع؟", "ko" to "모든 청취 통계를 삭제할까요?"
+    ),
+    "stats_empty" to mapOf(
+        "en" to "No listening data yet", "tr" to "Henüz dinleme verisi yok",
+        "es" to "Aún no hay datos de escucha", "fr" to "Aucune donnée d'écoute",
+        "de" to "Noch keine Hördaten", "it" to "Ancora nessun dato di ascolto",
+        "pt" to "Ainda sem dados de audição", "ru" to "Данных пока нет",
+        "ja" to "まだ再生データがありません", "zh" to "还没有收听数据",
+        "ar" to "لا توجد بيانات استماع بعد", "ko" to "아직 청취 데이터가 없습니다"
+    ),
+    "stats_add_queue" to mapOf(
+        "en" to "Add to queue", "tr" to "Sıraya ekle",
+        "es" to "Añadir a la cola", "fr" to "Ajouter à la file",
+        "de" to "Zur Warteschlange", "it" to "Aggiungi alla coda",
+        "pt" to "Adicionar à fila", "ru" to "В очередь",
+        "ja" to "キューに追加", "zh" to "加入播放队列",
+        "ar" to "إضافة إلى القائمة", "ko" to "대기열에 추가"
+    ),
+    "stats_hours_short" to mapOf(
+        "en" to "h", "tr" to "sa",
+        "es" to "h", "fr" to "h",
+        "de" to "Std", "it" to "h",
+        "pt" to "h", "ru" to "ч",
+        "ja" to "時間", "zh" to "时",
+        "ar" to "س", "ko" to "시간"
+    ),
+    "stats_minutes_short" to mapOf(
+        "en" to "m", "tr" to "dk",
+        "es" to "min", "fr" to "min",
+        "de" to "Min", "it" to "min",
+        "pt" to "min", "ru" to "мин",
+        "ja" to "分", "zh" to "分",
+        "ar" to "د", "ko" to "분"
     )
 )

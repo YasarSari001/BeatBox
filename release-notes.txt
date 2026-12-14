@@ -1,3 +1,12 @@
+BeatBox 3.9.25
+• Dinleme özeti artık tam ekran açılıyor: üstte toplam dinleme süresi, çalma ve şarkı sayısı
+• Genel sekmesi: 1 numara kartı, günlük seri, son 7 gün grafiği, en yoğun gün ve "Yeniden keşfet" listesi
+• En çok sekmesi: en çok dinlenen şarkılar, "Hepsini çal" ve "Sıraya ekle", son 12 ay ısı haritası
+• En uzun seri, aktif gün ve en iyi gün bilgileri; "İstatistikleri sıfırla" düğmesi
+• Son sekmesi: son çalınan şarkılar
+• Günlük çalma kaydı eklendi; grafikler ve seri sayaçları bu kayıttan hesaplanır
+• Yeni özet ekranı 12 dilde
+
 BeatBox 3.9.24
 • Bulanıklık gücü azaltıldı; varsayılan artık "Az"
 • Bulanıklık ve titreşim Ayarlar'dan anahtarla açılıp kapatılabilir

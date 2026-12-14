@@ -420,6 +420,11 @@ fun BeatBoxApp(
                 player.playAudio(songs.first())
                 updateSongStats(prefs, songs.first())
             },
+            onAddToQueue = { songs ->
+                // Mevcut sıranın sonuna eklenir; aynı şarkı iki kez girmez.
+                currentPlaylist = (currentPlaylist + songs).distinctBy { it.id }
+                Toast.makeText(ctx, strings.get("stats_add_queue"), Toast.LENGTH_SHORT).show()
+            },
             onUpdateSongStats = { updateSongStats(prefs, it) }
         )
     }

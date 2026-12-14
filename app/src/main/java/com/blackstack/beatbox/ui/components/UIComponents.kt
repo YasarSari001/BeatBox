@@ -161,10 +161,14 @@ fun updateSongStats(prefs: SharedPreferences, a: AudioFile) {
     historyList.add(0, a.id.toString())
     val newHistory = historyList.take(50).joinToString(",")
 
+    // Günlük çalma sayısı: özet ekranındaki grafik, ısı haritası ve seri
+    // hesapları bu kayıtlardan üretilir.
+    val dayKey = "stats_day_" + java.time.LocalDate.now()
     prefs.edit()
         .putInt("stats_count_${a.id}", prefs.getInt("stats_count_${a.id}", 0) + 1)
         .putLong("stats_last_${a.id}", System.currentTimeMillis())
         .putString("stats_history", newHistory)
+        .putInt(dayKey, prefs.getInt(dayKey, 0) + 1)
         .apply()
 }
 
