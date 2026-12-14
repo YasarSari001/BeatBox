@@ -1,6 +1,6 @@
 {
-  "versionCode": 34,
-  "versionName": "3.9.22",
+  "versionCode": 35,
+  "versionName": "3.9.23",
   "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox.apk",
-  "changelog": "BeatBox 3.9.22\n• Hareket bulanıklılığı artık kaydırma boyunca sürekli görünür; eskiden yalnızca çok hızlı kaydırmada çalışıyordu\n• Bulanıklık gücü seçilebilir: Kapalı, Az, Orta veya Yüksek\n• Titreşim gücü seçilebilir: Kapalı, Hafif veya Güçlü\n• İki ayar da Görünüm ekranında; seçim hemen uygulanır\n• Eski bulanıklık aç/kapa ayarı yeni güce otomatik çevrilir\n• Performans modu bulanıklığı kapatmaya devam eder"
+  "changelog": "BeatBox 3.9.23\n• Masaüstü uygulamasında ses çıkış cihazı seçilebilir\n• Seçim Ayarlar'da \"Ses çıkışı\" satırında; sistem varsayılanı da seçenekler arasında\n• Cihaz seçimi kaydedilir ve sonraki açılışta korunur\n• Cihaz değişince çalan parça aynı yerden yeni cihazda devam eder\n• Seçili cihaz bulunamazsa ses sistem varsayılanından çalar\n• Cihaz adları 12 dilde tanımlı; Android tarafında değişiklik yok"
 }

@@ -43,6 +43,9 @@ class AudioEngine {
     /** ReplayGain etiketlerini ses seviyesine uygula. */
     @Volatile var replayGainEnabled: Boolean = false
 
+    /** Seçili çıkış cihazının kimliği; `null`/boş = sistem varsayılanı. */
+    @Volatile var outputDeviceId: String? = null
+
     /** ReplayGain okuyucu; Main tarafından etiket modülüne bağlanır. */
     var replayGainProvider: ((File) -> Float?)? = null
 
@@ -194,7 +197,12 @@ class AudioEngine {
                     remainingSkip -= skipped
                 }
 
-                val audioLine = AudioSystem.getSourceDataLine(pcm)
+                val mixer = AudioDevices.resolve(outputDeviceId)
+                val audioLine = if (mixer != null) {
+                    AudioSystem.getSourceDataLine(pcm, mixer)
+                } else {
+                    AudioSystem.getSourceDataLine(pcm)
+                }
                 audioLine.open(pcm, (pcm.sampleRate * frameSize * 0.35).toInt().coerceAtLeast(4096))
                 applyVolume(audioLine)
                 audioLine.start()

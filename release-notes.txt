@@ -1,7 +1,7 @@
-BeatBox 3.9.22
-• Hareket bulanıklılığı artık kaydırma boyunca sürekli görünür; eskiden yalnızca çok hızlı kaydırmada çalışıyordu
-• Bulanıklık gücü seçilebilir: Kapalı, Az, Orta veya Yüksek
-• Titreşim gücü seçilebilir: Kapalı, Hafif veya Güçlü
-• İki ayar da Görünüm ekranında; seçim hemen uygulanır
-• Eski bulanıklık aç/kapa ayarı yeni güce otomatik çevrilir
-• Performans modu bulanıklığı kapatmaya devam eder
+BeatBox 3.9.23
+• Masaüstü uygulamasında ses çıkış cihazı seçilebilir
+• Seçim Ayarlar'da "Ses çıkışı" satırında; sistem varsayılanı da seçenekler arasında
+• Cihaz seçimi kaydedilir ve sonraki açılışta korunur
+• Cihaz değişince çalan parça aynı yerden yeni cihazda devam eder
+• Seçili cihaz bulunamazsa ses sistem varsayılanından çalar
+• Cihaz adları 12 dilde tanımlı; Android tarafında değişiklik yok

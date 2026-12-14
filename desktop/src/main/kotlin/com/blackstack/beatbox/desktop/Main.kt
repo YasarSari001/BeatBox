@@ -322,6 +322,9 @@ private fun BeatBoxDesktop(
     var queue by remember { mutableStateOf<List<Track>>(emptyList()) }
     var crossfadeSeconds by remember { mutableStateOf(prefs.getFloat("crossfade_seconds", 0f)) }
     var replayGain by remember { mutableStateOf(prefs.getBoolean("replay_gain", false)) }
+    var outputDeviceId by remember {
+        mutableStateOf(prefs.get("output_device", AudioDevices.DEFAULT_ID))
+    }
     var tracks by remember { mutableStateOf<List<Track>>(emptyList()) }
     var scanning by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
@@ -380,6 +383,9 @@ private fun BeatBoxDesktop(
     }
     val photoTracks = remember(tracks) { tracks.filter { it.kind == MediaKind.IMAGE } }
     val totalSeconds = remember(audioTracks) { audioTracks.sumOf { it.durationSeconds } }
+    val audioDevices = remember(page) {
+        if (page == Page.SETTINGS) AudioDevices.available() else emptyList()
+    }
 
     fun playTrack(track: Track, from: Double = 0.0) {
         error = null
@@ -570,11 +576,13 @@ private fun BeatBoxDesktop(
         }
     }
 
-    LaunchedEffect(crossfadeSeconds, replayGain) {
+    LaunchedEffect(crossfadeSeconds, replayGain, outputDeviceId) {
         engine.crossfadeSeconds = crossfadeSeconds
         engine.replayGainEnabled = replayGain
+        engine.outputDeviceId = outputDeviceId
         prefs.putFloat("crossfade_seconds", crossfadeSeconds)
         prefs.putBoolean("replay_gain", replayGain)
+        prefs.put("output_device", outputDeviceId)
     }
 
     LaunchedEffect(Unit) {
@@ -779,6 +787,13 @@ private fun BeatBoxDesktop(
                             onCrossfadeChange = { crossfadeSeconds = it },
                             replayGain = replayGain,
                             onReplayGainChange = { replayGain = it },
+                            audioDevices = audioDevices,
+                            outputDeviceId = outputDeviceId,
+                            onOutputDeviceChange = { deviceId ->
+                                outputDeviceId = deviceId
+                                engine.outputDeviceId = deviceId
+                                current?.let { track -> playTrack(track, position) }
+                            },
                             eqPreset = eqPreset,
                             onEqPresetChange = {
                                 eqPreset = it

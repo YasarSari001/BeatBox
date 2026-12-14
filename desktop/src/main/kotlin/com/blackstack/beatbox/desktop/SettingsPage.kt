@@ -30,6 +30,8 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -37,6 +39,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -85,6 +91,9 @@ fun SettingsPage(
     onCrossfadeChange: (Float) -> Unit,
     replayGain: Boolean,
     onReplayGainChange: (Boolean) -> Unit,
+    audioDevices: List<AudioDevice>,
+    outputDeviceId: String,
+    onOutputDeviceChange: (String) -> Unit,
     eqPreset: EQPreset,
     onEqPresetChange: (EQPreset) -> Unit,
     volume: Float,
@@ -193,6 +202,37 @@ fun SettingsPage(
                             selected = crossfadeSeconds == seconds,
                             onClick = { onCrossfadeChange(seconds) },
                         )
+                    }
+                }
+            }
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Rounded.VolumeUp,
+                title = strings.dt("output_device"),
+                subtitle = strings.dt("output_device_desc"),
+            ) {
+                var open by remember { mutableStateOf(false) }
+                val selectedName = audioDevices.firstOrNull { it.id == outputDeviceId }?.name
+                    ?: strings.dt("output_device_default")
+                Box {
+                    Chip(text = selectedName, selected = true, onClick = { open = true })
+                    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                        DropdownMenuItem(
+                            text = { Text(strings.dt("output_device_default"), fontSize = 12.sp) },
+                            onClick = {
+                                onOutputDeviceChange(AudioDevices.DEFAULT_ID)
+                                open = false
+                            },
+                        )
+                        audioDevices.forEach { device ->
+                            DropdownMenuItem(
+                                text = { Text(device.name, fontSize = 12.sp, maxLines = 1) },
+                                onClick = {
+                                    onOutputDeviceChange(device.id)
+                                    open = false
+                                },
+                            )
+                        }
                     }
                 }
             }

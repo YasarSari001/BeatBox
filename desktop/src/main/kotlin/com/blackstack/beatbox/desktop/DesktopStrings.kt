@@ -589,6 +589,30 @@ private val desktopStrings: Map<String, Map<String, String>> = mapOf(
         "ar" to "لا توجد ألبومات بعد. أضف وسم ألبوم إلى أغانيك.",
         "ko" to "앨범이 없습니다. 곡에 앨범 태그를 추가하세요."
     ),
+    "output_device" to mapOf(
+        "tr" to "Ses çıkışı", "en" to "Audio output",
+        "es" to "Salida de audio", "fr" to "Sortie audio",
+        "de" to "Audioausgabe", "it" to "Uscita audio",
+        "pt" to "Saída de áudio", "ru" to "Аудиовыход",
+        "ja" to "音声出力", "zh" to "音频输出",
+        "ar" to "مخرج الصوت", "ko" to "오디오 출력"
+    ),
+    "output_device_desc" to mapOf(
+        "tr" to "Müziğin çalınacağı cihazı seçin.", "en" to "Choose the device used for playback.",
+        "es" to "Elige el dispositivo usado para la reproducción.", "fr" to "Choisissez le périphérique de lecture.",
+        "de" to "Wähle das Gerät für die Wiedergabe.", "it" to "Scegli il dispositivo di riproduzione.",
+        "pt" to "Escolha o dispositivo usado na reprodução.", "ru" to "Выберите устройство воспроизведения.",
+        "ja" to "再生に使用するデバイスを選択します。", "zh" to "选择用于播放的设备。",
+        "ar" to "اختر الجهاز المستخدم للتشغيل.", "ko" to "재생에 사용할 장치를 선택하세요."
+    ),
+    "output_device_default" to mapOf(
+        "tr" to "Sistem varsayılanı", "en" to "System default",
+        "es" to "Predeterminado del sistema", "fr" to "Périphérique par défaut",
+        "de" to "Systemstandard", "it" to "Predefinito di sistema",
+        "pt" to "Padrão do sistema", "ru" to "По умолчанию",
+        "ja" to "システムの既定", "zh" to "系统默认",
+        "ar" to "افتراضي النظام", "ko" to "시스템 기본값"
+    ),
 )
 
 fun Strings.dt(key: String): String {
