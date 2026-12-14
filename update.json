@@ -1,6 +1,6 @@
 {
-  "versionCode": 35,
-  "versionName": "3.9.23",
+  "versionCode": 36,
+  "versionName": "3.9.24",
   "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox.apk",
-  "changelog": "BeatBox 3.9.23\n• Masaüstü uygulamasında ses çıkış cihazı seçilebilir\n• Seçim Ayarlar'da \"Ses çıkışı\" satırında; sistem varsayılanı da seçenekler arasında\n• Cihaz seçimi kaydedilir ve sonraki açılışta korunur\n• Cihaz değişince çalan parça aynı yerden yeni cihazda devam eder\n• Seçili cihaz bulunamazsa ses sistem varsayılanından çalar\n• Cihaz adları 12 dilde tanımlı; Android tarafında değişiklik yok"
+  "changelog": "BeatBox 3.9.24\n• Bulanıklık gücü azaltıldı; varsayılan artık \"Az\"\n• Bulanıklık ve titreşim Ayarlar'dan anahtarla açılıp kapatılabilir\n• Güç seçimi ayrı satırda: bulanıklık Az, Orta, Yüksek; titreşim Hafif, Güçlü\n• Çalma listeleri ekranında da kaydırma bulanıklılığı var\n• Dosya adından şarkı adı düzeltmesi artık her açılışta uygulanıyor; eskiden yalnızca tam taramada çalışıyordu\n• Eski bulanıklık ve titreşim ayarları korunur"
 }

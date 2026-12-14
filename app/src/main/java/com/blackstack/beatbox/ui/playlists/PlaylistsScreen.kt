@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +23,7 @@ import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.groupSongsByArtist
 import com.blackstack.beatbox.ui.components.PullToRefresh
 import com.blackstack.beatbox.ui.dialogs.DeletePlaylistDialog
+import com.blackstack.beatbox.ui.theme.scrollMotionBlur
 
 /**
  * Çalma listeleri sekmesi.
@@ -54,6 +56,7 @@ fun PlaylistsScreen(
     }
     val userPlaylists = remember(playlists) { playlists.filter { !it.isArtistPlaylist } }
     var playlistToDelete by remember { mutableStateOf<Playlist?>(null) }
+    val listState = rememberLazyListState()
 
     val heroSongs = remember(userPlaylists, playlists, allAudioList) {
         val first = (userPlaylists + playlists).firstOrNull { it.songIds.isNotEmpty() }
@@ -93,7 +96,7 @@ fun PlaylistsScreen(
         onRefresh = onRefresh
     ) {
         LazyColumn(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().scrollMotionBlur(listState),
             contentPadding = PaddingValues(top = 8.dp, bottom = 132.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {

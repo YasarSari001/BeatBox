@@ -52,7 +52,7 @@ fun rememberScrollBlurRadius(
 ): Dp {
     var radiusDp by remember(listState) { mutableFloatStateOf(0f) }
     LaunchedEffect(listState, enabled, level) {
-        if (!enabled || level == MotionBlurLevel.OFF) {
+        if (!enabled) {
             radiusDp = 0f
             return@LaunchedEffect
         }
@@ -110,10 +110,11 @@ fun Modifier.scrollMotionBlur(
     enabled: Boolean = true,
 ): Modifier {
     val level = LocalMotionBlurLevel.current
+    val blurEnabled = LocalMotionBlurEnabled.current
     val reducedMotion = LocalReducedMotion.current
     val performanceMode = rememberPerformanceMode()
     val active = enabled &&
-        level != MotionBlurLevel.OFF &&
+        blurEnabled &&
         !reducedMotion &&
         !performanceMode &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S

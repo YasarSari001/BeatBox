@@ -48,6 +48,8 @@ class LibraryState(
     private var selectedFolders: Set<String> = emptySet()
     private var minDurationSeconds = 30
     private var metadataJob: Job? = null
+    /** Dosya adından başlık düzeltmesi mevcut listeye uygulandı mı. */
+    private var displayMetadataApplied = false
     // Her parti listeyi baştan sona kopyalar; zayıf cihazda daha büyük
     // partilerle daha az yeniden compose tetiklenir.
     private val metadataBatchSize = if (DevicePerformance.isEnabled(context)) 60 else 25
@@ -81,7 +83,14 @@ class LibraryState(
             if (cached != null) {
                 songs = cached.songs
                 folders = cached.folders
+                displayMetadataApplied = cached.displayMetadataApplied
                 isLoading = false
+                // Eski sürümden kalan önbellekte başlık düzeltmesi hiç
+                // uygulanmamış olabilir; bu yüzden bir kez burada çalıştırılır.
+                // Sonuç önbelleğe yazılır, sonraki açılışlarda tekrarlanmaz.
+                if (!displayMetadataApplied) {
+                    startDisplayMetadataPass(cached.songs, folders, selected, minDuration)
+                }
                 enrichMissing()
                 return
             }
@@ -102,6 +111,7 @@ class LibraryState(
         if (!permissionGranted || isRefreshing) return
         isLoading = true
         isRefreshing = true
+        displayMetadataApplied = false
         removedIds.clear()
 
         scope.launch {
@@ -144,7 +154,14 @@ class LibraryState(
         val remaining = songs.filter { it.id != id }
         songs = remaining
         scope.launch(Dispatchers.IO) {
-            LibraryCache.save(context, remaining, folders, selectedFolders, minDurationSeconds)
+            LibraryCache.save(
+                context,
+                remaining,
+                folders,
+                selectedFolders,
+                minDurationSeconds,
+                displayMetadataApplied
+            )
         }
     }
 
@@ -204,6 +221,7 @@ class LibraryState(
                 }
             }
             if (batch.isNotEmpty()) applyBatch(batch)
+            displayMetadataApplied = true
 
             val finalList = scanned
                 .map { updatedById[it.id] ?: it }
@@ -213,7 +231,8 @@ class LibraryState(
                 finalList,
                 foldersSnapshot,
                 selectedSnapshot,
-                minDurationSnapshot
+                minDurationSnapshot,
+                displayMetadataApplied = true
             )
         }
     }

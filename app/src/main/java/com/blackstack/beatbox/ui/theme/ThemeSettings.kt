@@ -40,18 +40,22 @@ enum class ThemePaletteStyle {
  * kaydırmada ulaşılan en yüksek değerdir.
  */
 enum class MotionBlurLevel(val baseRadiusDp: Int, val maxRadiusDp: Int) {
-    OFF(0, 0),
-    LOW(2, 6),
-    MEDIUM(3, 10),
-    HIGH(5, 16),
+    LOW(1, 3),
+    MEDIUM(2, 5),
+    HIGH(3, 8),
 }
 
 /** Menü ve ekran geçişlerindeki titreşimin gücü. */
 enum class HapticLevel {
-    OFF,
     LIGHT,
     STRONG,
 }
+
+/** Hareket bulanıklılığı açık mı; [BeatBoxTheme] tarafından sağlanır. */
+val LocalMotionBlurEnabled = staticCompositionLocalOf { true }
+
+/** Titreşim açık mı; [BeatBoxTheme] tarafından sağlanır. */
+val LocalHapticEnabled = staticCompositionLocalOf { true }
 
 /** Aktif titreşim gücü; [BeatBoxTheme] tarafından sağlanır. */
 val LocalHapticLevel = staticCompositionLocalOf { HapticLevel.LIGHT }
@@ -82,8 +86,12 @@ data class ThemeConfig(
     val selectedThemeColor: Color = DefaultThemeSeedColor,
     val paletteStyle: ThemePaletteStyle = ThemePaletteStyle.TONAL_SPOT,
     val uiEnhancements: Boolean = true,
+    /** Kaydırma sırasındaki hareket bulanıklılığı açık mı. */
+    val motionBlurEnabled: Boolean = true,
     /** Kaydırma sırasındaki hareket bulanıklılığının gücü. */
-    val motionBlurLevel: MotionBlurLevel = MotionBlurLevel.MEDIUM,
+    val motionBlurLevel: MotionBlurLevel = MotionBlurLevel.LOW,
+    /** Menü geçişlerindeki titreşim açık mı. */
+    val hapticEnabled: Boolean = true,
     /** Menü geçişlerindeki titreşimin gücü. */
     val hapticLevel: HapticLevel = HapticLevel.LIGHT,
 ) {
@@ -117,7 +125,9 @@ object ThemePreferences {
     private const val KEY_UI = "theme_ui_enhancements"
     private const val KEY_MOTION_BLUR = "theme_motion_blur"
     private const val KEY_MOTION_BLUR_LEVEL = "theme_motion_blur_level"
+    private const val KEY_MOTION_BLUR_ENABLED = "theme_motion_blur_enabled"
     private const val KEY_HAPTIC_LEVEL = "theme_haptic_level"
+    private const val KEY_HAPTIC_ENABLED = "theme_haptic_enabled"
 
     fun load(prefs: SharedPreferences): ThemeConfig {
         if (!prefs.contains(KEY_MODE)) {
@@ -130,7 +140,9 @@ object ThemePreferences {
             selectedThemeColor = Color(prefs.getInt(KEY_SEED, DefaultThemeSeedColor.toArgb())),
             paletteStyle = enumValue(prefs.getString(KEY_PALETTE, null), ThemePaletteStyle.TONAL_SPOT),
             uiEnhancements = prefs.getBoolean(KEY_UI, true),
+            motionBlurEnabled = loadMotionBlurEnabled(prefs),
             motionBlurLevel = loadMotionBlurLevel(prefs),
+            hapticEnabled = prefs.getBoolean(KEY_HAPTIC_ENABLED, true),
             hapticLevel = enumValue(prefs.getString(KEY_HAPTIC_LEVEL, null), HapticLevel.LIGHT),
         )
     }
@@ -143,7 +155,9 @@ object ThemePreferences {
             putInt(KEY_SEED, config.selectedThemeColor.toArgb())
             putString(KEY_PALETTE, config.paletteStyle.name)
             putBoolean(KEY_UI, config.uiEnhancements)
+            putBoolean(KEY_MOTION_BLUR_ENABLED, config.motionBlurEnabled)
             putString(KEY_MOTION_BLUR_LEVEL, config.motionBlurLevel.name)
+            putBoolean(KEY_HAPTIC_ENABLED, config.hapticEnabled)
             putString(KEY_HAPTIC_LEVEL, config.hapticLevel.name)
             remove(KEY_MOTION_BLUR)
         }
@@ -186,21 +200,28 @@ object ThemePreferences {
     }
 
     /**
-     * Bulanıklık gücünü okur. 3.9.21'deki aç/kapa anahtarı varsa bir kez
-     * yeni güce çevrilir: kapalı -> OFF, açık -> MEDIUM.
+     * Bulanıklığın açık olup olmadığını okur. Eski sürümlerden gelen iki ayrı
+     * biçim desteklenir: 3.9.21'deki aç/kapa anahtarı ve 3.9.22'de güç
+     * listesindeki "OFF" seçeneği.
+     */
+    private fun loadMotionBlurEnabled(prefs: SharedPreferences): Boolean {
+        if (prefs.contains(KEY_MOTION_BLUR_ENABLED)) {
+            return prefs.getBoolean(KEY_MOTION_BLUR_ENABLED, true)
+        }
+        if (prefs.contains(KEY_MOTION_BLUR_LEVEL)) {
+            return prefs.getString(KEY_MOTION_BLUR_LEVEL, null) != "OFF"
+        }
+        return prefs.getBoolean(KEY_MOTION_BLUR, true)
+    }
+
+    /**
+     * Bulanıklık gücünü okur. 3.9.22'de güç listesinde duran "OFF" değeri artık
+     * ayrı bir anahtarda tutulur; güç olarak en hafif değere düşer.
      */
     private fun loadMotionBlurLevel(prefs: SharedPreferences): MotionBlurLevel {
-        if (prefs.contains(KEY_MOTION_BLUR_LEVEL)) {
-            return enumValue(prefs.getString(KEY_MOTION_BLUR_LEVEL, null), MotionBlurLevel.MEDIUM)
-        }
-        if (prefs.contains(KEY_MOTION_BLUR)) {
-            return if (prefs.getBoolean(KEY_MOTION_BLUR, true)) {
-                MotionBlurLevel.MEDIUM
-            } else {
-                MotionBlurLevel.OFF
-            }
-        }
-        return MotionBlurLevel.MEDIUM
+        val name = prefs.getString(KEY_MOTION_BLUR_LEVEL, null)
+        if (name == "OFF") return MotionBlurLevel.LOW
+        return enumValue(name, MotionBlurLevel.LOW)
     }
 
     private inline fun <reified T : Enum<T>> enumValue(name: String?, fallback: T): T =

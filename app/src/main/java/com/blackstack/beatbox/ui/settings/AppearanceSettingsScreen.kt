@@ -141,15 +141,31 @@ fun AppearanceSettingsScreen(
                         SettingsSelectRow(
                             icon = Icons.Rounded.BlurOn,
                             title = strings.get("motion_blur"),
-                            value = motionBlurLabel(strings, themeConfig.motionBlurLevel),
+                            value = if (themeConfig.motionBlurEnabled) {
+                                motionBlurLabel(strings, themeConfig.motionBlurLevel)
+                            } else {
+                                strings.get("motion_blur_off")
+                            },
                             onClick = { showMotionBlurDialog = true },
+                            switchChecked = themeConfig.motionBlurEnabled,
+                            onSwitchChange = { enabled ->
+                                onThemeConfigChange(themeConfig.copy(motionBlurEnabled = enabled))
+                            },
                         )
                         SettingsDivider()
                         SettingsSelectRow(
                             icon = Icons.Rounded.Vibration,
                             title = strings.get("haptic_feedback"),
-                            value = hapticLabel(strings, themeConfig.hapticLevel),
+                            value = if (themeConfig.hapticEnabled) {
+                                hapticLabel(strings, themeConfig.hapticLevel)
+                            } else {
+                                strings.get("haptic_off")
+                            },
                             onClick = { showHapticDialog = true },
+                            switchChecked = themeConfig.hapticEnabled,
+                            onSwitchChange = { enabled ->
+                                onThemeConfigChange(themeConfig.copy(hapticEnabled = enabled))
+                            },
                         )
                         SettingsDivider()
                         SettingsToggleRow(
@@ -568,7 +584,6 @@ private fun paletteStyleKey(style: ThemePaletteStyle): String = when (style) {
 
 /** Bulanıklık gücünün görünen adı. */
 private fun motionBlurLabel(strings: Strings, level: MotionBlurLevel): String = when (level) {
-    MotionBlurLevel.OFF -> strings.get("motion_blur_off")
     MotionBlurLevel.LOW -> strings.get("motion_blur_low")
     MotionBlurLevel.MEDIUM -> strings.get("motion_blur_medium")
     MotionBlurLevel.HIGH -> strings.get("motion_blur_high")
@@ -576,7 +591,6 @@ private fun motionBlurLabel(strings: Strings, level: MotionBlurLevel): String = 
 
 /** Titreşim gücünün görünen adı. */
 private fun hapticLabel(strings: Strings, level: HapticLevel): String = when (level) {
-    HapticLevel.OFF -> strings.get("haptic_off")
     HapticLevel.LIGHT -> strings.get("haptic_light")
     HapticLevel.STRONG -> strings.get("haptic_strong")
 }

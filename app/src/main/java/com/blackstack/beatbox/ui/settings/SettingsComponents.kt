@@ -217,13 +217,18 @@ private fun SettingsRowIcon(icon: ImageVector, enabled: Boolean) {
     }
 }
 
-/** Seçimli ayar satırı: başlık ve geçerli değer, dokununca liste açılır. */
+/**
+ * Seçimli ayar satırı: başlık ve geçerli değer, dokununca liste açılır.
+ * [switchChecked] verilirse satırda aç/kapa anahtarı da gösterilir.
+ */
 @Composable
 fun SettingsSelectRow(
     icon: ImageVector,
     title: String,
     value: String,
     onClick: () -> Unit,
+    switchChecked: Boolean? = null,
+    onSwitchChange: ((Boolean) -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -248,6 +253,9 @@ fun SettingsSelectRow(
             )
         }
         Spacer(Modifier.width(8.dp))
+        if (switchChecked != null && onSwitchChange != null) {
+            Switch(checked = switchChecked, onCheckedChange = onSwitchChange)
+        }
         Icon(
             imageVector = Icons.Rounded.ChevronRight,
             contentDescription = null,

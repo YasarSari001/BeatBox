@@ -1,7 +1,7 @@
-BeatBox 3.9.23
-• Masaüstü uygulamasında ses çıkış cihazı seçilebilir
-• Seçim Ayarlar'da "Ses çıkışı" satırında; sistem varsayılanı da seçenekler arasında
-• Cihaz seçimi kaydedilir ve sonraki açılışta korunur
-• Cihaz değişince çalan parça aynı yerden yeni cihazda devam eder
-• Seçili cihaz bulunamazsa ses sistem varsayılanından çalar
-• Cihaz adları 12 dilde tanımlı; Android tarafında değişiklik yok
+BeatBox 3.9.24
+• Bulanıklık gücü azaltıldı; varsayılan artık "Az"
+• Bulanıklık ve titreşim Ayarlar'dan anahtarla açılıp kapatılabilir
+• Güç seçimi ayrı satırda: bulanıklık Az, Orta, Yüksek; titreşim Hafif, Güçlü
+• Çalma listeleri ekranında da kaydırma bulanıklılığı var
+• Dosya adından şarkı adı düzeltmesi artık her açılışta uygulanıyor; eskiden yalnızca tam taramada çalışıyordu
+• Eski bulanıklık ve titreşim ayarları korunur

@@ -18,7 +18,9 @@ data class CachedLibrary(
     val songs: List<AudioFile>,
     val folders: List<String>,
     val selectedFolders: Set<String>,
-    val minDurationSeconds: Int
+    val minDurationSeconds: Int,
+    /** Dosya adından okunan başlık düzeltmesi bu önbelleğe uygulandı mı. */
+    val displayMetadataApplied: Boolean = false
 ) {
     /** Önbellek, mevcut filtre ayarlarıyla aynı taramaya ait mi? */
     fun matches(selected: Set<String>, minDuration: Int): Boolean =
@@ -51,7 +53,8 @@ object LibraryCache {
             songs = songs,
             folders = root.optJSONArray("folders").toStringList(),
             selectedFolders = root.optJSONArray("selectedFolders").toStringList().toSet(),
-            minDurationSeconds = root.optInt("minDurationSeconds", 30)
+            minDurationSeconds = root.optInt("minDurationSeconds", 30),
+            displayMetadataApplied = root.optBoolean("displayMetadataApplied", false)
         )
     }.getOrElse { error ->
         Log.w(TAG, "Kitaplık önbelleği okunamadı", error)
@@ -64,13 +67,15 @@ object LibraryCache {
         songs: List<AudioFile>,
         folders: List<String>,
         selectedFolders: Set<String>,
-        minDurationSeconds: Int
+        minDurationSeconds: Int,
+        displayMetadataApplied: Boolean = false
     ) {
         runCatching {
             val root = JSONObject().apply {
                 put("version", VERSION)
                 put("savedAt", System.currentTimeMillis())
                 put("minDurationSeconds", minDurationSeconds)
+                put("displayMetadataApplied", displayMetadataApplied)
                 put("folders", JSONArray(folders))
                 put("selectedFolders", JSONArray(selectedFolders.toList()))
                 put("songs", JSONArray().apply {
