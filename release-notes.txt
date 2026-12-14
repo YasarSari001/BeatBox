@@ -1,7 +1,7 @@
-BeatBox 3.9.21
-• Hareket bulanıklılığı eklendi: listeyi hızlı kaydırınca içerik hafifçe bulanır, durunca netleşir
-• Bulanıklık ana sayfa, kütüphane ve çalma listesi ekranlarında çalışır
-• Görünüm ayarlarına "Hareket bulanıklılığı" anahtarı geldi; istemezseniz kapatabilirsiniz
-• Menüler arası geçişlerde artık kısa titreşim var: sekmeler, tam ekran oynatıcı, sözler, ayarlar ve tüm diyaloglar
-• Titreşim sistemin "dokunma titreşimi" ayarına saygı duyar
-• Kütüphane sıralaması ve albüm kapağı yüklemesi biraz hızlandı
+BeatBox 3.9.22
+• Hareket bulanıklılığı artık kaydırma boyunca sürekli görünür; eskiden yalnızca çok hızlı kaydırmada çalışıyordu
+• Bulanıklık gücü seçilebilir: Kapalı, Az, Orta veya Yüksek
+• Titreşim gücü seçilebilir: Kapalı, Hafif veya Güçlü
+• İki ayar da Görünüm ekranında; seçim hemen uygulanır
+• Eski bulanıklık aç/kapa ayarı yeni güce otomatik çevrilir
+• Performans modu bulanıklığı kapatmaya devam eder

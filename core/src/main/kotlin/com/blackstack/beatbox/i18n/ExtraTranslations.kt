@@ -857,19 +857,45 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
         "ja" to "モーションブラー", "zh" to "运动模糊",
         "ar" to "ضبابية الحركة", "ko" to "모션 블러"
     ),
-    "motion_blur_desc" to mapOf(
-        "en" to "Blur the list slightly while you scroll fast",
-        "tr" to "Hızlı kaydırırken liste hafifçe bulanır",
-        "es" to "Desenfoca la lista al desplazarte rápido",
-        "fr" to "Floute la liste pendant un défilement rapide",
-        "de" to "Liste wird beim schnellen Scrollen leicht unscharf",
-        "it" to "Sfoca leggermente la lista durante lo scorrimento veloce",
-        "pt" to "Desfoca a lista ao rolar rápido",
-        "ru" to "Список слегка размывается при быстрой прокрутке",
-        "ja" to "速くスクロールするとリストが少しぼやけます",
-        "zh" to "快速滚动时列表会轻微模糊",
-        "ar" to "تمييز طفيف للقائمة أثناء التمرير السريع",
-        "ko" to "빠르게 스크롤할 때 목록이 살짝 흐려집니다"
+    "motion_blur_off" to mapOf(
+        "en" to "Off", "tr" to "Kapalı", "es" to "Apagado", "fr" to "Désactivé",
+        "de" to "Aus", "it" to "Disattivato", "pt" to "Desligado", "ru" to "Выключено",
+        "ja" to "オフ", "zh" to "关闭", "ar" to "إيقاف", "ko" to "끔"
+    ),
+    "motion_blur_low" to mapOf(
+        "en" to "Low", "tr" to "Az", "es" to "Bajo", "fr" to "Faible",
+        "de" to "Niedrig", "it" to "Basso", "pt" to "Baixo", "ru" to "Слабое",
+        "ja" to "弱", "zh" to "低", "ar" to "منخفض", "ko" to "약하게"
+    ),
+    "motion_blur_medium" to mapOf(
+        "en" to "Medium", "tr" to "Orta", "es" to "Medio", "fr" to "Moyen",
+        "de" to "Mittel", "it" to "Medio", "pt" to "Médio", "ru" to "Среднее",
+        "ja" to "中", "zh" to "中", "ar" to "متوسط", "ko" to "보통"
+    ),
+    "motion_blur_high" to mapOf(
+        "en" to "High", "tr" to "Yüksek", "es" to "Alto", "fr" to "Fort",
+        "de" to "Hoch", "it" to "Alto", "pt" to "Alto", "ru" to "Сильное",
+        "ja" to "強", "zh" to "高", "ar" to "مرتفع", "ko" to "강하게"
+    ),
+    "haptic_feedback" to mapOf(
+        "en" to "Vibration", "tr" to "Titreşim", "es" to "Vibración", "fr" to "Vibration",
+        "de" to "Vibration", "it" to "Vibrazione", "pt" to "Vibração", "ru" to "Вибрация",
+        "ja" to "振動", "zh" to "振动", "ar" to "الاهتزاز", "ko" to "진동"
+    ),
+    "haptic_off" to mapOf(
+        "en" to "Off", "tr" to "Kapalı", "es" to "Apagado", "fr" to "Désactivé",
+        "de" to "Aus", "it" to "Disattivato", "pt" to "Desligado", "ru" to "Выключено",
+        "ja" to "オフ", "zh" to "关闭", "ar" to "إيقاف", "ko" to "끔"
+    ),
+    "haptic_light" to mapOf(
+        "en" to "Light", "tr" to "Hafif", "es" to "Suave", "fr" to "Léger",
+        "de" to "Leicht", "it" to "Leggero", "pt" to "Leve", "ru" to "Лёгкая",
+        "ja" to "弱", "zh" to "轻", "ar" to "خفيف", "ko" to "약하게"
+    ),
+    "haptic_strong" to mapOf(
+        "en" to "Strong", "tr" to "Güçlü", "es" to "Fuerte", "fr" to "Fort",
+        "de" to "Stark", "it" to "Forte", "pt" to "Forte", "ru" to "Сильная",
+        "ja" to "強", "zh" to "强", "ar" to "قوي", "ko" to "강하게"
     ),
     "song_artwork_colors" to mapOf(
         "en" to "Album artwork colors", "tr" to "Albüm kapağı renkleri",

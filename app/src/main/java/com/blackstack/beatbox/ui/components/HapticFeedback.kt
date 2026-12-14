@@ -4,34 +4,28 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalView
-
-/** Titreşimin gücü. */
-enum class HapticStyle {
-    /** Menü ve sekme geçişleri için kısa dokunma. */
-    Light,
-
-    /** Tam ekran açılışı için daha belirgin titreşim. */
-    Strong,
-}
+import com.blackstack.beatbox.ui.theme.HapticLevel
+import com.blackstack.beatbox.ui.theme.LocalHapticLevel
 
 /**
  * Ekran geçişlerinde kullanılacak titreşim eylemini döndürür.
  *
- * Sistem "dokunma titreşimi" ayarına saygı duyar; kullanıcı ayarı kapattıysa
- * cihaz titreşmez.
+ * Güç, ayarlardaki [ThemeConfig.hapticLevel] değerinden gelir: kapalı, hafif
+ * veya güçlü. Sistem "dokunma titreşimi" ayarına saygı duyulur; kullanıcı
+ * ayarı kapattıysa cihaz titreşmez.
  */
 @Composable
-fun rememberNavigationHaptic(
-    style: HapticStyle = HapticStyle.Light,
-): () -> Unit {
+fun rememberNavigationHaptic(): () -> Unit {
     val view = LocalView.current
-    return remember(view, style) {
+    val level = LocalHapticLevel.current
+    return remember(view, level) {
+        val constant = when (level) {
+            HapticLevel.OFF -> -1
+            HapticLevel.LIGHT -> HapticFeedbackConstants.CONTEXT_CLICK
+            HapticLevel.STRONG -> HapticFeedbackConstants.LONG_PRESS
+        }
         {
-            val constant = when (style) {
-                HapticStyle.Light -> HapticFeedbackConstants.CONTEXT_CLICK
-                HapticStyle.Strong -> HapticFeedbackConstants.LONG_PRESS
-            }
-            view.performHapticFeedback(constant)
+            if (constant >= 0) view.performHapticFeedback(constant)
         }
     }
 }

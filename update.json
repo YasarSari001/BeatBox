@@ -1,6 +1,6 @@
 {
-  "versionCode": 33,
-  "versionName": "3.9.21",
+  "versionCode": 34,
+  "versionName": "3.9.22",
   "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox.apk",
-  "changelog": "BeatBox 3.9.21\n• Hareket bulanıklılığı eklendi: listeyi hızlı kaydırınca içerik hafifçe bulanır, durunca netleşir\n• Bulanıklık ana sayfa, kütüphane ve çalma listesi ekranlarında çalışır\n• Görünüm ayarlarına \"Hareket bulanıklılığı\" anahtarı geldi; istemezseniz kapatabilirsiniz\n• Menüler arası geçişlerde artık kısa titreşim var: sekmeler, tam ekran oynatıcı, sözler, ayarlar ve tüm diyaloglar\n• Titreşim sistemin \"dokunma titreşimi\" ayarına saygı duyar\n• Kütüphane sıralaması ve albüm kapağı yüklemesi biraz hızlandı"
+  "changelog": "BeatBox 3.9.22\n• Hareket bulanıklılığı artık kaydırma boyunca sürekli görünür; eskiden yalnızca çok hızlı kaydırmada çalışıyordu\n• Bulanıklık gücü seçilebilir: Kapalı, Az, Orta veya Yüksek\n• Titreşim gücü seçilebilir: Kapalı, Hafif veya Güçlü\n• İki ayar da Görünüm ekranında; seçim hemen uygulanır\n• Eski bulanıklık aç/kapa ayarı yeni güce otomatik çevrilir\n• Performans modu bulanıklığı kapatmaya devam eder"
 }

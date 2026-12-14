@@ -35,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -64,6 +65,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.blackstack.beatbox.Strings
+import com.blackstack.beatbox.ui.theme.HapticLevel
+import com.blackstack.beatbox.ui.theme.MotionBlurLevel
 import com.blackstack.beatbox.ui.theme.ThemeConfig
 import com.blackstack.beatbox.ui.theme.ThemeMode
 import com.blackstack.beatbox.ui.theme.ThemePaletteStyle
@@ -86,6 +89,8 @@ fun AppearanceSettingsScreen(
 ) {
     var showModeDialog by remember { mutableStateOf(false) }
     var showPaletteDialog by remember { mutableStateOf(false) }
+    var showMotionBlurDialog by remember { mutableStateOf(false) }
+    var showHapticDialog by remember { mutableStateOf(false) }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.statusBarsPadding()) {
@@ -133,12 +138,18 @@ fun AppearanceSettingsScreen(
                             onCheckedChange = { onThemeConfigChange(themeConfig.copy(uiEnhancements = it)) },
                         )
                         SettingsDivider()
-                        SettingsToggleRow(
+                        SettingsSelectRow(
                             icon = Icons.Rounded.BlurOn,
                             title = strings.get("motion_blur"),
-                            subtitle = strings.get("motion_blur_desc"),
-                            checked = themeConfig.motionBlur,
-                            onCheckedChange = { onThemeConfigChange(themeConfig.copy(motionBlur = it)) },
+                            value = motionBlurLabel(strings, themeConfig.motionBlurLevel),
+                            onClick = { showMotionBlurDialog = true },
+                        )
+                        SettingsDivider()
+                        SettingsSelectRow(
+                            icon = Icons.Rounded.Vibration,
+                            title = strings.get("haptic_feedback"),
+                            value = hapticLabel(strings, themeConfig.hapticLevel),
+                            onClick = { showHapticDialog = true },
                         )
                         SettingsDivider()
                         SettingsToggleRow(
@@ -192,6 +203,38 @@ fun AppearanceSettingsScreen(
                 onThemeConfigChange(themeConfig.copy(mode = ThemeMode.valueOf(id)))
             },
             onDismiss = { showModeDialog = false },
+        )
+    }
+
+    if (showMotionBlurDialog) {
+        SettingsChoiceDialog(
+            title = strings.get("motion_blur"),
+            choices = MotionBlurLevel.entries.map { level ->
+                SettingsChoice(id = level.name, label = motionBlurLabel(strings, level))
+            },
+            selectedId = themeConfig.motionBlurLevel.name,
+            strings = strings,
+            onSelect = { id ->
+                showMotionBlurDialog = false
+                onThemeConfigChange(themeConfig.copy(motionBlurLevel = MotionBlurLevel.valueOf(id)))
+            },
+            onDismiss = { showMotionBlurDialog = false },
+        )
+    }
+
+    if (showHapticDialog) {
+        SettingsChoiceDialog(
+            title = strings.get("haptic_feedback"),
+            choices = HapticLevel.entries.map { level ->
+                SettingsChoice(id = level.name, label = hapticLabel(strings, level))
+            },
+            selectedId = themeConfig.hapticLevel.name,
+            strings = strings,
+            onSelect = { id ->
+                showHapticDialog = false
+                onThemeConfigChange(themeConfig.copy(hapticLevel = HapticLevel.valueOf(id)))
+            },
+            onDismiss = { showHapticDialog = false },
         )
     }
 
@@ -521,6 +564,21 @@ private fun paletteStyleKey(style: ThemePaletteStyle): String = when (style) {
     ThemePaletteStyle.MONOCHROME -> "palette_monochrome"
     ThemePaletteStyle.NEUTRAL -> "palette_neutral"
     ThemePaletteStyle.CONTENT -> "palette_content"
+}
+
+/** Bulanıklık gücünün görünen adı. */
+private fun motionBlurLabel(strings: Strings, level: MotionBlurLevel): String = when (level) {
+    MotionBlurLevel.OFF -> strings.get("motion_blur_off")
+    MotionBlurLevel.LOW -> strings.get("motion_blur_low")
+    MotionBlurLevel.MEDIUM -> strings.get("motion_blur_medium")
+    MotionBlurLevel.HIGH -> strings.get("motion_blur_high")
+}
+
+/** Titreşim gücünün görünen adı. */
+private fun hapticLabel(strings: Strings, level: HapticLevel): String = when (level) {
+    HapticLevel.OFF -> strings.get("haptic_off")
+    HapticLevel.LIGHT -> strings.get("haptic_light")
+    HapticLevel.STRONG -> strings.get("haptic_strong")
 }
 
 private fun Color.toHexRgb(): String {

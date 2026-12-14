@@ -17,53 +17,54 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.collectLatest
 
 /**
- * Kullanıcının "hareket bulanıklılığı" tercihi.
+ * Kullanıcının hareket bulanıklılığı gücü.
  *
- * [BeatBoxTheme] tarafından [ThemeConfig.motionBlur] değerinden beslenir.
+ * [BeatBoxTheme] tarafından [ThemeConfig.motionBlurLevel] değerinden beslenir.
  */
-val LocalMotionBlur = staticCompositionLocalOf { true }
+val LocalMotionBlurLevel = staticCompositionLocalOf { MotionBlurLevel.MEDIUM }
 
-/** Bulanıklığın başladığı kaydırma hızı (piksel/saniye). */
-private const val BlurStartSpeed = 900f
+/** Bulanıklığın en yüksek değere doğru artmaya başladığı hız (piksel/saniye). */
+private const val BlurStartSpeed = 600f
 
 /** En yüksek bulanıklığa ulaşılan kaydırma hızı (piksel/saniye). */
-private const val BlurFullSpeed = 5_000f
+private const val BlurFullSpeed = 4_500f
 
 /** Hız düştüğünde yarıçapın kare başına azalma oranı. */
 private const val BlurDecayPerFrame = 0.85f
 
-/** En yüksek bulanıklık yarıçapı. */
-private const val MaxBlurRadiusDp = 6f
-
-/** Yarıçapın artış adımı; her karede yeni katman kurulmasını önler. */
-private const val BlurStepDp = 2f
-
 /**
- * Kaydırma hızına göre bulanıklık yarıçapını döndürür.
+ * Kaydırma boyunca uygulanan bulanıklık yarıçapını döndürür.
  *
- * Yalnızca liste kayarken çalışır. Hız yükseldikçe yarıçap artar, kaydırma
- * durunca sıfıra döner. Değer adımlı tutulur; böylece Compose her karede
- * yeni bir görüntü katmanı kurmaz.
+ * Liste kaymaya başladığı anda [MotionBlurLevel.baseRadiusDp] kadar bulanıklık
+ * uygulanır; kaydırma hızlandıkça [MotionBlurLevel.maxRadiusDp] değerine kadar
+ * artar, kaydırma durunca sıfıra döner. Değer tam piksel adımlarına yuvarlanır;
+ * böylece Compose her karede yeni bir görüntü katmanı kurmaz.
  */
 @Composable
 fun rememberScrollBlurRadius(
     listState: LazyListState,
+    level: MotionBlurLevel = LocalMotionBlurLevel.current,
     enabled: Boolean = true,
 ): Dp {
     var radiusDp by remember(listState) { mutableFloatStateOf(0f) }
-    LaunchedEffect(listState, enabled) {
-        if (!enabled) {
+    LaunchedEffect(listState, enabled, level) {
+        if (!enabled || level == MotionBlurLevel.OFF) {
             radiusDp = 0f
             return@LaunchedEffect
         }
+        val base = level.baseRadiusDp
+        val max = level.maxRadiusDp
         snapshotFlow { listState.isScrollInProgress }.collectLatest { scrolling ->
             if (!scrolling) {
                 radiusDp = 0f
                 return@collectLatest
             }
+            // Kaydırma başlar başlamaz taban bulanıklık görünür.
+            radiusDp = base.toFloat()
             var lastIndex = listState.firstVisibleItemIndex
             var lastOffset = listState.firstVisibleItemScrollOffset
             var lastNanos = 0L
@@ -85,36 +86,37 @@ fun rememberScrollBlurRadius(
                 lastOffset = offset
                 val speed = abs(deltaPx) / frameMs * 1000f
                 peak = if (speed > peak) speed else peak * BlurDecayPerFrame
-                if (peak < BlurStartSpeed * 0.5f) break
-                val target = ((peak - BlurStartSpeed) / (BlurFullSpeed - BlurStartSpeed))
+                val factor = ((peak - BlurStartSpeed) / (BlurFullSpeed - BlurStartSpeed))
                     .coerceIn(0f, 1f)
-                val stepped = (target * MaxBlurRadiusDp / BlurStepDp).toInt() * BlurStepDp
+                val target = base + (max - base) * factor
+                val stepped = target.roundToInt().coerceIn(base, max).toFloat()
                 if (stepped != radiusDp) radiusDp = stepped
             }
-            radiusDp = 0f
         }
     }
     return radiusDp.dp
 }
 
 /**
- * Liste kayarken içeriğe kısa süreli hareket bulanıklılığı ekler.
+ * Liste kayarken içeriğe hareket bulanıklılığı ekler.
  *
- * Hızlı kaydırma bulanık, yavaş kaydırma net görünür. Efekt; Android 12
- * öncesinde, performans modunda ve sistemde hareket kapalıyken uygulanmaz.
+ * Bulanıklık, kaydırma boyunca görünür kalır ve hız arttıkça güçlenir.
+ * Efekt; kapalıyken, performans modunda, sistemde hareket kapalıyken ve
+ * Android 12 öncesinde uygulanmaz.
  */
 @Composable
 fun Modifier.scrollMotionBlur(
     listState: LazyListState,
     enabled: Boolean = true,
 ): Modifier {
+    val level = LocalMotionBlurLevel.current
     val reducedMotion = LocalReducedMotion.current
     val performanceMode = rememberPerformanceMode()
     val active = enabled &&
-        LocalMotionBlur.current &&
+        level != MotionBlurLevel.OFF &&
         !reducedMotion &&
         !performanceMode &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val radius = rememberScrollBlurRadius(listState, enabled = active)
-    return if (radius > 0.dp) blur(radius, BlurredEdgeTreatment.Unbounded) else this
+    val radius = rememberScrollBlurRadius(listState, level, enabled = active)
+    return if (radius >= 1.dp) blur(radius, BlurredEdgeTreatment.Unbounded) else this
 }

@@ -76,7 +76,8 @@ fun BeatBoxTheme(
     // animasyonlarını tek tek kontrol etmek zorunda kalmadan durur.
     CompositionLocalProvider(
         LocalReducedMotion provides (rememberReducedMotion() || performanceMode),
-        LocalMotionBlur provides config.motionBlur,
+        LocalMotionBlurLevel provides config.motionBlurLevel,
+        LocalHapticLevel provides config.hapticLevel,
     ) {
         MaterialTheme(
             colorScheme = animatedScheme,

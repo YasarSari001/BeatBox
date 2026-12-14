@@ -8,6 +8,7 @@
 package com.blackstack.beatbox.ui.theme
 
 import android.content.SharedPreferences
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.edit
@@ -31,6 +32,29 @@ enum class ThemePaletteStyle {
     NEUTRAL,
     CONTENT,
 }
+
+/**
+ * Kaydırma sırasındaki hareket bulanıklılığının gücü.
+ *
+ * [baseRadiusDp] kaydırma başlar başlamaz uygulanır; [maxRadiusDp] hızlı
+ * kaydırmada ulaşılan en yüksek değerdir.
+ */
+enum class MotionBlurLevel(val baseRadiusDp: Int, val maxRadiusDp: Int) {
+    OFF(0, 0),
+    LOW(2, 6),
+    MEDIUM(3, 10),
+    HIGH(5, 16),
+}
+
+/** Menü ve ekran geçişlerindeki titreşimin gücü. */
+enum class HapticLevel {
+    OFF,
+    LIGHT,
+    STRONG,
+}
+
+/** Aktif titreşim gücü; [BeatBoxTheme] tarafından sağlanır. */
+val LocalHapticLevel = staticCompositionLocalOf { HapticLevel.LIGHT }
 
 /** Material Color Utilities'in varsayılan mor tohumu. */
 val DefaultThemeSeedColor = Color(0xFF6750A4)
@@ -58,8 +82,10 @@ data class ThemeConfig(
     val selectedThemeColor: Color = DefaultThemeSeedColor,
     val paletteStyle: ThemePaletteStyle = ThemePaletteStyle.TONAL_SPOT,
     val uiEnhancements: Boolean = true,
-    /** Hızlı kaydırmada listenin hafifçe bulanması. */
-    val motionBlur: Boolean = true,
+    /** Kaydırma sırasındaki hareket bulanıklılığının gücü. */
+    val motionBlurLevel: MotionBlurLevel = MotionBlurLevel.MEDIUM,
+    /** Menü geçişlerindeki titreşimin gücü. */
+    val hapticLevel: HapticLevel = HapticLevel.LIGHT,
 ) {
     fun isDark(systemInDarkTheme: Boolean): Boolean = when (mode) {
         ThemeMode.AUTO -> systemInDarkTheme
@@ -90,6 +116,8 @@ object ThemePreferences {
     private const val KEY_PALETTE = "theme_palette_style"
     private const val KEY_UI = "theme_ui_enhancements"
     private const val KEY_MOTION_BLUR = "theme_motion_blur"
+    private const val KEY_MOTION_BLUR_LEVEL = "theme_motion_blur_level"
+    private const val KEY_HAPTIC_LEVEL = "theme_haptic_level"
 
     fun load(prefs: SharedPreferences): ThemeConfig {
         if (!prefs.contains(KEY_MODE)) {
@@ -102,7 +130,8 @@ object ThemePreferences {
             selectedThemeColor = Color(prefs.getInt(KEY_SEED, DefaultThemeSeedColor.toArgb())),
             paletteStyle = enumValue(prefs.getString(KEY_PALETTE, null), ThemePaletteStyle.TONAL_SPOT),
             uiEnhancements = prefs.getBoolean(KEY_UI, true),
-            motionBlur = prefs.getBoolean(KEY_MOTION_BLUR, true),
+            motionBlurLevel = loadMotionBlurLevel(prefs),
+            hapticLevel = enumValue(prefs.getString(KEY_HAPTIC_LEVEL, null), HapticLevel.LIGHT),
         )
     }
 
@@ -114,7 +143,9 @@ object ThemePreferences {
             putInt(KEY_SEED, config.selectedThemeColor.toArgb())
             putString(KEY_PALETTE, config.paletteStyle.name)
             putBoolean(KEY_UI, config.uiEnhancements)
-            putBoolean(KEY_MOTION_BLUR, config.motionBlur)
+            putString(KEY_MOTION_BLUR_LEVEL, config.motionBlurLevel.name)
+            putString(KEY_HAPTIC_LEVEL, config.hapticLevel.name)
+            remove(KEY_MOTION_BLUR)
         }
     }
 
@@ -152,6 +183,24 @@ object ThemePreferences {
         }
         save(prefs, migrated)
         return migrated
+    }
+
+    /**
+     * Bulanıklık gücünü okur. 3.9.21'deki aç/kapa anahtarı varsa bir kez
+     * yeni güce çevrilir: kapalı -> OFF, açık -> MEDIUM.
+     */
+    private fun loadMotionBlurLevel(prefs: SharedPreferences): MotionBlurLevel {
+        if (prefs.contains(KEY_MOTION_BLUR_LEVEL)) {
+            return enumValue(prefs.getString(KEY_MOTION_BLUR_LEVEL, null), MotionBlurLevel.MEDIUM)
+        }
+        if (prefs.contains(KEY_MOTION_BLUR)) {
+            return if (prefs.getBoolean(KEY_MOTION_BLUR, true)) {
+                MotionBlurLevel.MEDIUM
+            } else {
+                MotionBlurLevel.OFF
+            }
+        }
+        return MotionBlurLevel.MEDIUM
     }
 
     private inline fun <reified T : Enum<T>> enumValue(name: String?, fallback: T): T =
