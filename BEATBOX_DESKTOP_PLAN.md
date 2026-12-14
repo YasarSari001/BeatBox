@@ -168,13 +168,16 @@
 - 3 metin anahtarı × 12 dil (`accent_custom`, `accent_custom_desc`, `accent_hex`).
 - `:desktop:compileKotlin` ve `:desktop:test` yeşil.
 
+### 2026-12-14 — 8 palet stili ✅
+- `AccentPalette`: Violet (0xFF8B5CF6) ve Emerald (0xFF10B981) eklendi; toplam 8 hazır vurgu rengi.
+
 ## 7. Gelecek / Backlog (kullanıcıdan gelen geniş özellik listesi)
 Aşağıdaki özellikler masaüstü için değerlendirilecek; sıralama henüz yapılmadı:
 
 **Tema ve görünüm**
 - [x] Material You renk modeli, albüm kapağından ana renk çıkarımı — 2026-12-14 (DesktopColorExtractor, ALBUM_ART tema modu)
 - [x] 6 hazır vurgu rengi + HEX ile özel renk — 2026-12-14 (customAccent + SettingsPage HEX girişi + kalıcılık)
-- [ ] 8 palet stili (2 yeni renk eklenerek 6'dan 8'e çıkarma)
+- [x] 8 palet stili (2 yeni renk eklenerek 6'dan 8'e çıkarma) — 2026-12-14 (Violet, Emerald)
 - [ ] Arayüz iyileştirmeleri anahtarı (cam görünüm, geçişler)
 - [ ] Hareket bulanıklılığı (Az/Orta/Yüksek), geçiş titreşimi (Hafif/Güçlü)
 

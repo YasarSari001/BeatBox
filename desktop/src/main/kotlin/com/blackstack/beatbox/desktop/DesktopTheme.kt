@@ -24,6 +24,8 @@ val AccentPalette = listOf(
     AccentOption("Mint", Color(0xFF4ADE80)),
     AccentOption("Amber", Color(0xFFFBBF24)),
     AccentOption("Coral", Color(0xFFFB7185)),
+    AccentOption("Violet", Color(0xFF8B5CF6)),
+    AccentOption("Emerald", Color(0xFF10B981)),
 )
 
 data class DesktopTheme(
