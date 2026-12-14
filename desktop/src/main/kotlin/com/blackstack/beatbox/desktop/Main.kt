@@ -194,6 +194,13 @@ fun main() = application {
     val prefs = remember { Preferences.userRoot().node("com/blackstack/beatbox/desktop") }
     val engine = remember { AudioEngine() }
     var theme by remember { mutableStateOf(loadTheme(prefs)) }
+    var albumArtAccent by remember { mutableStateOf<Color?>(null) }
+
+    val effectiveTheme = if (theme.mode == DesktopThemeMode.ALBUM_ART) {
+        theme.copy(accentOverride = albumArtAccent)
+    } else {
+        theme
+    }
 
     var nowPlayingVisible by remember { mutableStateOf(prefs.getBoolean("now_playing_visible", true)) }
     var closeToTray by remember { mutableStateOf(prefs.getBoolean("close_to_tray", true)) }
@@ -263,14 +270,20 @@ fun main() = application {
         title = "BeatBox",
         state = windowState
     ) {
-        MaterialTheme(colorScheme = DesktopColorScheme(theme)) {
+        MaterialTheme(colorScheme = DesktopColorScheme(effectiveTheme)) {
             BeatBoxDesktop(
                 engine = engine,
                 prefs = prefs,
-                theme = theme,
+                theme = effectiveTheme,
                 onThemeChange = { updated ->
                     theme = updated
                     saveTheme(prefs, updated)
+                    if (updated.mode != DesktopThemeMode.ALBUM_ART) {
+                        albumArtAccent = null
+                    }
+                },
+                onAlbumArtAccentChange = { color ->
+                    albumArtAccent = color
                 },
                 trayController = trayController,
                 closeToTray = closeToTray,
@@ -294,6 +307,7 @@ private fun BeatBoxDesktop(
     closeToTray: Boolean,
     onCloseToTrayChange: (Boolean) -> Unit,
     onExit: () -> Unit,
+    onAlbumArtAccentChange: ((Color) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val videoEngine = remember { VideoEngine() }
@@ -562,6 +576,11 @@ private fun BeatBoxDesktop(
                     track.title,
                     track.artist.takeIf { it.isNotBlank() } ?: track.file.nameWithoutExtension,
                 )
+                if (theme.mode == DesktopThemeMode.ALBUM_ART) {
+                    AlbumArt.coverColors(track)?.let { (primary, _) ->
+                        onAlbumArtAccentChange?.invoke(primary)
+                    }
+                }
             }
         }
         engine.onError = { message ->

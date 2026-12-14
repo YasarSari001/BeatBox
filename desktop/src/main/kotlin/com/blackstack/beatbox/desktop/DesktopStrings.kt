@@ -83,6 +83,14 @@ private val desktopStrings: Map<String, Map<String, String>> = mapOf(
         "ja" to "自動 (システム)", "zh" to "自动 (系统)",
         "ar" to "تلقائي (النظام)", "ko" to "자동 (시스템)"
     ),
+    "theme_album_art" to mapOf(
+        "tr" to "Albüm kapağından renk", "en" to "From album art",
+        "es" to "Desde la portada del álbum", "fr" to "Depuis la pochette de l'album",
+        "de" to "Vom Albumcover", "it" to "Dalla copertina dell'album",
+        "pt" to "Da capa do álbum", "ru" to "Из обложки альбома",
+        "ja" to "アルバムアートから", "zh" to "从专辑封面",
+        "ar" to "من غلاف الألبوم", "ko" to "앨범 아트에서"
+    ),
     "accent_color" to mapOf(
         "tr" to "Vurgu rengi", "en" to "Accent color",
         "es" to "Color de acento", "fr" to "Couleur d'accentuation",

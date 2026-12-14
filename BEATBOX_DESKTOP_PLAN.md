@@ -151,14 +151,23 @@
   `java.util.Locale.getDefault().language` ile eşleştirilir, eşleşme yoksa TR.
 - `:desktop:compileKotlin` ve `:desktop:test` yeşil.
 
+### 2026-12-14 — Albüm kapağından tema rengi ✅
+- `DesktopColorExtractor.kt`: BufferedImage'den baskın renk çıkarma (kutuplama yöntemi), `themeFromDominant()` ve `themeFromBytes()` yardımcıları.
+- `AlbumArt.coverColors()`: gömülü kapaktan primary + onPrimary rengi çifti çıkarır.
+- `DesktopThemeMode.ALBUM_ART`: tema modu; `DesktopTheme.accentOverride` alanıyla dinamik renk geçişi.
+- `DesktopColorScheme` + `DesktopBackgroundGradient`: ALBUM_ART branch'i.
+- `Main.kt`: `albumArtAccent` state'i; parça değiştiğinde kapak renginden `accentOverride` güncellenir; `effectiveTheme` ile `MaterialTheme` ve `BeatBoxDesktop` beslenir.
+- 1 metin anahtarı × 12 dil (`theme_album_art`).
+- `:desktop:compileKotlin` ve `:desktop:test` yeşil.
+
 ## 7. Gelecek / Backlog (kullanıcıdan gelen geniş özellik listesi)
 Aşağıdaki özellikler masaüstü için değerlendirilecek; sıralama henüz yapılmadı:
 
 **Tema ve görünüm**
-- Material You renk modeli, albüm kapağından ana renk çıkarımı
-- 6 hazır vurgu rengi + HEX ile özel renk, 8 palet stili
-- Arayüz iyileştirmeleri anahtarı (cam görünüm, geçişler)
-- Hareket bulanıklılığı (Az/Orta/Yüksek), geçiş titreşimi (Hafif/Güçlü)
+- [x] Material You renk modeli, albüm kapağından ana renk çıkarımı — 2026-12-14 (DesktopColorExtractor, ALBUM_ART tema modu)
+- [ ] 6 hazır vurgu rengi + HEX ile özel renk, 8 palet stili
+- [ ] Arayüz iyileştirmeleri anahtarı (cam görünüm, geçişler)
+- [ ] Hareket bulanıklılığı (Az/Orta/Yüksek), geçiş titreşimi (Hafif/Güçlü)
 
 **Kitaplık ve tarama**
 - Alt klasörler, gizli dosyalar atlanıyor; "en kısa süre" filtresi eklenebilir

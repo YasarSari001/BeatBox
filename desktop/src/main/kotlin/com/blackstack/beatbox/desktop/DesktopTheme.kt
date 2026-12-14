@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.Color
  * temel alır; ayarlardan mod ve vurgu rengi değiştirilebilir.
  */
 
-enum class DesktopThemeMode { DARK, LIGHT, AMOLED, PURE_BLACK, AUTO }
+enum class DesktopThemeMode { DARK, LIGHT, AMOLED, PURE_BLACK, AUTO, ALBUM_ART }
 
 data class AccentOption(val label: String, val color: Color)
 
@@ -29,8 +29,10 @@ val AccentPalette = listOf(
 data class DesktopTheme(
     val mode: DesktopThemeMode = DesktopThemeMode.DARK,
     val accentIndex: Int = 0,
+    /** ALBUM_ART modunda çalan parçanın kapak renginden türetilen override. */
+    val accentOverride: Color? = null,
 ) {
-    val accent: Color get() = AccentPalette[accentIndex.coerceIn(0, AccentPalette.lastIndex)].color
+    val accent: Color get() = accentOverride ?: AccentPalette[accentIndex.coerceIn(0, AccentPalette.lastIndex)].color
 }
 
 /** Cam yüzeylerde kullanılan beyaz katman oranları (Android ile aynı). */
@@ -137,6 +139,28 @@ fun DesktopColorScheme(theme: DesktopTheme): ColorScheme {
                 onError = if (systemDark) Color(0xFF1A0207) else Color.White,
             )
         }
+        DesktopThemeMode.ALBUM_ART -> {
+            val systemDark = !DesktopDynamicColor.isLightTheme()
+            val base = if (systemDark) Color(0xFF07080F) else Color(0xFFF5F5FA)
+            val onBase = if (systemDark) Color(0xFFF7F8FC) else Color(0xFF14141C)
+            darkColorScheme(
+                primary = accent,
+                onPrimary = if (systemDark) Color(0xFF0B0712) else Color.White,
+                primaryContainer = accent.copy(alpha = if (systemDark) 0.22f else 0.16f),
+                onPrimaryContainer = if (systemDark) Color(0xFFF7F8FC) else Color(0xFF14141C),
+                secondary = accent.copy(alpha = 0.4f),
+                onSecondary = if (systemDark) Color(0xFF06222B) else Color(0xFF04212A),
+                background = base,
+                onBackground = onBase,
+                surface = if (systemDark) Color(0xFF10121C) else Color(0xFFFFFFFF),
+                onSurface = onBase,
+                surfaceVariant = if (systemDark) Color(0xFF1E2230) else Color(0xFFECECF4),
+                onSurfaceVariant = if (systemDark) Color(0xFFA7ADBE) else Color(0xFF54566B),
+                outline = if (systemDark) Color(0xFF3A3F52) else Color(0xFFB9BAC9),
+                error = Color(0xFFFB7185),
+                onError = if (systemDark) Color(0xFF1A0207) else Color.White,
+            )
+        }
     }
 }
 
@@ -147,6 +171,11 @@ fun DesktopBackgroundGradient(theme: DesktopTheme): List<Color> = when (theme.mo
     DesktopThemeMode.PURE_BLACK -> listOf(Color(0xFF000000), Color(0xFF000000), Color(0xFF000000))
     DesktopThemeMode.DARK -> listOf(Color(0xFF07080F), Color(0xFF120F1D), Color(0xFF08060D))
     DesktopThemeMode.AUTO -> if (DesktopDynamicColor.isLightTheme()) {
+        listOf(Color(0xFFF7F7FC), Color(0xFFEDEBF7), Color(0xFFF7F4FB))
+    } else {
+        listOf(Color(0xFF07080F), Color(0xFF120F1D), Color(0xFF08060D))
+    }
+    DesktopThemeMode.ALBUM_ART -> if (DesktopDynamicColor.isLightTheme()) {
         listOf(Color(0xFFF7F7FC), Color(0xFFEDEBF7), Color(0xFFF7F4FB))
     } else {
         listOf(Color(0xFF07080F), Color(0xFF120F1D), Color(0xFF08060D))

@@ -1,5 +1,6 @@
 package com.blackstack.beatbox.desktop
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import org.jaudiotagger.audio.AudioFileIO
@@ -29,6 +30,15 @@ object AlbumArt {
         val bitmap = bytes?.let(::decode)
         if (bitmap == null) missing += key else cache[key] = bitmap
         return bitmap
+    }
+
+    /** Kapak görüntüsünden tema rengi (primary + onPrimary) çıkarır. */
+    fun coverColors(track: Track): Pair<Color, Color>? {
+        val key = track.file.absolutePath
+        val bytes = runCatching {
+            AudioFileIO.read(track.file).tag?.firstArtwork?.binaryData
+        }.getOrNull()
+        return bytes?.let { DesktopColorExtractor.themeFromBytes(it) }
     }
 
     private fun decode(bytes: ByteArray): ImageBitmap? = runCatching {
