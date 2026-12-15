@@ -175,10 +175,6 @@ fun LyricsScreen(
         }
     }
 
-    val artistLabel = audio.artist
-        .takeIf { it.isNotBlank() && it != "<unknown>" }
-        ?: strings.get("unknown_artist")
-
     // Nefes alan albüm kapağı ve yavaş ışık taraması. Performans modunda
     // sonsuz animasyon hiç kurulmaz; değerler sabit kalır ve kare üretilmez.
     val ambient = if (reducedMotion || performanceMode) {
@@ -361,11 +357,8 @@ fun LyricsScreen(
                     )
             )
 
-            // 7) Cam üst çubuk. Aşağı sürüklemek ekranı kapatır.
+            // 7) Üst çubuk: cam kart yok, yalnızca düğmeler. Aşağı sürüklemek ekranı kapatır.
             LyricsTopBar(
-                title = audio.title,
-                artist = artistLabel,
-                source = (lyricsState as? LyricsState.Success)?.lyrics?.metadata?.source,
                 strings = strings,
                 onDismiss = onDismiss,
                 onSearch = { showManualSearchDialog = true },
@@ -420,8 +413,9 @@ fun LyricsScreen(
                     )
             )
 
-            // 9) Cam alt taşıma çubuğu.
+            // 9) Alt taşıma çubuğu: şarkı kartı, kaydırıcı, geniş oynat düğmesi.
             LyricsTransportBar(
+                audio = audio,
                 positionMs = currentPositionMs,
                 durationMs = durationMs,
                 isPlaying = isPlaying,
@@ -433,7 +427,7 @@ fun LyricsScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .padding(horizontal = 18.dp, vertical = 12.dp)
             )
         }
     }
@@ -514,32 +508,15 @@ fun LyricsScreen(
 
 @Composable
 private fun LyricsTopBar(
-    title: String,
-    artist: String,
-    source: String?,
     strings: Strings,
     onDismiss: () -> Unit,
     onSearch: () -> Unit,
     onOptions: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val primary = MaterialTheme.colorScheme.primary
-
+    // Cam kart yok: düğmeler doğrudan arka planın üzerinde durur.
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
-            .background(AuroraBlack.copy(alpha = 0.78f))
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.10f),
-                        Color.White.copy(alpha = 0.035f)
-                    )
-                )
-            )
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(26.dp))
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+        modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(
@@ -556,43 +533,7 @@ private fun LyricsTopBar(
             )
         }
 
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = title,
-                color = Color.White,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = artist,
-                color = Color.White.copy(alpha = 0.68f),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
-            )
-            if (!source.isNullOrBlank()) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = source.uppercase(),
-                    color = primary.copy(alpha = 0.78f),
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.4.sp,
-                    maxLines = 1
-                )
-            }
-        }
+        Spacer(Modifier.weight(1f))
 
         IconButton(
             onClick = onSearch,
@@ -629,6 +570,7 @@ private fun LyricsTopBar(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LyricsTransportBar(
+    audio: AudioFile,
     positionMs: Long,
     durationMs: Long,
     isPlaying: Boolean,
@@ -640,8 +582,10 @@ private fun LyricsTransportBar(
     modifier: Modifier = Modifier
 ) {
     val primary = MaterialTheme.colorScheme.primary
-    val secondary = MaterialTheme.colorScheme.secondary
     val safeDuration = durationMs.coerceAtLeast(1L)
+    val artistLabel = audio.artist
+        .takeIf { it.isNotBlank() && it != "<unknown>" }
+        ?: strings.get("unknown_artist")
 
     // Sürükleme sırasında yerel değer kullanılır; her karede player.seekTo
     // çağrılmaz, yalnızca bırakınca atlanır.
@@ -649,22 +593,40 @@ private fun LyricsTransportBar(
     val displayValue = (dragValue ?: positionMs.toFloat())
         .coerceIn(0f, safeDuration.toFloat())
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(AuroraBlack.copy(alpha = 0.80f))
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.10f),
-                        Color.White.copy(alpha = 0.035f)
-                    )
+    Column(modifier = modifier.fillMaxWidth()) {
+        // Şarkı kartı: kapak, şarkı adı ve sanatçı.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(54.dp)
+                    .clip(RoundedCornerShape(14.dp))
+            ) {
+                AlbumArtImage(a = audio, modifier = Modifier.fillMaxSize())
+            }
+            Spacer(Modifier.width(13.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = audio.title,
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-            )
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
-            .padding(horizontal = 18.dp, vertical = 12.dp)
-    ) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = artistLabel,
+                    color = Color.White.copy(alpha = 0.62f),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
         Slider(
             value = displayValue,
             onValueChange = { dragValue = it },
@@ -723,55 +685,81 @@ private fun LyricsTransportBar(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (onPrev != null) {
-                IconButton(onClick = onPrev, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        imageVector = Icons.Rounded.SkipPrevious,
-                        contentDescription = strings.get("previous"),
-                        tint = Color.White.copy(alpha = 0.82f),
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
+                LyricsTransportIconButton(
+                    icon = Icons.Rounded.SkipPrevious,
+                    description = strings.get("previous"),
+                    onClick = onPrev
+                )
             }
 
-            Spacer(Modifier.width(22.dp))
+            Spacer(Modifier.width(12.dp))
 
             if (onPlayPause != null) {
-                Box(
+                Row(
                     modifier = Modifier
-                        .size(58.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(listOf(primary, secondary))
-                        )
+                        .weight(1f)
+                        .height(56.dp)
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(primary)
                         .clickable(role = Role.Button, onClick = onPlayPause),
-                    contentAlignment = Alignment.Center
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         contentDescription = strings.get(if (isPlaying) "pause" else "play"),
                         tint = AuroraBlack,
-                        modifier = Modifier.size(30.dp)
-                    )
-                }
-            }
-
-            Spacer(Modifier.width(22.dp))
-
-            if (onNext != null) {
-                IconButton(onClick = onNext, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        imageVector = Icons.Rounded.SkipNext,
-                        contentDescription = strings.get("next"),
-                        tint = Color.White.copy(alpha = 0.82f),
                         modifier = Modifier.size(26.dp)
                     )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = strings.get(if (isPlaying) "pause" else "play"),
+                        color = AuroraBlack,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
+
+            Spacer(Modifier.width(12.dp))
+
+            if (onNext != null) {
+                LyricsTransportIconButton(
+                    icon = Icons.Rounded.SkipNext,
+                    description = strings.get("next"),
+                    onClick = onNext
+                )
             }
         }
+    }
+}
+
+/** Alt çubuktaki yuvarlak ileri/geri düğmesi. */
+@Composable
+private fun LyricsTransportIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(56.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.07f))
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = Color.White.copy(alpha = 0.90f),
+            modifier = Modifier.size(26.dp)
+        )
     }
 }
 

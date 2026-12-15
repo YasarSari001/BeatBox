@@ -1,3 +1,10 @@
+BeatBox 3.9.28
+• Şarkı sözleri ekranı yenilendi: sade koyu zemin, cam kart görünümü kaldırıldı
+• Aktif satır büyük ve kalın vurgu renginde; diğer satırlar soluk ve bulanık
+• Karaoke vurgusu korundu: söylenen kısım tam renkte, kalan kısım yarı saydam
+• Altta şarkı kartı, kapak, süre kaydırıcısı ve geniş "Oynat" düğmesi var
+• Geri ve ileri düğmeleri şarkı kartının altında, ortada oynat düğmesi
+
 BeatBox 3.9.27
 • Ana sayfadaki bölüm simgeleri artık her bölümde ayrı renkte
 • Simge kutularına yumuşak gradyan ve ince kenarlık eklendi

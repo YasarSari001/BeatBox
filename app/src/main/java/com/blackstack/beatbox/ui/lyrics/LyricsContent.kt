@@ -52,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -196,6 +197,8 @@ internal fun LyricsLines(
     val lineHeight = (textSizeSp * 1.5f).sp
     val listState = rememberLazyListState()
     val reducedMotion = LocalReducedMotion.current
+    // Yan satırlar bulanıklaştırılır; performans modunda bu efekt atlanır.
+    val blurNeighbors = !rememberPerformanceMode()
     val density = LocalDensity.current
     var userScrolling by remember { mutableStateOf(false) }
     var interactionTick by remember { mutableIntStateOf(0) }
@@ -309,6 +312,7 @@ internal fun LyricsLines(
                 lineHeight = lineHeight,
                 glowEnabled = glowEnabled,
                 clickEnabled = clickEnabled,
+                blurNeighbors = blurNeighbors,
                 onClick = {
                     userScrolling = false
                     onSeek(line.timestampMs)
@@ -331,6 +335,7 @@ private fun LyricsLine(
     lineHeight: TextUnit,
     glowEnabled: Boolean,
     clickEnabled: Boolean,
+    blurNeighbors: Boolean,
     onClick: () -> Unit
 ) {
     val glowShadow = if (glowEnabled && isCurrent) {
@@ -351,12 +356,6 @@ private fun LyricsLine(
         animationSpec = tween(BeatBoxMotion.Standard),
         label = "lyrics_line_alpha"
     )
-    val accentAlpha by animateFloatAsState(
-        targetValue = if (isCurrent) 1f else 0f,
-        animationSpec = tween(BeatBoxMotion.Standard),
-        label = "lyrics_line_accent"
-    )
-
     val isIntro = remember(line.text) {
         line.text.contains("♪") || line.text.equals("intro", ignoreCase = true)
     }
@@ -374,23 +373,6 @@ private fun LyricsLine(
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Aktif satırın solundaki aurora çizgisi; satır değişince kaymaz.
-        Box(
-            modifier = Modifier
-                .width(3.dp)
-                .height(30.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            primaryColor.copy(alpha = accentAlpha),
-                            primaryColor.copy(alpha = accentAlpha * 0.18f)
-                        )
-                    )
-                )
-        )
-        Spacer(Modifier.width(13.dp))
-
         Box(modifier = Modifier.weight(1f)) {
             when {
                 isIntro -> LyricsIntroLine(
@@ -431,9 +413,11 @@ private fun LyricsLine(
                     color = Color.White.copy(alpha = alpha),
                     fontSize = textSize,
                     lineHeight = lineHeight,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Start,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (blurNeighbors) Modifier.blur(6.dp) else Modifier)
                 )
             }
         }
@@ -481,27 +465,22 @@ private fun KaraokeText(
     lineHeight: TextUnit,
     glow: androidx.compose.ui.graphics.Shadow?
 ) {
+    // Aktif satırın tamamı vurgu renginde; söylenen kısım daha parlak kaldığı
+    // için karaoke ilerlemesi hâlâ okunur.
     val annotated = remember(text, sungChars, primaryColor) {
         buildAnnotatedString {
             if (sungChars > 0) {
                 withStyle(
-                    SpanStyle(color = Color.White.copy(alpha = 0.94f))
+                    SpanStyle(color = primaryColor)
                 ) {
                     append(text.substring(0, sungChars))
                 }
             }
             if (sungChars < text.length) {
                 withStyle(
-                    SpanStyle(color = primaryColor)
+                    SpanStyle(color = primaryColor.copy(alpha = 0.45f))
                 ) {
-                    append(text[sungChars])
-                }
-                if (sungChars + 1 < text.length) {
-                    withStyle(
-                        SpanStyle(color = Color.White.copy(alpha = 0.30f))
-                    ) {
-                        append(text.substring(sungChars + 1))
-                    }
+                    append(text.substring(sungChars))
                 }
             }
         }
@@ -511,7 +490,7 @@ private fun KaraokeText(
         text = annotated,
         fontSize = fontSize,
         lineHeight = lineHeight,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         style = androidx.compose.ui.text.TextStyle(shadow = glow),
         modifier = Modifier.fillMaxWidth()
     )
