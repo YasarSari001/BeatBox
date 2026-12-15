@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -197,8 +199,6 @@ internal fun LyricsLines(
     val lineHeight = (textSizeSp * 1.5f).sp
     val listState = rememberLazyListState()
     val reducedMotion = LocalReducedMotion.current
-    // Yan satırlar bulanıklaştırılır; performans modunda bu efekt atlanır.
-    val blurNeighbors = !rememberPerformanceMode()
     val density = LocalDensity.current
     var userScrolling by remember { mutableStateOf(false) }
     var interactionTick by remember { mutableIntStateOf(0) }
@@ -283,10 +283,10 @@ internal fun LyricsLines(
                 }
             },
         contentPadding = PaddingValues(
-            start = 24.dp,
-            end = 24.dp,
-            top = 148.dp,
-            bottom = 268.dp
+            start = 20.dp,
+            end = 20.dp,
+            top = 172.dp,
+            bottom = 216.dp
         ),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -312,7 +312,6 @@ internal fun LyricsLines(
                 lineHeight = lineHeight,
                 glowEnabled = glowEnabled,
                 clickEnabled = clickEnabled,
-                blurNeighbors = blurNeighbors,
                 onClick = {
                     userScrolling = false
                     onSeek(line.timestampMs)
@@ -335,7 +334,6 @@ private fun LyricsLine(
     lineHeight: TextUnit,
     glowEnabled: Boolean,
     clickEnabled: Boolean,
-    blurNeighbors: Boolean,
     onClick: () -> Unit
 ) {
     val glowShadow = if (glowEnabled && isCurrent) {
@@ -346,11 +344,8 @@ private fun LyricsLine(
     } else {
         null
     }
-    val targetAlpha = when {
-        isCurrent -> 1f
-        isPast -> 0.34f
-        else -> 0.50f
-    }
+    // Aktif olmayan satırlar tek tonda soluk gri kalır (fotoğraftaki düzen).
+    val targetAlpha = if (isCurrent) 1f else 0.46f
     val alpha by animateFloatAsState(
         targetValue = targetAlpha,
         animationSpec = tween(BeatBoxMotion.Standard),
@@ -363,6 +358,7 @@ private fun LyricsLine(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .height(IntrinsicSize.Min)
             .clip(RoundedCornerShape(14.dp))
             .clickable(
                 enabled = clickEnabled,
@@ -373,6 +369,19 @@ private fun LyricsLine(
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // Aktif satırın solunda ince vurgu çubuğu.
+        if (isCurrent) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .fillMaxHeight()
+                    .padding(vertical = 2.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(primaryColor)
+            )
+            Spacer(Modifier.width(12.dp))
+        }
+
         Box(modifier = Modifier.weight(1f)) {
             when {
                 isIntro -> LyricsIntroLine(
@@ -415,9 +424,7 @@ private fun LyricsLine(
                     lineHeight = lineHeight,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Start,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(if (blurNeighbors) Modifier.blur(6.dp) else Modifier)
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }

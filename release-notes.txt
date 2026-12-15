@@ -1,3 +1,10 @@
+BeatBox 3.9.29
+• Şarkı sözleri ekranı fotoğraftaki düzene getirildi
+• Üstte tek kart: şarkı adı, sanatçı, söz kaynağı ve yuvarlak düğmeler
+• Aktif satırın solunda vurgu çubuğu var; diğer satırlar düz soluk gri
+• Altta tek kart: süre kaydırıcısı, süreler ve büyük yuvarlak oynat düğmesi
+• Arka plan daha koyu; albüm kapağı ve ışıklar daha hafif
+
 BeatBox 3.9.28
 • Şarkı sözleri ekranı yenilendi: sade koyu zemin, cam kart görünümü kaldırıldı
 • Aktif satır büyük ve kalın vurgu renginde; diğer satırlar soluk ve bulanık
