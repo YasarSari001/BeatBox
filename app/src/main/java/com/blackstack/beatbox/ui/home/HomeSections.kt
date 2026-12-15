@@ -217,6 +217,10 @@ private fun HomeCountPill(text: String) {
 // Bölüm başlıkları ve raflar
 // ---------------------------------------------------------------------------
 
+// Bölümlere özel renkler; temanın ana renkleri yetmediğinde kullanılır.
+private val HomeAccentGreen = Color(0xFF4ADE80)
+private val HomeAccentBlue = Color(0xFF60A5FA)
+
 @Composable
 private fun HomeSectionHeader(
     icon: ImageVector,
@@ -229,11 +233,20 @@ private fun HomeSectionHeader(
             .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // Yumuşak gradyan: üstte daha doygun, altta saydam renk; ince kenarlık kutuya derinlik verir.
         Box(
             modifier = Modifier
                 .size(38.dp)
                 .clip(CircleShape)
-                .background(tint.copy(alpha = 0.14f)),
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            tint.copy(alpha = 0.34f),
+                            tint.copy(alpha = 0.08f)
+                        )
+                    )
+                )
+                .border(1.dp, tint.copy(alpha = 0.18f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -424,7 +437,7 @@ internal fun HomeListenAgainSection(
         HomeSectionHeader(
             icon = Icons.Rounded.Replay,
             title = strings.get("listen_again"),
-            tint = MaterialTheme.colorScheme.primary
+            tint = MaterialTheme.colorScheme.secondary
         )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 20.dp),
@@ -750,7 +763,7 @@ internal fun HomeRecentlyPlayedSection(
         HomeSectionHeader(
             icon = Icons.Rounded.History,
             title = strings.get("recently_played"),
-            tint = MaterialTheme.colorScheme.secondary
+            tint = MaterialTheme.colorScheme.tertiary
         )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 20.dp),
@@ -850,7 +863,7 @@ internal fun HomeRecentlyAddedSection(
         HomeSectionHeader(
             icon = Icons.Rounded.NewReleases,
             title = strings.get("recently_added"),
-            tint = MaterialTheme.colorScheme.tertiary
+            tint = HomeAccentGreen
         )
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             songs.chunked(2).forEach { rowSongs ->
@@ -961,7 +974,7 @@ internal fun HomeArtistsSection(
         HomeSectionHeader(
             icon = Icons.Rounded.Person,
             title = strings.get("artist"),
-            tint = MaterialTheme.colorScheme.primary
+            tint = HomeAccentBlue
         )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 20.dp),

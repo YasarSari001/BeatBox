@@ -1,3 +1,8 @@
+BeatBox 3.9.27
+• Ana sayfadaki bölüm simgeleri artık her bölümde ayrı renkte
+• Simge kutularına yumuşak gradyan ve ince kenarlık eklendi
+• Renkler koyu temada daha okunur; simgeler arka plandan ayrılır
+
 BeatBox 3.9.26
 • Ana sayfadaki bölüm başlıkları (Sanatçılar, Son Eklenenler ve diğerleri) büyütüldü
 • Başlık simgeleri de büyütüldü; başlık ve simge artık daha dengeli
