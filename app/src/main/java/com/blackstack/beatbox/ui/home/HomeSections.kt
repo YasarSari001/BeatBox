@@ -231,7 +231,7 @@ private fun HomeSectionHeader(
     ) {
         Box(
             modifier = Modifier
-                .size(34.dp)
+                .size(38.dp)
                 .clip(CircleShape)
                 .background(tint.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center
@@ -240,15 +240,20 @@ private fun HomeSectionHeader(
                 imageVector = icon,
                 contentDescription = null,
                 tint = tint,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(11.dp))
+        // Uzun çeviriler tek satırda kalsın; sığmayan kısım "…" ile kısaltılsın.
         Text(
             text = title,
-            fontSize = 18.sp,
+            fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
+            letterSpacing = (-0.3).sp,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
         )
     }
 }
