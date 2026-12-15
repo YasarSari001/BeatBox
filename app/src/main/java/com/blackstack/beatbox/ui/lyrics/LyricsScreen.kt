@@ -407,7 +407,7 @@ fun LyricsScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(250.dp)
+                    .height(300.dp)
                     .background(
                         Brush.verticalGradient(
                             0f to Color.Transparent,
@@ -650,8 +650,9 @@ private fun LyricsTransportBar(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(AuroraBlack.copy(alpha = 0.74f))
-            .border(1.dp, Color.White.copy(alpha = 0.07f), shape)
+            // Kart tamamen opak: alttaki söz satırları içinden görünmez.
+            .background(AuroraBlack)
+            .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
             .padding(horizontal = 14.dp, vertical = 14.dp)
     ) {
         Slider(

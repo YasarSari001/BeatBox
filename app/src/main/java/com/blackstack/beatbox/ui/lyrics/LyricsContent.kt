@@ -285,8 +285,8 @@ internal fun LyricsLines(
         contentPadding = PaddingValues(
             start = 20.dp,
             end = 20.dp,
-            top = 172.dp,
-            bottom = 216.dp
+            top = 150.dp,
+            bottom = 206.dp
         ),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -351,9 +351,6 @@ private fun LyricsLine(
         animationSpec = tween(BeatBoxMotion.Standard),
         label = "lyrics_line_alpha"
     )
-    val isIntro = remember(line.text) {
-        line.text.contains("♪") || line.text.equals("intro", ignoreCase = true)
-    }
 
     Row(
         modifier = Modifier
@@ -384,13 +381,6 @@ private fun LyricsLine(
 
         Box(modifier = Modifier.weight(1f)) {
             when {
-                isIntro -> LyricsIntroLine(
-                    isCurrent = isCurrent,
-                    alpha = alpha,
-                    primaryColor = primaryColor,
-                    strings = strings
-                )
-
                 isCurrent -> {
                     // Konum yalnızca aktif satırda okunur; diğer satırlar
                     // 100 ms'lik konum güncellemelerinde yeniden çizilmez.
@@ -431,33 +421,6 @@ private fun LyricsLine(
     }
 }
 
-@Composable
-private fun LyricsIntroLine(
-    isCurrent: Boolean,
-    alpha: Float,
-    primaryColor: Color,
-    strings: Strings
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.GraphicEq,
-            contentDescription = null,
-            tint = if (isCurrent) primaryColor else Color.White.copy(alpha = alpha * 0.7f),
-            modifier = Modifier.size(24.dp)
-        )
-        Text(
-            text = if (isCurrent) strings.get("lyrics_intro") else "♪ ♪ ♪",
-            color = if (isCurrent) Color.White.copy(alpha = 0.92f) else Color.White.copy(alpha = alpha),
-            fontSize = 20.sp,
-            lineHeight = 28.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-    }
-}
-
 /**
  * Karaoke metni: geçmiş karakterler beyaz, aktif karakter tema rengi,
  * gelecek karakterler soluk. Tek bir [Text] kullanıldığı için uzun satırlar
@@ -485,7 +448,7 @@ private fun KaraokeText(
             }
             if (sungChars < text.length) {
                 withStyle(
-                    SpanStyle(color = primaryColor.copy(alpha = 0.45f))
+                    SpanStyle(color = primaryColor.copy(alpha = 0.34f))
                 ) {
                     append(text.substring(sungChars))
                 }

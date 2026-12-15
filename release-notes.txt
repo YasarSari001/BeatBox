@@ -1,3 +1,9 @@
+BeatBox 3.9.30
+• Şarkı sözleri ekranının alt kartı artık tamamen opak; söz satırları kartın içinden görünmüyor
+• Açılıştaki "♪ ♪ ♪" satırı kaldırıldı; sözler doğrudan başlıyor
+• Karaoke ayrımı güçlendi: söylenen kısım parlak, kalan kısım belirgin soluk
+• Söz listesi üst kartın altından daha erken başlıyor
+
 BeatBox 3.9.29
 • Şarkı sözleri ekranı fotoğraftaki düzene getirildi
 • Üstte tek kart: şarkı adı, sanatçı, söz kaynağı ve yuvarlak düğmeler
