@@ -869,6 +869,22 @@ private val desktopStrings: Map<String, Map<String, String>> = mapOf(
         "ja" to "ピッチは速度に合わせて変わります。", "zh" to "音高会随速度变化。",
         "ar" to "تتغير النغمة مع السرعة.", "ko" to "음높이가 속도에 따라 변합니다."
     ),
+    "share_song" to mapOf(
+        "tr" to "Şarkıyı paylaş", "en" to "Share song",
+        "es" to "Compartir canción", "fr" to "Partager le titre",
+        "de" to "Titel teilen", "it" to "Condividi brano",
+        "pt" to "Compartilhar faixa", "ru" to "Поделиться треком",
+        "ja" to "曲を共有", "zh" to "分享歌曲",
+        "ar" to "مشاركة الأغنية", "ko" to "곡 공유"
+    ),
+    "share_copied" to mapOf(
+        "tr" to "Şarkı bilgisi panoya kopyalandı", "en" to "Track info copied to clipboard",
+        "es" to "Información de la pista copiada al portapapeles", "fr" to "Informations du titre copiées dans le presse-papiers",
+        "de" to "Titelinformationen in die Zwischenablage kopiert", "it" to "Informazioni del brano copiate negli appunti",
+        "pt" to "Informações da faixa copiadas para a área de transferência", "ru" to "Информация о треке скопирована в буфер обмена",
+        "ja" to "曲の情報をクリップボードにコピーしました", "zh" to "曲目信息已复制到剪贴板",
+        "ar" to "تم نسخ معلومات المقطع إلى الحافظة", "ko" to "곡 정보가 클립보드에 복사되었습니다"
+    ),
 )
 
 fun Strings.dt(key: String): String {

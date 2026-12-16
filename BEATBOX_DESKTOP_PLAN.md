@@ -214,6 +214,14 @@
 - `DesktopStrings.kt`: `playback_speed`, `playback_speed_desc` × 12 dil.
 - `:desktop:compileKotlin` ve `:desktop:test` yeşil (28 test).
 
+### 2026-12-16 — Şarkı paylaşımı ✅
+- `DesktopShare.kt`: `shareText()` ("Başlık — Sanatçı · Albüm" + dosya yolu), `copyToClipboard()` (AWT pano).
+- `DesktopNotifications.kt`: genel `showNotification(title, message)`; `showTrackNotification` bunu kullanır.
+- `NowPlayingPanel`: paylaş düğmesi (`Icons.Rounded.Share`), kopyalayınca bildirim.
+- `DesktopStrings.kt`: `share_song`, `share_copied` × 12 dil.
+- `DesktopShareTest`: metin biçimi ve boş alan davranışı.
+- `:desktop:compileKotlin` ve `:desktop:test` yeşil.
+
 ## 7. Gelecek / Backlog (kullanıcıdan gelen geniş özellik listesi)
 Aşağıdaki özellikler masaüstü için değerlendirilecek; sıralama henüz yapılmadı:
 
@@ -230,7 +238,7 @@ Aşağıdaki özellikler masaüstü için değerlendirilecek; sıralama henüz y
 
 **Oynatıcı**
 - [x] Oynatma hızı (0.5× … 2×) — 2026-12-16 (`AudioEngine.speed` + `PcmResampler`, SettingsPage hız çipleri + kalıcılık)
-- [ ] Şarkı paylaşımı
+- [x] Şarkı paylaşımı — 2026-12-16 (`DesktopShare`: parça bilgisi + yol panoya, oynatıcıda paylaş düğmesi, bildirim)
 - Söz kartı paylaşımı ve söz kartı videosu
 - Ses odağı, kulaklık çıkarma davranışı, sarsınca karıştır, ekranı açık tut, performans modu
 

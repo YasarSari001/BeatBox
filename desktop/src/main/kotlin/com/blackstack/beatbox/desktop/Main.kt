@@ -56,6 +56,7 @@ import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
@@ -1184,6 +1185,15 @@ private fun BeatBoxDesktop(
                     if (position > 3.0 && current != null) playTrack(current!!) else step(-1)
                 },
                 onNext = { step(1) },
+                onShare = {
+                    val track = current
+                    if (track != null) {
+                        val text = DesktopShare.shareText(track)
+                        if (DesktopShare.copyToClipboard(text)) {
+                            DesktopNotifications.showNotification(strings.get("app_name"), strings.dt("share_copied"))
+                        }
+                    }
+                },
             )
         }
         }
@@ -1868,6 +1878,7 @@ private fun NowPlayingPanel(
     onVolume: (Float) -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
+    onShare: () -> Unit,
 ) {
     val accent = MaterialTheme.colorScheme.primary
     Column(
@@ -2011,12 +2022,25 @@ private fun NowPlayingPanel(
         }
 
         Spacer(Modifier.height(4.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             PanelChip(strings.getEQPresetLabel(eqPreset))
             PanelChip(
                 if (sleepRemaining != null) formatLongTime(sleepRemaining / 1000.0)
                 else strings.get("sleep_timer")
             )
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = onShare, enabled = current != null, modifier = Modifier.size(32.dp)) {
+                Icon(
+                    Icons.Rounded.Share,
+                    contentDescription = strings.dt("share_song"),
+                    tint = if (current != null) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
 
         Spacer(Modifier.weight(1f))

@@ -16,16 +16,21 @@ object DesktopNotifications {
 
     /** Yeni parça başladığında bildirim gösterir. */
     fun showTrackNotification(title: String, artist: String) {
+        showNotification("BeatBox", "$title — $artist")
+    }
+
+    /** Başlık ve mesajdan genel bir Windows bildirimi gösterir. */
+    fun showNotification(title: String, message: String) {
         try {
             val escapedTitle = title.replace("'", "''").replace("\"", "\\\"")
-            val escapedArtist = artist.replace("'", "''").replace("\"", "\\\"")
+            val escapedMessage = message.replace("'", "''").replace("\"", "\\\"")
             val ps = "Add-Type -AssemblyName System.Windows.Forms\n" +
                 "\$null = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]\n" +
                 "\$template = [Windows.UI.Notifications.ToastTemplateType]::ToastText02\n" +
                 "\$toastXml = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent(\$template)\n" +
                 "\$textElements = \$toastXml.GetElementsByTagName(\"text\")\n" +
-                "\$textElements.Item(0).AppendChild(\$toastXml.CreateTextNode('BeatBox'))\n" +
-                "\$textElements.Item(1).AppendChild(\$toastXml.CreateTextNode('\$escapedTitle — \$escapedArtist'))\n" +
+                "\$textElements.Item(0).AppendChild(\$toastXml.CreateTextNode('\$escapedTitle'))\n" +
+                "\$textElements.Item(1).AppendChild(\$toastXml.CreateTextNode('\$escapedMessage'))\n" +
                 "\$toast = [Windows.UI.Notifications.ToastNotification]::new(\$toastXml)\n" +
                 "\$notifier = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('$APP_ID')\n" +
                 "\$notifier.Show(\$toast)"
