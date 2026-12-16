@@ -191,6 +191,14 @@
 - `DesktopStrings.kt`: 12 yeni anahtar × 12 dil.
 - `:desktop:compileKotlin` ve `:desktop:test` yeşil.
 
+### 2026-12-16 — "En kısa süre" filtresi ✅
+- `Library.kt`: `filterTracks()` (tür, albüm, en kısa süre, arama) — yalnızca süresi bilinen ses dosyalarına uygulanır.
+- `Main.kt`: `minDurationSeconds` tercihi (`min_duration_seconds` prefs), görünür liste ve SettingsPage'e bağlandı.
+- `SettingsPage`: kitaplık grubunda Kapalı / 30 sn / 1 dk / 2 dk / 5 dk çipleri.
+- `LibraryFilterTest`: 3 test (süre süzme, kapalıyken tümü, tür+albüm+arama birleşimi).
+- `DesktopStrings.kt`: `min_duration`, `min_duration_desc`, `min_duration_off`, `min_duration_value`, `sec_short` × 12 dil.
+- `:desktop:compileKotlin` ve `:desktop:test` yeşil.
+
 ## 7. Gelecek / Backlog (kullanıcıdan gelen geniş özellik listesi)
 Aşağıdaki özellikler masaüstü için değerlendirilecek; sıralama henüz yapılmadı:
 
@@ -202,7 +210,7 @@ Aşağıdaki özellikler masaüstü için değerlendirilecek; sıralama henüz y
 - [x] Hareket bulanıklılığı (Az/Orta/Yüksek), geçiş titreşimi (Hafif/Güçlü) — 2026-12-16 (DesktopMotion: sayfa geçişi bulanıklığı ve sarsıntı, SettingsPage seçicileri + kalıcılık)
 
 **Kitaplık ve tarama**
-- Alt klasörler, gizli dosyalar atlanıyor; "en kısa süre" filtresi eklenebilir
+- [x] En kısa süre filtresi — 2026-12-16 (Kapalı/30 sn/1/2/5 dk; `filterTracks` + SettingsPage kitaplık grubu + kalıcılık; alt klasörler taranıyor, gizli dosyalar atlanıyor)
 - İnternetten albüm kapağı indirme (kapak yoksa)
 
 **Oynatıcı**

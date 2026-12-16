@@ -223,6 +223,8 @@ fun main() = application {
         )
     }
 
+    var minDurationSeconds by remember { mutableStateOf(prefs.getInt("min_duration_seconds", 0)) }
+
     fun onGlassEnabledChanged(value: Boolean) {
         glassEnabled = value
     }
@@ -336,6 +338,11 @@ fun main() = application {
                     hapticLevel = level
                     prefs.put("haptic_level", level.name)
                 },
+                minDurationSeconds = minDurationSeconds,
+                onMinDurationChange = { seconds ->
+                    minDurationSeconds = seconds
+                    prefs.putInt("min_duration_seconds", seconds)
+                },
                 onExit = { quit() },
             )
         }
@@ -363,6 +370,8 @@ private fun BeatBoxDesktop(
     onHapticEnabledChange: (Boolean) -> Unit,
     hapticLevel: DesktopHapticLevel,
     onHapticLevelChange: (DesktopHapticLevel) -> Unit,
+    minDurationSeconds: Int,
+    onMinDurationChange: (Int) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val videoEngine = remember { VideoEngine() }
@@ -458,15 +467,15 @@ private fun BeatBoxDesktop(
     val albumName: (Track) -> String = { track ->
         track.album.ifBlank { track.folderName }.ifBlank { strings.get("unknown_album") }
     }
-    val visible = remember(tracks, query, sortByDate, filter, albumFilter, strings) {
-        val needle = query.trim()
-        val filtered = tracks.filter {
-            (filter == null || it.kind == filter) &&
-                (albumFilter == null || albumName(it) == albumFilter) &&
-                (needle.isEmpty() ||
-                    it.title.contains(needle, ignoreCase = true) ||
-                    it.artist.contains(needle, ignoreCase = true))
-        }
+    val visible = remember(tracks, query, sortByDate, filter, albumFilter, minDurationSeconds, strings) {
+        val filtered = filterTracks(
+            tracks = tracks,
+            kind = filter,
+            albumName = albumName,
+            albumFilter = albumFilter,
+            minDurationSeconds = minDurationSeconds,
+            query = query,
+        )
         if (sortByDate) filtered.sortedByDescending { it.modifiedAt }
         else filtered.sortedWith(compareBy({ it.artist.lowercase() }, { it.title.lowercase() }))
     }
@@ -966,6 +975,8 @@ private fun BeatBoxDesktop(
                             onHapticEnabledChange = onHapticEnabledChange,
                             hapticLevel = hapticLevel,
                             onHapticLevelChange = onHapticLevelChange,
+                            minDurationSeconds = minDurationSeconds,
+                            onMinDurationChange = onMinDurationChange,
                             crossfadeSeconds = crossfadeSeconds,
                             onCrossfadeChange = { crossfadeSeconds = it },
                             replayGain = replayGain,

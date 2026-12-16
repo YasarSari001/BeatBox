@@ -797,6 +797,46 @@ private val desktopStrings: Map<String, Map<String, String>> = mapOf(
         "ja" to "強め", "zh" to "强",
         "ar" to "قوي", "ko" to "강하게"
     ),
+    "min_duration" to mapOf(
+        "tr" to "En kısa süre", "en" to "Minimum duration",
+        "es" to "Duración mínima", "fr" to "Durée minimale",
+        "de" to "Mindestdauer", "it" to "Durata minima",
+        "pt" to "Duração mínima", "ru" to "Минимальная длительность",
+        "ja" to "最小再生時間", "zh" to "最短时长",
+        "ar" to "أدنى مدة", "ko" to "최소 길이"
+    ),
+    "min_duration_desc" to mapOf(
+        "tr" to "Bu süreden kısa ses dosyalarını gizler.", "en" to "Hides audio files shorter than this.",
+        "es" to "Oculta los archivos de audio más cortos que esto.", "fr" to "Masque les fichiers audio plus courts que cette durée.",
+        "de" to "Blendet Audiodateien aus, die kürzer als diese Dauer sind.", "it" to "Nasconde i file audio più corti di questa durata.",
+        "pt" to "Oculta arquivos de áudio mais curtos que isso.", "ru" to "Скрывает аудиофайлы короче этой длительности.",
+        "ja" to "これより短い音声ファイルを非表示にします。", "zh" to "隐藏比这时长更短的音频文件。",
+        "ar" to "يخفي الملفات الصوتية الأقصر من هذه المدة.", "ko" to "이보다 짧은 오디오 파일을 숨깁니다."
+    ),
+    "min_duration_off" to mapOf(
+        "tr" to "Kapalı", "en" to "Off",
+        "es" to "Desactivado", "fr" to "Désactivé",
+        "de" to "Aus", "it" to "Disattivato",
+        "pt" to "Desativado", "ru" to "Выкл.",
+        "ja" to "オフ", "zh" to "关闭",
+        "ar" to "إيقاف", "ko" to "꺼짐"
+    ),
+    "min_duration_value" to mapOf(
+        "tr" to "%d dakikadan uzun parçalar", "en" to "Tracks longer than %d minutes",
+        "es" to "Pistas de más de %d minutos", "fr" to "Titres de plus de %d minutes",
+        "de" to "Titel länger als %d Minuten", "it" to "Brani più lunghi di %d minuti",
+        "pt" to "Faixas com mais de %d minutos", "ru" to "Треки длиннее %d минут",
+        "ja" to "%d 分より長い曲", "zh" to "时长超过 %d 分钟的曲目",
+        "ar" to "المقاطع الأطول من %d دقيقة", "ko" to "%d분보다 긴 곡"
+    ),
+    "sec_short" to mapOf(
+        "tr" to "sn", "en" to "sec",
+        "es" to "s", "fr" to "s",
+        "de" to "Sek", "it" to "s",
+        "pt" to "s", "ru" to "сек",
+        "ja" to "秒", "zh" to "秒",
+        "ar" to "ث", "ko" to "초"
+    ),
 )
 
 fun Strings.dt(key: String): String {

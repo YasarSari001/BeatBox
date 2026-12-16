@@ -75,6 +75,34 @@ suspend fun scanFolder(root: File, engine: AudioEngine): List<Track> = withConte
         .toList()
 }
 
+/**
+ * Kitaplık görünümü için süzme: medya türü, albüm, en kısa süre ve arama metni.
+ *
+ * "En kısa süre" yalnızca süresi bilinen ses dosyalarına uygulanır; video ve
+ * fotoğraflar (ve süresi ölçülemeyen sesler) etkilenmez.
+ */
+fun filterTracks(
+    tracks: List<Track>,
+    kind: MediaKind?,
+    albumName: (Track) -> String,
+    albumFilter: String?,
+    minDurationSeconds: Int,
+    query: String,
+): List<Track> {
+    val needle = query.trim()
+    return tracks.filter {
+        (kind == null || it.kind == kind) &&
+            (albumFilter == null || albumName(it) == albumFilter) &&
+            (minDurationSeconds <= 0 ||
+                it.kind != MediaKind.AUDIO ||
+                it.durationSeconds <= 0.0 ||
+                it.durationSeconds >= minDurationSeconds) &&
+            (needle.isEmpty() ||
+                it.title.contains(needle, ignoreCase = true) ||
+                it.artist.contains(needle, ignoreCase = true))
+    }
+}
+
 /** Saniyeyi "3:07" biçimine çevirir. */
 fun formatTime(seconds: Double): String {
     if (seconds.isNaN() || seconds <= 0.0) return "0:00"

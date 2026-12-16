@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Minimize
 import androidx.compose.material.icons.rounded.Nightlight
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.VolumeUp
@@ -101,6 +102,8 @@ fun SettingsPage(
     onHapticEnabledChange: (Boolean) -> Unit,
     hapticLevel: DesktopHapticLevel,
     onHapticLevelChange: (DesktopHapticLevel) -> Unit,
+    minDurationSeconds: Int,
+    onMinDurationChange: (Int) -> Unit,
     crossfadeSeconds: Float,
     onCrossfadeChange: (Float) -> Unit,
     replayGain: Boolean,
@@ -420,6 +423,31 @@ fun SettingsPage(
                 subtitle = strings.dt("refresh_library_desc"),
             ) {
                 Chip(text = strings.get("refresh"), selected = false, onClick = onRefresh)
+            }
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Rounded.Timer,
+                title = strings.dt("min_duration"),
+                subtitle = if (minDurationSeconds == 0) {
+                    strings.dt("min_duration_desc")
+                } else {
+                    strings.dt("min_duration_value").format(minDurationSeconds / 60)
+                },
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0, 30, 60, 120, 300).forEach { seconds ->
+                        val label = when {
+                            seconds == 0 -> strings.dt("min_duration_off")
+                            seconds < 60 -> "$seconds ${strings.dt("sec_short")}"
+                            else -> "${seconds / 60} ${strings.dt("min_short")}"
+                        }
+                        Chip(
+                            text = label,
+                            selected = minDurationSeconds == seconds,
+                            onClick = { onMinDurationChange(seconds) },
+                        )
+                    }
+                }
             }
             SettingsDivider()
             SettingsRow(
