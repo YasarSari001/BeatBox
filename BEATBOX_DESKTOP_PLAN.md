@@ -177,6 +177,13 @@
 - `DesktopStrings.kt`: `glass_enabled`, `glass_enabled_desc` × 12 dil.
 - `:desktop:compileKotlin` ve `:desktop:test` yeşil.
 
+### 2026-12-16 — Dinleme geçmişi ✅
+- `ListeningHistory.kt`: `TrackPlay` modeli + `ListeningHistory` JSON dosya deposu (`~/.beatbox/listening_history.json`, son 1000 kayıt), `all/recent/top/record/clear`.
+- `Main.kt`: `onTrackChange` parça başlarken, `onCompleted` doğal bitişte (`completed=true`) kayıt yazar.
+- `HistoryPage.kt`: son dinlenenler listesi (kapak, çalma sayısı, son dinlenme zamanı, oynat, temizle).
+- `Main.kt`: `Page.HISTORY`, gezinme çubuğu öğesi ve sayfa başlığı; `DesktopStrings.kt`: `history`, `history_recent`, `history_empty`, `history_clear`, `history_play_count` × 12 dil.
+- `:desktop:compileKotlin` ve `:desktop:test` yeşil.
+
 ## 7. Gelecek / Backlog (kullanıcıdan gelen geniş özellik listesi)
 Aşağıdaki özellikler masaüstü için değerlendirilecek; sıralama henüz yapılmadı:
 
@@ -201,7 +208,8 @@ Aşağıdaki özellikler masaüstü için değerlendirilecek; sıralama henüz y
 - Liste oluşturma/düzenleme/silme, şarkı ekleme, kapak kolajı
 
 **Kişiselleştirme ve diğer**
-- BeatBox Wrapped (yıl içi dinleme özeti), dinleme geçmişi, önbellek temizleme
+- [x] Dinleme geçmişi — 2026-12-16 (ListeningHistory JSON deposu, otomatik kayıt, HistoryPage)
+- [ ] BeatBox Wrapped (yıl içi dinleme özeti), önbellek temizleme
 - ListenBrainz scrobble (token, bağlantı testi)
 - Profil (ad, avatar, misafir girişi)
 - Şarkı bilgilerini otomatik tamamlama (Deezer, iTunes: sanatçı, albüm, kapak)

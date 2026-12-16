@@ -669,6 +669,46 @@ private val desktopStrings: Map<String, Map<String, String>> = mapOf(
         "ja" to "システムの既定", "zh" to "系统默认",
         "ar" to "افتراضي النظام", "ko" to "시스템 기본값"
     ),
+    "history" to mapOf(
+        "tr" to "Geçmiş", "en" to "History",
+        "es" to "Historial", "fr" to "Historique",
+        "de" to "Verlauf", "it" to "Cronologia",
+        "pt" to "Histórico", "ru" to "История",
+        "ja" to "履歴", "zh" to "历史",
+        "ar" to "السجل", "ko" to "기록"
+    ),
+    "history_recent" to mapOf(
+        "tr" to "Son dinlenenler", "en" to "Recently played",
+        "es" to "Reproducidas recientemente", "fr" to "Écoutés récemment",
+        "de" to "Zuletzt gehört", "it" to "Riprodotti di recente",
+        "pt" to "Reproduzidas recentemente", "ru" to "Недавно прослушанные",
+        "ja" to "最近再生した曲", "zh" to "最近播放",
+        "ar" to "تم تشغيلها مؤخرًا", "ko" to "최근 재생"
+    ),
+    "history_empty" to mapOf(
+        "tr" to "Henüz dinleme kaydı yok.", "en" to "No listening history yet.",
+        "es" to "Aún no hay historial de escucha.", "fr" to "Aucun historique d'écoute pour l'instant.",
+        "de" to "Noch kein Hörverlauf vorhanden.", "it" to "Ancora nessuna cronologia di ascolto.",
+        "pt" to "Ainda não há histórico de audição.", "ru" to "История прослушивания пока пуста.",
+        "ja" to "まだ再生履歴がありません。", "zh" to "还没有收听记录。",
+        "ar" to "لا يوجد سجل استماع بعد.", "ko" to "아직 듣기 기록이 없습니다."
+    ),
+    "history_clear" to mapOf(
+        "tr" to "Geçmişi temizle", "en" to "Clear history",
+        "es" to "Borrar historial", "fr" to "Effacer l'historique",
+        "de" to "Verlauf löschen", "it" to "Cancella cronologia",
+        "pt" to "Limpar histórico", "ru" to "Очистить историю",
+        "ja" to "履歴を消去", "zh" to "清除历史记录",
+        "ar" to "مسح السجل", "ko" to "기록 지우기"
+    ),
+    "history_play_count" to mapOf(
+        "tr" to "%d çalma", "en" to "%d plays",
+        "es" to "%d reproducciones", "fr" to "%d lectures",
+        "de" to "%d Wiedergaben", "it" to "%d riproduzioni",
+        "pt" to "%d reproduções", "ru" to "%d прослушиваний",
+        "ja" to "%d 回再生", "zh" to "播放 %d 次",
+        "ar" to "%d تشغيل", "ko" to "%d회 재생"
+    ),
 )
 
 fun Strings.dt(key: String): String {

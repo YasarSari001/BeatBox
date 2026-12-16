@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Lyrics
@@ -114,7 +115,7 @@ import java.util.Calendar
 import java.util.prefs.Preferences
 import javax.swing.JFileChooser
 
-private enum class Page { HOME, LIBRARY, ALBUMS, QUEUE, LYRICS, SETTINGS }
+private enum class Page { HOME, LIBRARY, ALBUMS, QUEUE, LYRICS, HISTORY, SETTINGS }
 
 /** Tekrar modu: kapalı, tüm listeyi döngüye al, şarkıyı tekrarla. */
 private enum class RepeatMode {
@@ -845,6 +846,14 @@ private fun BeatBoxDesktop(
                             onSeek = { seconds -> current?.let { playTrack(it, seconds) } },
                         )
 
+                        Page.HISTORY -> HistoryPage(
+                            strings = strings,
+                            current = current,
+                            isPlaying = isPlaying,
+                            onPlay = { playTrack(it) },
+                            onClear = { ListeningHistory.clear() },
+                        )
+
                         Page.SETTINGS -> SettingsPage(
                             strings = strings,
                             language = language,
@@ -1113,6 +1122,7 @@ private fun NavRail(
         NavItem(strings.get("albums"), Icons.Rounded.Album, page == Page.ALBUMS) { onPageChange(Page.ALBUMS) }
         NavItem(strings.dt("queue"), Icons.Rounded.QueueMusic, page == Page.QUEUE) { onPageChange(Page.QUEUE) }
         NavItem(strings.dt("lyrics"), Icons.Rounded.Lyrics, page == Page.LYRICS) { onPageChange(Page.LYRICS) }
+        NavItem(strings.dt("history"), Icons.Rounded.History, page == Page.HISTORY) { onPageChange(Page.HISTORY) }
         Spacer(Modifier.weight(1f))
         NavItem(strings.get("settings"), Icons.Rounded.Settings, page == Page.SETTINGS) { onPageChange(Page.SETTINGS) }
     }
@@ -1192,6 +1202,7 @@ private fun HeaderBar(
                     Page.ALBUMS -> strings.get("albums")
                     Page.QUEUE -> strings.dt("queue")
                     Page.LYRICS -> strings.dt("lyrics")
+                    Page.HISTORY -> strings.dt("history")
                     Page.SETTINGS -> strings.get("settings")
                 },
                 fontSize = 24.sp,
