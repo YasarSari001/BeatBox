@@ -709,6 +709,94 @@ private val desktopStrings: Map<String, Map<String, String>> = mapOf(
         "ja" to "%d 回再生", "zh" to "播放 %d 次",
         "ar" to "%d تشغيل", "ko" to "%d회 재생"
     ),
+    "motion_blur" to mapOf(
+        "tr" to "Hareket bulanıklılığı", "en" to "Motion blur",
+        "es" to "Desenfoque de movimiento", "fr" to "Flou de mouvement",
+        "de" to "Bewegungsunschärfe", "it" to "Sfocatura movimento",
+        "pt" to "Desfoque de movimento", "ru" to "Размытие движения",
+        "ja" to "モーションブラー", "zh" to "动态模糊",
+        "ar" to "تمويه الحركة", "ko" to "모션 블러"
+    ),
+    "motion_blur_desc" to mapOf(
+        "tr" to "Sayfa geçişlerinde içeriğe kısa bir bulanıklık uygular.", "en" to "Briefly blurs content during page transitions.",
+        "es" to "Aplica un breve desenfoque al contenido durante las transiciones de página.", "fr" to "Applique un bref flou au contenu pendant les transitions de page.",
+        "de" to "Lässt den Inhalt bei Seitenwechseln kurz verschwommen erscheinen.", "it" to "Sfoca brevemente i contenuti durante le transizioni di pagina.",
+        "pt" to "Desfoca brevemente o conteúdo durante as transições de página.", "ru" to "Кратковременно размывает содержимое при смене страниц.",
+        "ja" to "ページ切り替え時にコンテンツを少しぼかします。", "zh" to "在页面切换时短暂模糊内容。",
+        "ar" to "يطبق تمويهًا قصيرًا على المحتوى أثناء انتقال الصفحات.", "ko" to "페이지를 전환할 때 콘텐츠를 잠시 흐리게 표시합니다."
+    ),
+    "motion_blur_level" to mapOf(
+        "tr" to "Bulanıklık düzeyi", "en" to "Blur level",
+        "es" to "Nivel de desenfoque", "fr" to "Niveau de flou",
+        "de" to "Unschärfestufe", "it" to "Livello di sfocatura",
+        "pt" to "Nível de desfoque", "ru" to "Уровень размытия",
+        "ja" to "ぼかしの強さ", "zh" to "模糊强度",
+        "ar" to "مستوى التمويه", "ko" to "흐림 강도"
+    ),
+    "motion_blur_low" to mapOf(
+        "tr" to "Az", "en" to "Low",
+        "es" to "Baja", "fr" to "Faible",
+        "de" to "Niedrig", "it" to "Bassa",
+        "pt" to "Baixa", "ru" to "Низкая",
+        "ja" to "弱", "zh" to "低",
+        "ar" to "منخفض", "ko" to "약하게"
+    ),
+    "motion_blur_medium" to mapOf(
+        "tr" to "Orta", "en" to "Medium",
+        "es" to "Media", "fr" to "Moyenne",
+        "de" to "Mittel", "it" to "Media",
+        "pt" to "Média", "ru" to "Средняя",
+        "ja" to "中", "zh" to "中",
+        "ar" to "متوسط", "ko" to "보통"
+    ),
+    "motion_blur_high" to mapOf(
+        "tr" to "Yüksek", "en" to "High",
+        "es" to "Alta", "fr" to "Élevée",
+        "de" to "Hoch", "it" to "Alta",
+        "pt" to "Alta", "ru" to "Высокая",
+        "ja" to "強", "zh" to "高",
+        "ar" to "مرتفع", "ko" to "강하게"
+    ),
+    "transition_haptic" to mapOf(
+        "tr" to "Geçiş titreşimi", "en" to "Transition vibration",
+        "es" to "Vibración de transición", "fr" to "Vibration de transition",
+        "de" to "Übergangsvibration", "it" to "Vibrazione di transizione",
+        "pt" to "Vibração de transição", "ru" to "Вибрация перехода",
+        "ja" to "切り替え時の振動", "zh" to "切换震动",
+        "ar" to "اهتزاز الانتقال", "ko" to "전환 진동"
+    ),
+    "transition_haptic_desc" to mapOf(
+        "tr" to "Sayfa geçişlerinde kısa bir sarsıntı ekler.", "en" to "Adds a brief shake when switching pages.",
+        "es" to "Añade una breve sacudida al cambiar de página.", "fr" to "Ajoute une brève secousse lors du changement de page.",
+        "de" to "Fügt beim Seitenwechsel ein kurzes Rütteln hinzu.", "it" to "Aggiunge una breve scossa quando si cambia pagina.",
+        "pt" to "Adiciona um breve tremor ao trocar de página.", "ru" to "Добавляет короткое встряхивание при смене страницы.",
+        "ja" to "ページ切り替え時に短い揺れを追加します。", "zh" to "切换页面时添加短暂的抖动。",
+        "ar" to "يضيف اهتزازًا قصيرًا عند تبديل الصفحات.", "ko" to "페이지를 전환할 때 짧은 흔들림을 추가합니다."
+    ),
+    "haptic_level" to mapOf(
+        "tr" to "Titreşim gücü", "en" to "Vibration strength",
+        "es" to "Intensidad de vibración", "fr" to "Intensité de la vibration",
+        "de" to "Vibrationsstärke", "it" to "Intensità della vibrazione",
+        "pt" to "Intensidade da vibração", "ru" to "Сила вибрации",
+        "ja" to "振動の強さ", "zh" to "震动强度",
+        "ar" to "قوة الاهتزاز", "ko" to "진동 강도"
+    ),
+    "haptic_light" to mapOf(
+        "tr" to "Hafif", "en" to "Light",
+        "es" to "Ligera", "fr" to "Légère",
+        "de" to "Leicht", "it" to "Leggera",
+        "pt" to "Leve", "ru" to "Лёгкая",
+        "ja" to "弱め", "zh" to "轻",
+        "ar" to "خفيف", "ko" to "약하게"
+    ),
+    "haptic_strong" to mapOf(
+        "tr" to "Güçlü", "en" to "Strong",
+        "es" to "Fuerte", "fr" to "Forte",
+        "de" to "Stark", "it" to "Forte",
+        "pt" to "Forte", "ru" to "Сильная",
+        "ja" to "強め", "zh" to "强",
+        "ar" to "قوي", "ko" to "강하게"
+    ),
 )
 
 fun Strings.dt(key: String): String {

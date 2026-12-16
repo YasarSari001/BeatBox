@@ -2,6 +2,7 @@ package com.blackstack.beatbox.desktop
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -79,6 +80,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -206,6 +208,20 @@ fun main() = application {
     var nowPlayingVisible by remember { mutableStateOf(prefs.getBoolean("now_playing_visible", true)) }
     var closeToTray by remember { mutableStateOf(prefs.getBoolean("close_to_tray", true)) }
     var glassEnabled by remember { mutableStateOf(prefs.getBoolean("glass_enabled", false)) }
+    var motionBlurEnabled by remember { mutableStateOf(prefs.getBoolean("motion_blur_enabled", true)) }
+    var motionBlurLevel by remember {
+        mutableStateOf(
+            runCatching { DesktopMotionBlurLevel.valueOf(prefs.get("motion_blur_level", "LOW")) }
+                .getOrDefault(DesktopMotionBlurLevel.LOW)
+        )
+    }
+    var hapticEnabled by remember { mutableStateOf(prefs.getBoolean("haptic_enabled", true)) }
+    var hapticLevel by remember {
+        mutableStateOf(
+            runCatching { DesktopHapticLevel.valueOf(prefs.get("haptic_level", "LIGHT")) }
+                .getOrDefault(DesktopHapticLevel.LIGHT)
+        )
+    }
 
     fun onGlassEnabledChanged(value: Boolean) {
         glassEnabled = value
@@ -300,6 +316,26 @@ fun main() = application {
                 },
                 glassEnabled = glassEnabled,
                 onGlassEnabledChange = ::onGlassEnabledChanged,
+                motionBlurEnabled = motionBlurEnabled,
+                onMotionBlurEnabledChange = { enabled ->
+                    motionBlurEnabled = enabled
+                    prefs.putBoolean("motion_blur_enabled", enabled)
+                },
+                motionBlurLevel = motionBlurLevel,
+                onMotionBlurLevelChange = { level ->
+                    motionBlurLevel = level
+                    prefs.put("motion_blur_level", level.name)
+                },
+                hapticEnabled = hapticEnabled,
+                onHapticEnabledChange = { enabled ->
+                    hapticEnabled = enabled
+                    prefs.putBoolean("haptic_enabled", enabled)
+                },
+                hapticLevel = hapticLevel,
+                onHapticLevelChange = { level ->
+                    hapticLevel = level
+                    prefs.put("haptic_level", level.name)
+                },
                 onExit = { quit() },
             )
         }
@@ -319,6 +355,14 @@ private fun BeatBoxDesktop(
     onAlbumArtAccentChange: ((Color) -> Unit)? = null,
     glassEnabled: Boolean,
     onGlassEnabledChange: (Boolean) -> Unit,
+    motionBlurEnabled: Boolean,
+    onMotionBlurEnabledChange: (Boolean) -> Unit,
+    motionBlurLevel: DesktopMotionBlurLevel,
+    onMotionBlurLevelChange: (DesktopMotionBlurLevel) -> Unit,
+    hapticEnabled: Boolean,
+    onHapticEnabledChange: (Boolean) -> Unit,
+    hapticLevel: DesktopHapticLevel,
+    onHapticLevelChange: (DesktopHapticLevel) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val videoEngine = remember { VideoEngine() }
@@ -335,6 +379,35 @@ private fun BeatBoxDesktop(
     val strings = remember(language) { Strings(language) }
 
     var page by remember { mutableStateOf(Page.HOME) }
+
+    // Sayfa geçişi efektleri: kısa bulanıklık (hareket bulanıklılığı) ve sarsıntı (titreşim).
+    val pageShake = remember { Animatable(0f) }
+    val pageBlur = remember { Animatable(0f) }
+    var lastAnimatedPage by remember { mutableStateOf<Page?>(null) }
+    LaunchedEffect(page) {
+        val previous = lastAnimatedPage
+        lastAnimatedPage = page
+        if (previous == null || previous == page) return@LaunchedEffect
+        if (motionBlurEnabled && motionBlurLevel.blurDp > 0) {
+            launch {
+                pageBlur.snapTo(motionBlurLevel.blurDp.toFloat())
+                pageBlur.animateTo(0f, tween(220))
+            }
+        }
+        if (hapticEnabled) {
+            launch {
+                val amp = hapticLevel.amplitudeDp.toFloat()
+                val step = (hapticLevel.durationMs / 6).coerceAtLeast(20)
+                pageShake.snapTo(0f)
+                pageShake.animateTo(amp, tween(step))
+                pageShake.animateTo(-amp, tween(step))
+                pageShake.animateTo(amp * 0.6f, tween(step))
+                pageShake.animateTo(-amp * 0.6f, tween(step))
+                pageShake.animateTo(amp * 0.3f, tween(step))
+                pageShake.animateTo(0f, tween(step))
+            }
+        }
+    }
     var nowPlayingVisible by remember {
         mutableStateOf(prefs.getBoolean("now_playing_visible", true))
     }
@@ -752,7 +825,12 @@ private fun BeatBoxDesktop(
                     )
                 }
 
-                Box(Modifier.weight(1f).fillMaxWidth()) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .graphicsLayer { translationX = pageShake.value.dp.toPx() }
+                ) {
                     // Sayfa geçişi: yeni içerik hafifçe yukarıdan kayarak belirir.
                     AnimatedContent(
                         targetState = page,
@@ -764,6 +842,14 @@ private fun BeatBoxDesktop(
                         },
                         label = "page_transition",
                     ) { visiblePage ->
+                        val blurRadius = pageBlur.value
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(
+                                    if (blurRadius > 0.05f) Modifier.blur(blurRadius.dp) else Modifier
+                                ),
+                        ) {
                         when (visiblePage) {
                         Page.HOME -> HomePage(
                             strings = strings,
@@ -872,6 +958,14 @@ private fun BeatBoxDesktop(
                             onCloseToTrayChange = onCloseToTrayChange,
                             glassEnabled = glassEnabled,
                             onGlassEnabledChange = onGlassEnabledChange,
+                            motionBlurEnabled = motionBlurEnabled,
+                            onMotionBlurEnabledChange = onMotionBlurEnabledChange,
+                            motionBlurLevel = motionBlurLevel,
+                            onMotionBlurLevelChange = onMotionBlurLevelChange,
+                            hapticEnabled = hapticEnabled,
+                            onHapticEnabledChange = onHapticEnabledChange,
+                            hapticLevel = hapticLevel,
+                            onHapticLevelChange = onHapticLevelChange,
                             crossfadeSeconds = crossfadeSeconds,
                             onCrossfadeChange = { crossfadeSeconds = it },
                             replayGain = replayGain,
@@ -972,6 +1066,7 @@ private fun BeatBoxDesktop(
                                 }
                             },
                         )
+                        }
                     }
                     }
                 }

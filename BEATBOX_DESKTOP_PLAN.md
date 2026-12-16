@@ -184,6 +184,13 @@
 - `Main.kt`: `Page.HISTORY`, gezinme çubuğu öğesi ve sayfa başlığı; `DesktopStrings.kt`: `history`, `history_recent`, `history_empty`, `history_clear`, `history_play_count` × 12 dil.
 - `:desktop:compileKotlin` ve `:desktop:test` yeşil.
 
+### 2026-12-16 — Hareket bulanıklılığı ve geçiş titreşimi ✅
+- `DesktopMotion.kt`: `DesktopMotionBlurLevel` (Az 2dp / Orta 4dp / Yüksek 7dp), `DesktopHapticLevel` (Hafif / Güçlü).
+- `Main.kt`: tercih state'leri (`motion_blur_enabled`, `motion_blur_level`, `haptic_enabled`, `haptic_level`), `LaunchedEffect(page)` ile sayfa geçişinde `Modifier.blur` ve yatay sarsıntı (`Animatable`).
+- `SettingsPage`: bulanıklık açma/kapama + düzey çipleri, titreşim açma/kapama + güç çipleri.
+- `DesktopStrings.kt`: 12 yeni anahtar × 12 dil.
+- `:desktop:compileKotlin` ve `:desktop:test` yeşil.
+
 ## 7. Gelecek / Backlog (kullanıcıdan gelen geniş özellik listesi)
 Aşağıdaki özellikler masaüstü için değerlendirilecek; sıralama henüz yapılmadı:
 
@@ -192,7 +199,7 @@ Aşağıdaki özellikler masaüstü için değerlendirilecek; sıralama henüz y
 - [x] 6 hazır vurgu rengi + HEX ile özel renk — 2026-12-14 (customAccent + SettingsPage HEX girişi + kalıcılık)
 - [x] 8 palet stili (2 yeni renk eklenerek 6'dan 8'e çıkarma) — 2026-12-14 (Violet, Emerald)
 - [x] Arayüz iyileştirmeleri anahtarı (cam görünüm) — 2026-12-14 (glassEnabled tercihi + SettingsPage toggle + kalıcılık)
-- [ ] Hareket bulanıklılığı (Az/Orta/Yüksek), geçiş titreşimi (Hafif/Güçlü)
+- [x] Hareket bulanıklılığı (Az/Orta/Yüksek), geçiş titreşimi (Hafif/Güçlü) — 2026-12-16 (DesktopMotion: sayfa geçişi bulanıklığı ve sarsıntı, SettingsPage seçicileri + kalıcılık)
 
 **Kitaplık ve tarama**
 - Alt klasörler, gizli dosyalar atlanıyor; "en kısa süre" filtresi eklenebilir

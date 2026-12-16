@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FilterNone
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.rounded.Nightlight
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -91,6 +93,14 @@ fun SettingsPage(
     onCloseToTrayChange: (Boolean) -> Unit,
     glassEnabled: Boolean,
     onGlassEnabledChange: (Boolean) -> Unit,
+    motionBlurEnabled: Boolean,
+    onMotionBlurEnabledChange: (Boolean) -> Unit,
+    motionBlurLevel: DesktopMotionBlurLevel,
+    onMotionBlurLevelChange: (DesktopMotionBlurLevel) -> Unit,
+    hapticEnabled: Boolean,
+    onHapticEnabledChange: (Boolean) -> Unit,
+    hapticLevel: DesktopHapticLevel,
+    onHapticLevelChange: (DesktopHapticLevel) -> Unit,
     crossfadeSeconds: Float,
     onCrossfadeChange: (Float) -> Unit,
     replayGain: Boolean,
@@ -231,6 +241,54 @@ fun SettingsPage(
                 subtitle = strings.dt("glass_enabled_desc"),
             ) {
                 Switch(checked = glassEnabled, onCheckedChange = onGlassEnabledChange)
+            }
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Rounded.BlurOn,
+                title = strings.dt("motion_blur"),
+                subtitle = strings.dt("motion_blur_desc"),
+            ) {
+                Switch(checked = motionBlurEnabled, onCheckedChange = onMotionBlurEnabledChange)
+            }
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Rounded.BlurOn,
+                title = strings.dt("motion_blur_level"),
+                subtitle = strings.dt(motionBlurLevel.labelKey),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DesktopMotionBlurLevel.values().forEach { level ->
+                        Chip(
+                            text = strings.dt(level.labelKey),
+                            selected = motionBlurLevel == level,
+                            onClick = { onMotionBlurLevelChange(level) },
+                        )
+                    }
+                }
+            }
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Rounded.Vibration,
+                title = strings.dt("transition_haptic"),
+                subtitle = strings.dt("transition_haptic_desc"),
+            ) {
+                Switch(checked = hapticEnabled, onCheckedChange = onHapticEnabledChange)
+            }
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Rounded.Vibration,
+                title = strings.dt("haptic_level"),
+                subtitle = strings.dt(hapticLevel.labelKey),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DesktopHapticLevel.values().forEach { level ->
+                        Chip(
+                            text = strings.dt(level.labelKey),
+                            selected = hapticLevel == level,
+                            onClick = { onHapticLevelChange(level) },
+                        )
+                    }
+                }
             }
         }
 
