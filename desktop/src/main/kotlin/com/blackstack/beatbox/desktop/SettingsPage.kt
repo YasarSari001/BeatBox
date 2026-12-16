@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FilterNone
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -104,6 +105,8 @@ fun SettingsPage(
     onHapticLevelChange: (DesktopHapticLevel) -> Unit,
     minDurationSeconds: Int,
     onMinDurationChange: (Int) -> Unit,
+    downloadCovers: Boolean,
+    onDownloadCoversChange: (Boolean) -> Unit,
     crossfadeSeconds: Float,
     onCrossfadeChange: (Float) -> Unit,
     replayGain: Boolean,
@@ -423,6 +426,14 @@ fun SettingsPage(
                 subtitle = strings.dt("refresh_library_desc"),
             ) {
                 Chip(text = strings.get("refresh"), selected = false, onClick = onRefresh)
+            }
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Rounded.Download,
+                title = strings.dt("download_covers"),
+                subtitle = strings.dt("download_covers_desc"),
+            ) {
+                Switch(checked = downloadCovers, onCheckedChange = onDownloadCoversChange)
             }
             SettingsDivider()
             SettingsRow(

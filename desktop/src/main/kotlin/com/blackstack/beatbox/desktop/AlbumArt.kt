@@ -15,6 +15,10 @@ import javax.imageio.ImageIO
  * önbelleğe alınır, böylece ızgara kaydırılırken tekrar tekrar disk okunmaz.
  */
 object AlbumArt {
+    /** Ayar açıksa gömülü kapağı olmayan parçalar için internetten kapak indirilir. */
+    @Volatile
+    var downloadEnabled: Boolean = true
+
     // ConcurrentHashMap null değer kabul etmediği için kapağı olmayan
     // dosyalar ayrı bir kümede işaretlenir; böylece disk tekrar okunmaz.
     private val cache = ConcurrentHashMap<String, ImageBitmap>()
@@ -24,9 +28,7 @@ object AlbumArt {
         val key = track.file.absolutePath
         cache[key]?.let { return it }
         if (key in missing) return null
-        val bytes = runCatching {
-            AudioFileIO.read(track.file).tag?.firstArtwork?.binaryData
-        }.getOrNull()
+        val bytes = embeddedBytes(track) ?: downloadedBytes(track)
         val bitmap = bytes?.let(::decode)
         if (bitmap == null) missing += key else cache[key] = bitmap
         return bitmap
@@ -34,11 +36,17 @@ object AlbumArt {
 
     /** Kapak görüntüsünden tema rengi (primary + onPrimary) çıkarır. */
     fun coverColors(track: Track): Pair<Color, Color>? {
-        val key = track.file.absolutePath
-        val bytes = runCatching {
-            AudioFileIO.read(track.file).tag?.firstArtwork?.binaryData
-        }.getOrNull()
+        val bytes = embeddedBytes(track) ?: downloadedBytes(track)
         return bytes?.let { DesktopColorExtractor.themeFromBytes(it) }
+    }
+
+    private fun embeddedBytes(track: Track): ByteArray? = runCatching {
+        AudioFileIO.read(track.file).tag?.firstArtwork?.binaryData
+    }.getOrNull()
+
+    private fun downloadedBytes(track: Track): ByteArray? {
+        if (!downloadEnabled || track.kind != MediaKind.AUDIO) return null
+        return DesktopCoverFetcher.fetch(track)
     }
 
     private fun decode(bytes: ByteArray): ImageBitmap? = runCatching {

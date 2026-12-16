@@ -199,6 +199,14 @@
 - `DesktopStrings.kt`: `min_duration`, `min_duration_desc`, `min_duration_off`, `min_duration_value`, `sec_short` × 12 dil.
 - `:desktop:compileKotlin` ve `:desktop:test` yeşil.
 
+### 2026-12-16 — İnternetten albüm kapağı indirme ✅
+- `DesktopCoverFetcher.kt`: iTunes Search API'de başlık + sanatçı arar, `artworkUrl100` → 600×600, görüntüyü doğrular, `~/.beatbox/covers/<sha1>.jpg` önbelleğine yazar; başarısız denemeler oturum boyunca yeniden denenmez.
+- `AlbumArt.kt`: gömülü kapak yoksa (ayar açıksa) indirilen kapak kullanılır; `coverColors()` da indirilen kapağı kullanır; `downloadEnabled` bayrağı.
+- `Main.kt` + `SettingsPage`: `download_covers` anahtarı (varsayılan açık) ve kitaplık grubunda satırı.
+- `DesktopCoverFetcherTest`: URL ayrıştırma, kapak yokluğu, önbellek anahtarı normalizasyonu.
+- `DesktopStrings.kt`: `download_covers`, `download_covers_desc` × 12 dil.
+- `:desktop:compileKotlin` ve `:desktop:test` yeşil.
+
 ## 7. Gelecek / Backlog (kullanıcıdan gelen geniş özellik listesi)
 Aşağıdaki özellikler masaüstü için değerlendirilecek; sıralama henüz yapılmadı:
 
@@ -211,7 +219,7 @@ Aşağıdaki özellikler masaüstü için değerlendirilecek; sıralama henüz y
 
 **Kitaplık ve tarama**
 - [x] En kısa süre filtresi — 2026-12-16 (Kapalı/30 sn/1/2/5 dk; `filterTracks` + SettingsPage kitaplık grubu + kalıcılık; alt klasörler taranıyor, gizli dosyalar atlanıyor)
-- İnternetten albüm kapağı indirme (kapak yoksa)
+- [x] İnternetten albüm kapağı indirme (kapak yoksa) — 2026-12-16 (iTunes arama + `~/.beatbox/covers` önbelleği, `AlbumArt` otomatik geri dönüş, ayar anahtarı)
 
 **Oynatıcı**
 - Oynatma hızı (0.5× … 2×), şarkı paylaşımı

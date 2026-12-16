@@ -837,6 +837,22 @@ private val desktopStrings: Map<String, Map<String, String>> = mapOf(
         "ja" to "秒", "zh" to "秒",
         "ar" to "ث", "ko" to "초"
     ),
+    "download_covers" to mapOf(
+        "tr" to "Kapakları internetten indir", "en" to "Download covers from the internet",
+        "es" to "Descargar carátulas de internet", "fr" to "Télécharger les pochettes depuis Internet",
+        "de" to "Cover aus dem Internet laden", "it" to "Scarica le copertine da Internet",
+        "pt" to "Baixar capas da internet", "ru" to "Скачивать обложки из интернета",
+        "ja" to "インターネットからカバーをダウンロード", "zh" to "从互联网下载封面",
+        "ar" to "تنزيل الأغلفة من الإنترنت", "ko" to "인터넷에서 커버 다운로드"
+    ),
+    "download_covers_desc" to mapOf(
+        "tr" to "Gömülü kapağı olmayan parçalar için iTunes'tan kapak arar.", "en" to "Looks up missing covers from iTunes.",
+        "es" to "Busca carátulas faltantes en iTunes.", "fr" to "Recherche les pochettes manquantes sur iTunes.",
+        "de" to "Sucht fehlende Cover bei iTunes.", "it" to "Cerca le copertine mancanti su iTunes.",
+        "pt" to "Procura capas ausentes no iTunes.", "ru" to "Ищет отсутствующие обложки в iTunes.",
+        "ja" to "見つからないカバーをiTunesで検索します。", "zh" to "在 iTunes 中查找缺失的封面。",
+        "ar" to "يبحث عن الأغلفة المفقودة في iTunes.", "ko" to "누락된 커버를 iTunes에서 검색합니다."
+    ),
 )
 
 fun Strings.dt(key: String): String {

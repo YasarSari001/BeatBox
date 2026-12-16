@@ -224,6 +224,7 @@ fun main() = application {
     }
 
     var minDurationSeconds by remember { mutableStateOf(prefs.getInt("min_duration_seconds", 0)) }
+    var downloadCovers by remember { mutableStateOf(prefs.getBoolean("download_covers", true)) }
 
     fun onGlassEnabledChanged(value: Boolean) {
         glassEnabled = value
@@ -343,6 +344,11 @@ fun main() = application {
                     minDurationSeconds = seconds
                     prefs.putInt("min_duration_seconds", seconds)
                 },
+                downloadCovers = downloadCovers,
+                onDownloadCoversChange = { enabled ->
+                    downloadCovers = enabled
+                    prefs.putBoolean("download_covers", enabled)
+                },
                 onExit = { quit() },
             )
         }
@@ -372,6 +378,8 @@ private fun BeatBoxDesktop(
     onHapticLevelChange: (DesktopHapticLevel) -> Unit,
     minDurationSeconds: Int,
     onMinDurationChange: (Int) -> Unit,
+    downloadCovers: Boolean,
+    onDownloadCoversChange: (Boolean) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val videoEngine = remember { VideoEngine() }
@@ -388,6 +396,10 @@ private fun BeatBoxDesktop(
     val strings = remember(language) { Strings(language) }
 
     var page by remember { mutableStateOf(Page.HOME) }
+
+    LaunchedEffect(downloadCovers) {
+        AlbumArt.downloadEnabled = downloadCovers
+    }
 
     // Sayfa geçişi efektleri: kısa bulanıklık (hareket bulanıklılığı) ve sarsıntı (titreşim).
     val pageShake = remember { Animatable(0f) }
@@ -977,6 +989,8 @@ private fun BeatBoxDesktop(
                             onHapticLevelChange = onHapticLevelChange,
                             minDurationSeconds = minDurationSeconds,
                             onMinDurationChange = onMinDurationChange,
+                            downloadCovers = downloadCovers,
+                            onDownloadCoversChange = onDownloadCoversChange,
                             crossfadeSeconds = crossfadeSeconds,
                             onCrossfadeChange = { crossfadeSeconds = it },
                             replayGain = replayGain,
