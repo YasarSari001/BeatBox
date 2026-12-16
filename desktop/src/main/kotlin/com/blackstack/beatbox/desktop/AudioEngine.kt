@@ -40,6 +40,18 @@ class AudioEngine {
     /** Parçalar arası geçiş süresi (saniye). 0 = boşluksuz (gapless) geçiş. */
     @Volatile var crossfadeSeconds: Float = 0f
 
+    /**
+     * Oynatma hızı (0.5× … 2×). Hız değişikliği çalan parçaya anında uygulanır;
+     * yeniden örnekleme nedeniyle ses perdesi de hızla birlikte değişir.
+     */
+    @Volatile var speed: Float = 1f
+        private set
+
+    /** Oynatma hızını 0.5×–2× aralığına sınırlayarak ayarlar. */
+    fun setSpeed(value: Float) {
+        speed = value.coerceIn(0.5f, 2f)
+    }
+
     /** ReplayGain etiketlerini ses seviyesine uygula. */
     @Volatile var replayGainEnabled: Boolean = false
 
@@ -211,10 +223,14 @@ class AudioEngine {
                 val meter = BandMeter(pcm.sampleRate)
                 val buffer = ByteArray(8192)
                 val fadeBuffer = ByteArray(8192)
+                val resampled = ByteArray(32768)
+                val fadeResampled = ByteArray(32768)
                 val fadeFrames = (crossfadeSeconds.coerceAtLeast(0f) * pcm.sampleRate).toLong()
                 var fadeDone = 0L
                 var nextStream: javax.sound.sampled.AudioInputStream? = null
                 var nextChain: EqChain? = null
+                var nextResampler: PcmResampler? = null
+                var resampler = PcmResampler(pcm.channels)
                 var chain = currentChain ?: EqChain(pcm.sampleRate, pcm.channels, eqPreset)
                     .also { currentChain = it }
 
@@ -226,6 +242,8 @@ class AudioEngine {
                     stream = upcoming
                     chain = nextChain ?: EqChain(pcm.sampleRate, pcm.channels, eqPreset)
                     currentChain = chain
+                    resampler = nextResampler ?: PcmResampler(pcm.channels)
+                    nextResampler = null
                     currentGain = nextGain
                     trackDuration = nextDuration
                     framesPlayed = if (fadeFrames > 0) fadeDone else 0L
@@ -256,6 +274,7 @@ class AudioEngine {
                         if (opened != null) {
                             nextStream = opened
                             nextChain = EqChain(pcm.sampleRate, pcm.channels, eqPreset)
+                            nextResampler = PcmResampler(pcm.channels)
                         } else {
                             nextFile = null
                         }
@@ -265,7 +284,10 @@ class AudioEngine {
                     if (read <= 0) {
                         if (nextStream == null && nextFile != null) {
                             nextStream = runCatching { openConverted(nextFile!!, pcm) }.getOrNull()
-                            if (nextStream != null) nextChain = EqChain(pcm.sampleRate, pcm.channels, eqPreset)
+                            if (nextStream != null) {
+                                nextChain = EqChain(pcm.sampleRate, pcm.channels, eqPreset)
+                                nextResampler = PcmResampler(pcm.channels)
+                            }
                         }
                         if (advance()) continue
                         completed = token == runToken
@@ -275,19 +297,41 @@ class AudioEngine {
                     if (eqPreset != EQPreset.NONE) chain.process(buffer, read)
                     applyGain(buffer, read, pcm.channels, currentGain)
 
-                    var writeLength = read
+                    val sourceFrames = read / frameSize
+                    val speedNow = speed.coerceIn(0.5f, 2f)
+                    val useResampler = speedNow != 1f
+                    val target: ByteArray
+                    val writeLength: Int
+                    if (useResampler) {
+                        target = resampled
+                        writeLength = resampler.process(buffer, read, speedNow, resampled)
+                    } else {
+                        target = buffer
+                        writeLength = read
+                    }
+
                     if (nextStream != null && fadeFrames > 0) {
                         val nextRead = nextStream!!.read(fadeBuffer)
                         if (nextRead > 0) {
                             if (eqPreset != EQPreset.NONE) nextChain?.process(fadeBuffer, nextRead)
                             applyGain(fadeBuffer, nextRead, pcm.channels, nextGain)
+                            val incoming: ByteArray
+                            val incomingLength: Int
+                            if (useResampler) {
+                                incoming = fadeResampled
+                                incomingLength = (nextResampler ?: PcmResampler(pcm.channels).also { nextResampler = it })
+                                    .process(fadeBuffer, nextRead, speedNow, fadeResampled)
+                            } else {
+                                incoming = fadeBuffer
+                                incomingLength = nextRead
+                            }
                             val progress = (fadeDone.toFloat() / fadeFrames).coerceIn(0f, 1f)
-                            mixFade(buffer, read, fadeBuffer, nextRead, progress)
+                            mixFade(target, writeLength, incoming, incomingLength, progress)
                         }
-                        fadeDone += read / frameSize
+                        fadeDone += sourceFrames
                     }
 
-                    bands = meter.feed(buffer, writeLength, pcm.channels)
+                    bands = meter.feed(target, writeLength, pcm.channels)
                     level = meter.lastLevel
                     var offset = 0
                     while (offset < writeLength && token == runToken) {
@@ -295,9 +339,9 @@ class AudioEngine {
                             Thread.sleep(20)
                             continue
                         }
-                        offset += audioLine.write(buffer, offset, writeLength - offset)
+                        offset += audioLine.write(target, offset, writeLength - offset)
                     }
-                    framesPlayed += read / frameSize
+                    framesPlayed += sourceFrames
 
                     if (nextStream != null && fadeFrames > 0 && fadeDone >= fadeFrames) {
                         advance()
@@ -548,5 +592,68 @@ private class BandMeter(sampleRate: Float) {
             result[band] = (smoothed[band] * 26f * boost).coerceIn(0f, 1f)
         }
         return result
+    }
+}
+
+/**
+ * 16 bit PCM akışını [speed] oranında yeniden örnekler.
+ *
+ * Hız > 1 kaynak örnekleri daha hızlı tüketip kısa tampon üretir; hız < 1
+ * daha uzun tampon üretir. Perde hız ile birlikte değişir (teyp etkisi).
+ * Tampon sınırlarında son kare ve kesirli konum taşınır; doğrusal ara
+ * değerleme kesintisiz sürer.
+ */
+internal class PcmResampler(private val channels: Int) {
+    private val prevFrame = ShortArray(channels)
+    private var pos = 0.0
+
+    /**
+     * [source] içindeki [sourceBytes] baytı [speed] oranında örnekleyip [dest]
+     * tamponuna yazar; üretilen bayt sayısını döndürür.
+     */
+    fun process(source: ByteArray, sourceBytes: Int, speed: Float, dest: ByteArray): Int {
+        val frameSize = channels * 2
+        val frames = sourceBytes / frameSize
+        if (frames <= 0) return 0
+        var position = pos
+        var outFrames = 0
+        while (true) {
+            if ((outFrames + 1) * frameSize > dest.size) break
+            val index = kotlin.math.floor(position).toInt()
+            if (index >= frames) break
+            val frac = (position - index).toFloat()
+            for (channel in 0 until channels) {
+                val a = if (index < 0) {
+                    prevFrame[channel].toInt()
+                } else {
+                    readSample(source, index, channel)
+                }
+                val b = when {
+                    index < 0 -> if (index + 1 < 0) prevFrame[channel].toInt() else readSample(source, 0, channel)
+                    index + 1 >= frames -> a
+                    else -> readSample(source, index + 1, channel)
+                }
+                val value = (a + (b - a) * frac).toInt().coerceIn(-32_768, 32_767)
+                writeSample(dest, outFrames, channel, value)
+            }
+            outFrames++
+            position += speed
+        }
+        pos = position - frames
+        for (channel in 0 until channels) {
+            prevFrame[channel] = readSample(source, frames - 1, channel).toShort()
+        }
+        return outFrames * frameSize
+    }
+
+    private fun readSample(buffer: ByteArray, frame: Int, channel: Int): Int {
+        val index = (frame * channels + channel) * 2
+        return ((buffer[index + 1].toInt() shl 8) or (buffer[index].toInt() and 0xFF)).toShort().toInt()
+    }
+
+    private fun writeSample(buffer: ByteArray, frame: Int, channel: Int, value: Int) {
+        val index = (frame * channels + channel) * 2
+        buffer[index] = (value and 0xFF).toByte()
+        buffer[index + 1] = ((value shr 8) and 0xFF).toByte()
     }
 }

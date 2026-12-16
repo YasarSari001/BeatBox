@@ -853,6 +853,22 @@ private val desktopStrings: Map<String, Map<String, String>> = mapOf(
         "ja" to "見つからないカバーをiTunesで検索します。", "zh" to "在 iTunes 中查找缺失的封面。",
         "ar" to "يبحث عن الأغلفة المفقودة في iTunes.", "ko" to "누락된 커버를 iTunes에서 검색합니다."
     ),
+    "playback_speed" to mapOf(
+        "tr" to "Oynatma hızı", "en" to "Playback speed",
+        "es" to "Velocidad de reproducción", "fr" to "Vitesse de lecture",
+        "de" to "Wiedergabegeschwindigkeit", "it" to "Velocità di riproduzione",
+        "pt" to "Velocidade de reprodução", "ru" to "Скорость воспроизведения",
+        "ja" to "再生速度", "zh" to "播放速度",
+        "ar" to "سرعة التشغيل", "ko" to "재생 속도"
+    ),
+    "playback_speed_desc" to mapOf(
+        "tr" to "Ses perdesi hızla birlikte değişir.", "en" to "Pitch changes with the speed.",
+        "es" to "El tono cambia con la velocidad.", "fr" to "La hauteur change avec la vitesse.",
+        "de" to "Die Tonhöhe ändert sich mit der Geschwindigkeit.", "it" to "L'intonazione cambia con la velocità.",
+        "pt" to "O tom muda com a velocidade.", "ru" to "Высота тона меняется вместе со скоростью.",
+        "ja" to "ピッチは速度に合わせて変わります。", "zh" to "音高会随速度变化。",
+        "ar" to "تتغير النغمة مع السرعة.", "ko" to "음높이가 속도에 따라 변합니다."
+    ),
 )
 
 fun Strings.dt(key: String): String {

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Minimize
 import androidx.compose.material.icons.rounded.Nightlight
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Vibration
@@ -107,6 +108,8 @@ fun SettingsPage(
     onMinDurationChange: (Int) -> Unit,
     downloadCovers: Boolean,
     onDownloadCoversChange: (Boolean) -> Unit,
+    playbackSpeed: Float,
+    onPlaybackSpeedChange: (Float) -> Unit,
     crossfadeSeconds: Float,
     onCrossfadeChange: (Float) -> Unit,
     replayGain: Boolean,
@@ -315,6 +318,27 @@ fun SettingsPage(
                             text = label,
                             selected = crossfadeSeconds == seconds,
                             onClick = { onCrossfadeChange(seconds) },
+                        )
+                    }
+                }
+            }
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Rounded.Speed,
+                title = strings.dt("playback_speed"),
+                subtitle = strings.dt("playback_speed_desc"),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { speed ->
+                        val label = if (speed == 1f) {
+                            "1×"
+                        } else {
+                            "${speed.toString().trimEnd('0').trimEnd('.')}×"
+                        }
+                        Chip(
+                            text = label,
+                            selected = kotlin.math.abs(playbackSpeed - speed) < 0.001f,
+                            onClick = { onPlaybackSpeedChange(speed) },
                         )
                     }
                 }

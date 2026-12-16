@@ -207,6 +207,13 @@
 - `DesktopStrings.kt`: `download_covers`, `download_covers_desc` × 12 dil.
 - `:desktop:compileKotlin` ve `:desktop:test` yeşil.
 
+### 2026-12-16 — Oynatma hızı (0.5× … 2×) ✅
+- `AudioEngine.kt`: `speed` (`setSpeed` 0.5–2.0 aralığına kısıtlar), `PcmResampler` (doğrusal ara değerleme, tampon sınırları arasında durum taşıma); EQ/kazanç sonrası yeniden örnekleme, crossfade'de iki akış da aynı hızla örneklenir; `framesPlayed` kaynak kare bazında kalır (konum/süre doğru).
+- `Main.kt`: `playback_speed` tercihi, `LaunchedEffect` ile `engine.setSpeed`; SettingsPage'te 0.5× / 0.75× / 1× / 1.25× / 1.5× / 2× çipleri.
+- `PcmResamplerTest`: 1×, 2×, 0.5×, tamponlar arası durum, stereo kanal sırası.
+- `DesktopStrings.kt`: `playback_speed`, `playback_speed_desc` × 12 dil.
+- `:desktop:compileKotlin` ve `:desktop:test` yeşil (28 test).
+
 ## 7. Gelecek / Backlog (kullanıcıdan gelen geniş özellik listesi)
 Aşağıdaki özellikler masaüstü için değerlendirilecek; sıralama henüz yapılmadı:
 
@@ -222,7 +229,8 @@ Aşağıdaki özellikler masaüstü için değerlendirilecek; sıralama henüz y
 - [x] İnternetten albüm kapağı indirme (kapak yoksa) — 2026-12-16 (iTunes arama + `~/.beatbox/covers` önbelleği, `AlbumArt` otomatik geri dönüş, ayar anahtarı)
 
 **Oynatıcı**
-- Oynatma hızı (0.5× … 2×), şarkı paylaşımı
+- [x] Oynatma hızı (0.5× … 2×) — 2026-12-16 (`AudioEngine.speed` + `PcmResampler`, SettingsPage hız çipleri + kalıcılık)
+- [ ] Şarkı paylaşımı
 - Söz kartı paylaşımı ve söz kartı videosu
 - Ses odağı, kulaklık çıkarma davranışı, sarsınca karıştır, ekranı açık tut, performans modu
 

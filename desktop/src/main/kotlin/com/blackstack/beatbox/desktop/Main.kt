@@ -225,6 +225,7 @@ fun main() = application {
 
     var minDurationSeconds by remember { mutableStateOf(prefs.getInt("min_duration_seconds", 0)) }
     var downloadCovers by remember { mutableStateOf(prefs.getBoolean("download_covers", true)) }
+    var playbackSpeed by remember { mutableStateOf(prefs.getFloat("playback_speed", 1f)) }
 
     fun onGlassEnabledChanged(value: Boolean) {
         glassEnabled = value
@@ -349,6 +350,11 @@ fun main() = application {
                     downloadCovers = enabled
                     prefs.putBoolean("download_covers", enabled)
                 },
+                playbackSpeed = playbackSpeed,
+                onPlaybackSpeedChange = { speed ->
+                    playbackSpeed = speed
+                    prefs.putFloat("playback_speed", speed)
+                },
                 onExit = { quit() },
             )
         }
@@ -380,6 +386,8 @@ private fun BeatBoxDesktop(
     onMinDurationChange: (Int) -> Unit,
     downloadCovers: Boolean,
     onDownloadCoversChange: (Boolean) -> Unit,
+    playbackSpeed: Float,
+    onPlaybackSpeedChange: (Float) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val videoEngine = remember { VideoEngine() }
@@ -399,6 +407,10 @@ private fun BeatBoxDesktop(
 
     LaunchedEffect(downloadCovers) {
         AlbumArt.downloadEnabled = downloadCovers
+    }
+
+    LaunchedEffect(playbackSpeed) {
+        engine.setSpeed(playbackSpeed)
     }
 
     // Sayfa geçişi efektleri: kısa bulanıklık (hareket bulanıklılığı) ve sarsıntı (titreşim).
@@ -991,6 +1003,8 @@ private fun BeatBoxDesktop(
                             onMinDurationChange = onMinDurationChange,
                             downloadCovers = downloadCovers,
                             onDownloadCoversChange = onDownloadCoversChange,
+                            playbackSpeed = playbackSpeed,
+                            onPlaybackSpeedChange = onPlaybackSpeedChange,
                             crossfadeSeconds = crossfadeSeconds,
                             onCrossfadeChange = { crossfadeSeconds = it },
                             replayGain = replayGain,
