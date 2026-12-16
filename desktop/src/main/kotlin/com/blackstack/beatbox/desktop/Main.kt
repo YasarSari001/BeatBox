@@ -549,7 +549,24 @@ private fun BeatBoxDesktop(
     val eqNow by rememberUpdatedState(eqPreset)
 
     DisposableEffect(engine) {
+        var playStartAt = 0L
+        var playTrack: Track? = null
+
         engine.onCompleted = {
+            val finishedTrack = currentNow
+            if (finishedTrack != null && playStartAt > 0L) {
+                ListeningHistory.record(
+                    TrackPlay(
+                        track = finishedTrack,
+                        playedAt = playStartAt,
+                        durationSeconds = finishedTrack.durationSeconds,
+                        playedSeconds = finishedTrack.durationSeconds,
+                        completed = true,
+                    ),
+                )
+            }
+            playTrack = null
+            playStartAt = 0L
             val list = queueNow.ifEmpty { visibleNow.filter { it.kind == MediaKind.AUDIO } }
             val nextTrack = pickTrack(
                 current = currentNow,
@@ -574,10 +591,34 @@ private fun BeatBoxDesktop(
             }
         }
         engine.onTrackChange = { file, startedAt ->
+            val previousTrack = playTrack
+            if (previousTrack != null && playStartAt > 0L) {
+                val playedSeconds = ((System.currentTimeMillis() - playStartAt) / 1000.0).coerceAtLeast(0.0)
+                ListeningHistory.record(
+                    TrackPlay(
+                        track = previousTrack,
+                        playedAt = playStartAt,
+                        durationSeconds = previousTrack.durationSeconds,
+                        playedSeconds = playedSeconds,
+                        completed = false,
+                    ),
+                )
+            }
             val list = queueNow.ifEmpty { visibleNow.filter { it.kind == MediaKind.AUDIO } }
             val track = list.firstOrNull { it.file == file }
             if (track != null) {
                 error = null
+                playTrack = track
+                playStartAt = System.currentTimeMillis()
+                ListeningHistory.record(
+                    TrackPlay(
+                        track = track,
+                        playedAt = playStartAt,
+                        durationSeconds = track.durationSeconds,
+                        playedSeconds = startedAt,
+                        completed = false,
+                    ),
+                )
                 current = track
                 position = startedAt
                 duration = track.durationSeconds
