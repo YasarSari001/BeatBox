@@ -55,14 +55,7 @@ class LyricsViewModel(
             _lyricsState.value = LyricsState.Loading
             provider.getLyrics(audio).fold(
                 onSuccess = { lyrics ->
-                    // Add intro line if first line starts after 1 second (to show something during intro)
-                    val modifiedLyrics = if (lyrics.lines.isNotEmpty() && lyrics.lines.first().timestampMs > 1000) {
-                        val introLine = SyncedLyricsLine(0, "♪ ♪ ♪")
-                        lyrics.copy(lines = listOf(introLine) + lyrics.lines)
-                    } else {
-                        lyrics
-                    }
-                    _lyricsState.value = LyricsState.Success(modifiedLyrics)
+                    _lyricsState.value = LyricsState.Success(lyrics)
                 },
                 onFailure = { error ->
                     _lyricsState.value = LyricsState.Error(error.message ?: strings.get("unknown_error"))
@@ -74,7 +67,7 @@ class LyricsViewModel(
     /**
      * Allows searching for lyrics manually with custom track/artist search query
      */
-    fun searchLyricsManually(trackName: String, artistName: String) {
+    fun searchLyricsManually(trackName: String, artistName: String, songId: Long? = null) {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             _lyricsState.value = LyricsState.Loading
@@ -105,6 +98,13 @@ class LyricsViewModel(
                             lines = lines,
                             metadata = LyricsMetadata(title = trackName, artist = artistName, source = source)
                         )
+                    }
+                    // Elle bulunan sözler de cihaza kaydedilir; internet
+                    // yokken aynı şarkıda sözler yine görünür.
+                    if (songId != null) {
+                        withContext(Dispatchers.IO) {
+                            runCatching { lyricsProvider?.cacheLyrics(songId, lyrics, source) }
+                        }
                     }
                     _lyricsState.value = LyricsState.Success(lyrics)
                 } else {
@@ -158,13 +158,7 @@ class LyricsViewModel(
             }
             provider.getLyrics(audio).fold(
                 onSuccess = { lyrics ->
-                    val modifiedLyrics = if (lyrics.lines.isNotEmpty() && lyrics.lines.first().timestampMs > 1000) {
-                        val introLine = SyncedLyricsLine(0, "♪ ♪ ♪")
-                        lyrics.copy(lines = listOf(introLine) + lyrics.lines)
-                    } else {
-                        lyrics
-                    }
-                    _lyricsState.value = LyricsState.Success(modifiedLyrics)
+                    _lyricsState.value = LyricsState.Success(lyrics)
                 },
                 onFailure = { error ->
                     _lyricsState.value = LyricsState.Error(error.message ?: strings.get("unknown_error"))

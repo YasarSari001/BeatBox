@@ -219,7 +219,7 @@ class LyricsProvider(
      * @param lyrics The lyrics to cache
      * @param source The source of the lyrics ("local" or "api")
      */
-    private suspend fun cacheLyrics(songId: Long, lyrics: SyncedLyrics, source: String) {
+    suspend fun cacheLyrics(songId: Long, lyrics: SyncedLyrics, source: String) {
         try {
             val lrcContent = LRCParser.format(lyrics)
             val cachedLyrics = CachedLyrics(

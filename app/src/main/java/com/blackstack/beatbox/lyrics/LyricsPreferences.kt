@@ -27,6 +27,7 @@ data class LyricsPreferences(
     val glowEnabled: Boolean,
     val clickToSeek: Boolean,
     val scrollSpeed: Float = DEFAULT_SCROLL_SPEED,
+    val fullScreen: Boolean = false,
 ) {
     companion object {
         const val PREFS_NAME = "BeatBoxSettings"
@@ -35,6 +36,11 @@ data class LyricsPreferences(
         private const val KEY_GLOW = "lyrics_glow"
         private const val KEY_CLICK_SEEK = "lyrics_click_seek"
         private const val KEY_SCROLL_SPEED = "lyrics_scroll_speed"
+        private const val KEY_FULLSCREEN = "lyrics_fullscreen"
+        private const val KEY_SYNC_OFFSET_PREFIX = "lyrics_sync_offset_"
+
+        /** Tek bir şarkı için izin verilen en büyük senkron kayması (ms). */
+        const val MAX_SYNC_OFFSET_MS = 5_000L
 
         /**
          * MultiProviderLyricsClient'taki kaynak adlarıyla birebir aynı olmalı.
@@ -74,6 +80,7 @@ data class LyricsPreferences(
                 clickToSeek = prefs.getBoolean(KEY_CLICK_SEEK, true),
                 scrollSpeed = prefs.getFloat(KEY_SCROLL_SPEED, DEFAULT_SCROLL_SPEED)
                     .coerceIn(MIN_SCROLL_SPEED, MAX_SCROLL_SPEED),
+                fullScreen = prefs.getBoolean(KEY_FULLSCREEN, false),
             )
         }
 
@@ -99,6 +106,23 @@ data class LyricsPreferences(
 
         fun saveScrollSpeed(prefs: SharedPreferences, speed: Float) {
             prefs.edit { putFloat(KEY_SCROLL_SPEED, speed.coerceIn(MIN_SCROLL_SPEED, MAX_SCROLL_SPEED)) }
+        }
+
+        fun saveFullscreen(prefs: SharedPreferences, enabled: Boolean) {
+            prefs.edit { putBoolean(KEY_FULLSCREEN, enabled) }
+        }
+
+        /** Şarkıya özel söz kayması (ms); cihazda saklanır. */
+        fun loadSyncOffset(prefs: SharedPreferences, songId: Long): Long =
+            prefs.getLong(KEY_SYNC_OFFSET_PREFIX + songId, 0L)
+                .coerceIn(-MAX_SYNC_OFFSET_MS, MAX_SYNC_OFFSET_MS)
+
+        fun saveSyncOffset(prefs: SharedPreferences, songId: Long, offsetMs: Long) {
+            val clamped = offsetMs.coerceIn(-MAX_SYNC_OFFSET_MS, MAX_SYNC_OFFSET_MS)
+            prefs.edit {
+                if (clamped == 0L) remove(KEY_SYNC_OFFSET_PREFIX + songId)
+                else putLong(KEY_SYNC_OFFSET_PREFIX + songId, clamped)
+            }
         }
     }
 }

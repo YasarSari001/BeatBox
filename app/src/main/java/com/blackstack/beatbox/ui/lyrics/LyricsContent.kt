@@ -1,5 +1,6 @@
 package com.blackstack.beatbox.ui.lyrics
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -8,7 +9,9 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -66,6 +69,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -148,6 +152,77 @@ internal fun karaokeSungCharsForWords(
 }
 
 /**
+ * Kelime zamanları varsa karaoke boyamasını kesirli (ondalıklı) karakter
+ * sayısına çevirir. Kesirli değer, kare kare yumuşak ilerleme için kullanılır.
+ */
+internal fun karaokeSungCharsFloatForWords(
+    words: List<LyricsWord>,
+    positionMs: Long,
+    textLength: Int,
+    lineEndMs: Long
+): Float {
+    if (textLength <= 0 || words.isEmpty()) return 0f
+
+    var sung = 0f
+    words.forEachIndexed { index, word ->
+        val wordStart = word.startMs.coerceAtLeast(0L)
+        val nextStart = words.getOrNull(index + 1)?.startMs
+            ?.coerceAtLeast(wordStart + 1L)
+            ?: lineEndMs.coerceAtLeast(wordStart + 1L)
+        val wordLength = word.text.length
+
+        if (positionMs < wordStart) return sung.coerceIn(0f, textLength.toFloat())
+        if (positionMs >= nextStart) {
+            sung += wordLength
+            return@forEachIndexed
+        }
+
+        val fraction = ((positionMs - wordStart).toFloat() /
+            (nextStart - wordStart).toFloat()).coerceIn(0f, 1f)
+        sung += fraction * wordLength
+        return sung.coerceIn(0f, textLength.toFloat())
+    }
+
+    return sung.coerceIn(0f, textLength.toFloat())
+}
+
+/**
+ * Kaydırılmış (senkron kayması uygulanmış) sözlerde
+ * verilen konuma karşılık gelen satır indeksini ikili aramayla bulur.
+ */
+internal fun findLyricsLineIndex(lines: List<SyncedLyricsLine>, positionMs: Long): Int {
+    if (lines.isEmpty()) return 0
+    var left = 0
+    var right = lines.size - 1
+    var result = 0
+    while (left <= right) {
+        val mid = (left + right) / 2
+        if (lines[mid].timestampMs <= positionMs) {
+            result = mid
+            left = mid + 1
+        } else {
+            right = mid - 1
+        }
+    }
+    return result
+}
+
+/** Tüm satır ve kelime zamanlarını eşit miktarda kaydırır. */
+internal fun shiftLyrics(lyrics: SyncedLyrics, offsetMs: Long): SyncedLyrics {
+    if (offsetMs == 0L) return lyrics
+    return lyrics.copy(
+        lines = lyrics.lines.map { line ->
+            line.copy(
+                timestampMs = (line.timestampMs + offsetMs).coerceAtLeast(0L),
+                words = line.words.map { word ->
+                    word.copy(startMs = (word.startMs + offsetMs).coerceAtLeast(0L))
+                }
+            )
+        }
+    )
+}
+
+/**
  * Görünür bir satırı çapa noktasına getirmek için gereken kaydırma miktarı.
  * Pozitif değer içeriği yukarı, negatif değer aşağı kaydırır.
  */
@@ -193,7 +268,10 @@ internal fun LyricsLines(
     textSizeSp: Float = LyricsDefaultFontSize,
     glowEnabled: Boolean = true,
     clickEnabled: Boolean = true,
-    scrollSpeed: Float = 1f
+    scrollSpeed: Float = 1f,
+    contentTop: Dp = 150.dp,
+    contentBottom: Dp = 206.dp,
+    onLongPress: ((SyncedLyricsLine) -> Unit)? = null
 ) {
     val textSize = textSizeSp.sp
     val lineHeight = (textSizeSp * 1.5f).sp
@@ -285,8 +363,8 @@ internal fun LyricsLines(
         contentPadding = PaddingValues(
             start = 20.dp,
             end = 20.dp,
-            top = 150.dp,
-            bottom = 206.dp
+            top = contentTop,
+            bottom = contentBottom
         ),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -315,12 +393,14 @@ internal fun LyricsLines(
                 onClick = {
                     userScrolling = false
                     onSeek(line.timestampMs)
-                }
+                },
+                onLongPress = onLongPress
             )
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LyricsLine(
     line: SyncedLyricsLine,
@@ -334,7 +414,8 @@ private fun LyricsLine(
     lineHeight: TextUnit,
     glowEnabled: Boolean,
     clickEnabled: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onLongPress: ((SyncedLyricsLine) -> Unit)? = null
 ) {
     val glowShadow = if (glowEnabled && isCurrent) {
         androidx.compose.ui.graphics.Shadow(
@@ -357,11 +438,12 @@ private fun LyricsLine(
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
             .clip(RoundedCornerShape(14.dp))
-            .clickable(
+            .combinedClickable(
                 enabled = clickEnabled,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = onClick
+                onClick = onClick,
+                onLongClick = { onLongPress?.invoke(line) }
             )
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -385,8 +467,10 @@ private fun LyricsLine(
                     // Konum yalnızca aktif satırda okunur; diğer satırlar
                     // 100 ms'lik konum güncellemelerinde yeniden çizilmez.
                     val positionMs = positionState.value
-                    val sungChars = if (line.words.isNotEmpty()) {
-                        karaokeSungCharsForWords(
+                    // Hedef kesirli karakter sayısı; konum 100 ms'lik adımlarla
+                    // geldiği için aradaki fark kısa bir animasyonla kapanır.
+                    val targetSung = if (line.words.isNotEmpty()) {
+                        karaokeSungCharsFloatForWords(
                             words = line.words,
                             positionMs = positionMs,
                             textLength = line.text.length,
@@ -395,8 +479,14 @@ private fun LyricsLine(
                     } else {
                         val progress = ((positionMs - line.timestampMs).toFloat() /
                             lineDurationMs.toFloat()).coerceIn(0f, 1f)
-                        karaokeSungChars(line.text.length, progress)
+                        karaokeSungChars(line.text.length, progress).toFloat()
                     }
+                    val smoothSung by animateFloatAsState(
+                        targetValue = targetSung,
+                        animationSpec = tween(durationMillis = 140, easing = LinearEasing),
+                        label = "lyrics_karaoke_progress"
+                    )
+                    val sungChars = smoothSung.roundToInt().coerceIn(0, line.text.length)
                     KaraokeText(
                         text = line.text,
                         sungChars = sungChars,

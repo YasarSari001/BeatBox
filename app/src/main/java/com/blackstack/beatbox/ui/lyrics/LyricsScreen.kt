@@ -2,6 +2,7 @@ package com.blackstack.beatbox.ui.lyrics
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -21,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,6 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
@@ -61,6 +64,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -82,6 +86,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -98,6 +103,7 @@ import com.blackstack.beatbox.AudioFile
 import com.blackstack.beatbox.lyrics.LyricsPreferences
 import com.blackstack.beatbox.lyrics.LyricsState
 import com.blackstack.beatbox.lyrics.LyricsViewModel
+import com.blackstack.beatbox.lyrics.SyncedLyricsLine
 import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.ui.components.formatTime
 
@@ -158,10 +164,43 @@ fun LyricsScreen(
     var showOptions by remember { mutableStateOf(false) }
     var showShareCard by remember { mutableStateOf(false) }
     var showLineSearch by remember { mutableStateOf(false) }
+    var fullScreen by remember { mutableStateOf(lyricsPrefs.fullScreen) }
+    var syncOffsetMs by remember(audio.id) {
+        mutableStateOf(LyricsPreferences.loadSyncOffset(prefs, audio.id))
+    }
+    // Uzun basılan satır için işlem sayfası.
+    var lineAction by remember { mutableStateOf<SyncedLyricsLine?>(null) }
+    // Paylaşım kartının açılacağı satır; null ise aktif satır kullanılır.
+    var shareCardLineIndex by remember { mutableStateOf<Int?>(null) }
+
+    // Şarkıya özel senkron kayması uygulanmış sözler.
+    val baseLyrics = (lyricsState as? LyricsState.Success)?.lyrics
+    val displayLyrics = remember(baseLyrics, syncOffsetMs) {
+        baseLyrics?.let { shiftLyrics(it, syncOffsetMs) }
+    }
+    // Kaydırılmış listeye göre aktif satır indeksi.
+    val displayLineIndex = remember(displayLyrics, currentPositionMs, currentLineIndex) {
+        displayLyrics?.lines?.let { findLyricsLineIndex(it, currentPositionMs) }
+            ?: currentLineIndex
+    }
+
+    // Tam ekran söz modunda ekran sönmesin.
+    val view = LocalView.current
+    DisposableEffect(fullScreen) {
+        view.keepScreenOn = fullScreen
+        onDispose { view.keepScreenOn = false }
+    }
     val dragOffset = remember { Animatable(0f) }
     val dismissThreshold = with(density) { 120.dp.toPx() }
 
-    BackHandler(onBack = onDismiss)
+    BackHandler {
+        if (fullScreen) {
+            fullScreen = false
+            LyricsPreferences.saveFullscreen(prefs, false)
+        } else {
+            onDismiss()
+        }
+    }
 
     // Şarkı değişince sözleri getir; konum değişince aktif satırı güncelle.
     LaunchedEffect(audio.id) { viewModel.loadLyrics(audio) }
@@ -307,7 +346,8 @@ fun LyricsScreen(
             // 5) İçerik.
             when (val state = lyricsState) {
                 is LyricsState.Success -> {
-                    if (state.lyrics.lines.isEmpty()) {
+                    val lyricsToShow = displayLyrics ?: state.lyrics
+                    if (lyricsToShow.lines.isEmpty()) {
                         LyricsErrorState(
                             message = strings.get("no_lyrics_found"),
                             strings = strings,
@@ -317,8 +357,8 @@ fun LyricsScreen(
                         )
                     } else {
                         LyricsLines(
-                            lyrics = state.lyrics,
-                            currentLineIndex = currentLineIndex,
+                            lyrics = lyricsToShow,
+                            currentLineIndex = displayLineIndex,
                             positionState = positionState,
                             primaryColor = primaryColor,
                             strings = strings,
@@ -326,7 +366,10 @@ fun LyricsScreen(
                             textSizeSp = lyricsPrefs.textSizeSp,
                             glowEnabled = lyricsPrefs.glowEnabled,
                             clickEnabled = lyricsPrefs.clickToSeek,
-                            scrollSpeed = lyricsPrefs.scrollSpeed
+                            scrollSpeed = lyricsPrefs.scrollSpeed,
+                            contentTop = if (fullScreen) 48.dp else 150.dp,
+                            contentBottom = if (fullScreen) 96.dp else 206.dp,
+                            onLongPress = { lineAction = it }
                         )
                     }
                 }
@@ -343,22 +386,25 @@ fun LyricsScreen(
             }
 
             // 6) Üst karartma: söz satırları durum çubuğunun altında kaybolur.
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .height(180.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            0f to AuroraBlack,
-                            0.55f to AuroraBlack.copy(alpha = 0.92f),
-                            1f to Color.Transparent
+            //    Tam ekran söz modunda üst çubuk gizlenir.
+            if (!fullScreen) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(180.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                0f to AuroraBlack,
+                                0.55f to AuroraBlack.copy(alpha = 0.92f),
+                                1f to Color.Transparent
+                            )
                         )
-                    )
-            )
+                )
+            }
 
             // 7) Üst çubuk: cam kart yok, yalnızca düğmeler. Aşağı sürüklemek ekranı kapatır.
-            LyricsTopBar(
+            if (!fullScreen) LyricsTopBar(
                 title = audio.title,
                 artist = audio.artist.takeIf { it.isNotBlank() && it != "<unknown>" }
                     ?: strings.get("unknown_artist"),
@@ -403,49 +449,77 @@ fun LyricsScreen(
             )
 
             // 8) Alt karartma: cam taşıma çubuğunun arkasını okunaklı yapar.
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(300.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color.Transparent,
-                            0.34f to AuroraBlack.copy(alpha = 0.90f),
-                            1f to AuroraBlack
+            if (!fullScreen) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(300.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                0.34f to AuroraBlack.copy(alpha = 0.90f),
+                                1f to AuroraBlack
+                            )
                         )
-                    )
-            )
+                )
 
-            // 9) Alt taşıma çubuğu: şarkı kartı, kaydırıcı, geniş oynat düğmesi.
-            LyricsTransportBar(
-                positionMs = currentPositionMs,
-                durationMs = durationMs,
-                isPlaying = isPlaying,
-                strings = strings,
-                onSeek = seekTo,
-                onPlayPause = onPlayPause,
-                onNext = onNext,
-                onPrev = onPrev,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-            )
+                // 9) Alt taşıma çubuğu: kaydırıcı, süreler, oynat düğmeleri.
+                LyricsTransportBar(
+                    positionMs = currentPositionMs,
+                    durationMs = durationMs,
+                    isPlaying = isPlaying,
+                    strings = strings,
+                    onSeek = seekTo,
+                    onPlayPause = onPlayPause,
+                    onNext = onNext,
+                    onPrev = onPrev,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                )
+            } else {
+                // 10) Tam ekran söz modundan çıkış düğmesi.
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 14.dp)
+                        .size(46.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.42f))
+                        .clickable(role = Role.Button) {
+                            fullScreen = false
+                            LyricsPreferences.saveFullscreen(prefs, false)
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.FullscreenExit,
+                        contentDescription = strings.get("lyrics_fullscreen_exit"),
+                        tint = Color.White.copy(alpha = 0.86f),
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
         }
     }
 
     if (showShareCard) {
-        val lyricLines = (lyricsState as? LyricsState.Success)
-            ?.lyrics?.lines
+        val lyricLines = displayLyrics
+            ?.lines
             ?.map { ShareCardLine(text = it.text, startMs = it.timestampMs) }
             .orEmpty()
         LyricsShareCardSheet(
             audio = audio,
             lines = lyricLines,
-            initialLineIndex = currentLineIndex,
+            initialLineIndex = (shareCardLineIndex ?: displayLineIndex).coerceAtLeast(0),
             strings = strings,
-            onDismiss = { showShareCard = false }
+            onDismiss = {
+                showShareCard = false
+                shareCardLineIndex = null
+            }
         )
     }
 
@@ -477,12 +551,57 @@ fun LyricsScreen(
                 showOptions = false
                 showLineSearch = true
             },
+            syncOffsetMs = syncOffsetMs,
+            onSyncOffsetChange = { value ->
+                syncOffsetMs = value
+                LyricsPreferences.saveSyncOffset(prefs, audio.id, value)
+            },
+            fullScreen = fullScreen,
+            onToggleFullScreen = { enabled ->
+                fullScreen = enabled
+                LyricsPreferences.saveFullscreen(prefs, enabled)
+            },
             onDismiss = { showOptions = false }
         )
     }
 
+    // Uzun basılan satıra dokununca çıkan işlem sayfası.
+    lineAction?.let { line ->
+        val artistLabel = audio.artist.takeIf { it.isNotBlank() && it != "<unknown>" }
+            ?: strings.get("unknown_artist")
+        LyricsLineActionSheet(
+            lineText = line.text,
+            strings = strings,
+            onCopy = {
+                val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText(audio.title, line.text))
+                Toast.makeText(ctx, strings.get("lyrics_line_copied"), Toast.LENGTH_SHORT).show()
+                lineAction = null
+            },
+            onShareText = {
+                val shareBody = "\"${line.text}\"\n${audio.title} — $artistLabel\nBeatBox"
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, shareBody)
+                }
+                runCatching {
+                    ctx.startActivity(Intent.createChooser(intent, strings.get("lyrics_share_text")))
+                }
+                lineAction = null
+            },
+            onShareCard = {
+                shareCardLineIndex = displayLyrics?.lines
+                    ?.indexOfFirst { it.timestampMs == line.timestampMs }
+                    ?.takeIf { it >= 0 }
+                lineAction = null
+                showShareCard = true
+            },
+            onDismiss = { lineAction = null }
+        )
+    }
+
     if (showLineSearch) {
-        val allLines = (lyricsState as? LyricsState.Success)?.lyrics?.lines.orEmpty()
+        val allLines = displayLyrics?.lines.orEmpty()
         LyricsLineSearchDialog(
             lines = allLines,
             strings = strings,
@@ -503,7 +622,7 @@ fun LyricsScreen(
             onDismiss = { showManualSearchDialog = false },
             onConfirm = {
                 showManualSearchDialog = false
-                viewModel.searchLyricsManually(searchTrackQuery, searchArtistQuery)
+                viewModel.searchLyricsManually(searchTrackQuery, searchArtistQuery, audio.id)
             }
         )
     }
@@ -781,6 +900,109 @@ private fun LyricsTransportIconButton(
     }
 }
 
+private const val SYNC_OFFSET_STEP_MS = 250L
+
+/** Uzun basılan söz satırı için işlem sayfası. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LyricsLineActionSheet(
+    lineText: String,
+    strings: Strings,
+    onCopy: () -> Unit,
+    onShareText: () -> Unit,
+    onShareCard: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = AuroraBlack
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = lineText,
+                color = Color.White.copy(alpha = 0.72f),
+                fontSize = 14.sp,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(onClick = onCopy)
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ContentCopy,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.9f),
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = strings.get("lyrics_copy_line"),
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(onClick = onShareText)
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Share,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.9f),
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = strings.get("lyrics_share_text"),
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(onClick = onShareCard)
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Share,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = strings.get("lyrics_share_card_line"),
+                    color = MaterialTheme.colorScheme.primary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun ManualLyricsSearchDialog(
     trackQuery: String,
@@ -868,6 +1090,10 @@ private fun LyricsOptionsSheet(
     onCopy: () -> Unit,
     onShareCard: () -> Unit,
     onSearchLines: () -> Unit,
+    syncOffsetMs: Long,
+    onSyncOffsetChange: (Long) -> Unit,
+    fullScreen: Boolean,
+    onToggleFullScreen: (Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
     ModalBottomSheet(
@@ -1005,6 +1231,71 @@ private fun LyricsOptionsSheet(
                     activeTrackColor = MaterialTheme.colorScheme.primary
                 )
             )
+            Spacer(Modifier.height(8.dp))
+            // Söz senkronu: şarkıya özel kayma, cihazda saklanır.
+            Text(
+                text = strings.get("lyrics_sync_title"),
+                color = Color.White.copy(alpha = 0.9f),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = strings.get("lyrics_sync_hint"),
+                color = Color.White.copy(alpha = 0.6f),
+                fontSize = 12.sp
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { onSyncOffsetChange(syncOffsetMs - SYNC_OFFSET_STEP_MS) },
+                    contentPadding = PaddingValues(horizontal = 10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("-0,25", fontSize = 12.sp, maxLines = 1)
+                }
+                Text(
+                    text = strings.get("lyrics_sync_value")
+                        .replace("%s", String.format(java.util.Locale.US, "%+.2f", syncOffsetMs / 1000f)),
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1.4f)
+                )
+                OutlinedButton(
+                    onClick = { onSyncOffsetChange(syncOffsetMs + SYNC_OFFSET_STEP_MS) },
+                    contentPadding = PaddingValues(horizontal = 10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("+0,25", fontSize = 12.sp, maxLines = 1)
+                }
+            }
+            if (syncOffsetMs != 0L) {
+                TextButton(
+                    onClick = { onSyncOffsetChange(0L) },
+                    modifier = Modifier.align(Alignment.End)
+                ) {
+                    Text(strings.get("lyrics_sync_reset"), fontSize = 12.sp)
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = strings.get("lyrics_fullscreen"),
+                    color = Color.White.copy(alpha = 0.9f),
+                    fontSize = 14.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Switch(
+                    checked = fullScreen,
+                    onCheckedChange = onToggleFullScreen
+                )
+            }
             Spacer(Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),

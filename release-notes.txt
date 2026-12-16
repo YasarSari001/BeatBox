@@ -1,3 +1,11 @@
+BeatBox 3.9.31
+• Tam ekran söz sayfası: seçeneklerden açılır, üst ve alt kartlar gizlenir, ekran sönmez
+• Söz senkronu: şarkıya özel kayma -/+ 0,25 sn adımlarla ayarlanır ve cihazda saklanır
+• Söze uzun basınca işlem menüsü: sözü kopyala, yazı olarak paylaş, söz kartı olarak paylaş
+• Elle aranan sözler de cihaza kaydedilir; internet yokken de görünür
+• Karaoke ilerlemesi kare kare yumuşak akar; kelime atlaması azalır
+• Açılıştaki "♪ ♪ ♪" satırı kaldırıldı
+
 BeatBox 3.9.30
 • Şarkı sözleri ekranının alt kartı artık tamamen opak; söz satırları kartın içinden görünmüyor
 • Açılıştaki "♪ ♪ ♪" satırı kaldırıldı; sözler doğrudan başlıyor

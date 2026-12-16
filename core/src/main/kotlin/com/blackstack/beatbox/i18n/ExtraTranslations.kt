@@ -1083,6 +1083,37 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
     "lyrics_copy" to mapOf(
         "en" to "Copy lyrics", "tr" to "Sözleri kopyala"
     ),
+    "lyrics_copy_line" to mapOf(
+        "en" to "Copy line", "tr" to "Sözü kopyala"
+    ),
+    "lyrics_line_copied" to mapOf(
+        "en" to "Line copied", "tr" to "Söz kopyalandı"
+    ),
+    "lyrics_share_text" to mapOf(
+        "en" to "Share as text", "tr" to "Yazı olarak paylaş"
+    ),
+    "lyrics_share_card_line" to mapOf(
+        "en" to "Share as lyric card", "tr" to "Söz kartı olarak paylaş"
+    ),
+    "lyrics_sync_title" to mapOf(
+        "en" to "Lyric sync", "tr" to "Söz senkronu"
+    ),
+    "lyrics_sync_hint" to mapOf(
+        "en" to "Söz erken geliyorsa artır, geç geliyorsa azalt.",
+        "tr" to "Söz erken geliyorsa artır, geç geliyorsa azalt."
+    ),
+    "lyrics_sync_value" to mapOf(
+        "en" to "Offset: %s s", "tr" to "Kayma: %s sn"
+    ),
+    "lyrics_sync_reset" to mapOf(
+        "en" to "Reset", "tr" to "Sıfırla"
+    ),
+    "lyrics_fullscreen" to mapOf(
+        "en" to "Full-screen lyrics", "tr" to "Tam ekran söz"
+    ),
+    "lyrics_fullscreen_exit" to mapOf(
+        "en" to "Exit full screen", "tr" to "Tam ekrandan çık"
+    ),
     "lyrics_copied" to mapOf(
         "en" to "Lyrics copied", "tr" to "Sözler kopyalandı"
     ),
