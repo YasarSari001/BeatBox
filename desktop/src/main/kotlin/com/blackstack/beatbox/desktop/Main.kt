@@ -1,6 +1,8 @@
 package com.blackstack.beatbox.desktop
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -228,6 +230,7 @@ fun main() = application {
     var downloadCovers by remember { mutableStateOf(prefs.getBoolean("download_covers", true)) }
     var playbackSpeed by remember { mutableStateOf(prefs.getFloat("playback_speed", 1f)) }
     var keepScreenOn by remember { mutableStateOf(prefs.getBoolean("keep_screen_on", false)) }
+    var performanceMode by remember { mutableStateOf(prefs.getBoolean("performance_mode", false)) }
 
     fun onGlassEnabledChanged(value: Boolean) {
         glassEnabled = value
@@ -362,6 +365,11 @@ fun main() = application {
                     keepScreenOn = enabled
                     prefs.putBoolean("keep_screen_on", enabled)
                 },
+                performanceMode = performanceMode,
+                onPerformanceModeChange = { enabled ->
+                    performanceMode = enabled
+                    prefs.putBoolean("performance_mode", enabled)
+                },
                 windowVisible = windowVisible,
                 onExit = { quit() },
             )
@@ -398,6 +406,8 @@ private fun BeatBoxDesktop(
     onPlaybackSpeedChange: (Float) -> Unit,
     keepScreenOn: Boolean,
     onKeepScreenOnChange: (Boolean) -> Unit,
+    performanceMode: Boolean,
+    onPerformanceModeChange: (Boolean) -> Unit,
     windowVisible: Boolean,
 ) {
     val scope = rememberCoroutineScope()
@@ -440,13 +450,13 @@ private fun BeatBoxDesktop(
         val previous = lastAnimatedPage
         lastAnimatedPage = page
         if (previous == null || previous == page) return@LaunchedEffect
-        if (motionBlurEnabled && motionBlurLevel.blurDp > 0) {
+        if (!performanceMode && motionBlurEnabled && motionBlurLevel.blurDp > 0) {
             launch {
                 pageBlur.snapTo(motionBlurLevel.blurDp.toFloat())
                 pageBlur.animateTo(0f, tween(220))
             }
         }
-        if (hapticEnabled) {
+        if (!performanceMode && hapticEnabled) {
             launch {
                 val amp = hapticLevel.amplitudeDp.toFloat()
                 val step = (hapticLevel.durationMs / 6).coerceAtLeast(20)
@@ -772,10 +782,10 @@ private fun BeatBoxDesktop(
         }
     }
 
-    LaunchedEffect(isPlaying) {
+    LaunchedEffect(isPlaying, performanceMode) {
         while (isPlaying) {
             if (engine.isPlaying) position = engine.positionSeconds()
-            delay(200)
+            delay(if (performanceMode) 600 else 200)
         }
     }
 
@@ -887,10 +897,15 @@ private fun BeatBoxDesktop(
                     AnimatedContent(
                         targetState = page,
                         transitionSpec = {
-                            (fadeIn(tween(220, easing = FastOutSlowInEasing)) +
-                                slideInVertically { height -> height / 24 }) togetherWith
-                                (fadeOut(tween(140)) +
-                                    slideOutVertically { height -> -height / 24 })
+                            if (performanceMode) {
+                                // Performans modu: sayfa geçişi animasyonsuz.
+                                EnterTransition.None togetherWith ExitTransition.None
+                            } else {
+                                (fadeIn(tween(220, easing = FastOutSlowInEasing)) +
+                                    slideInVertically { height -> height / 24 }) togetherWith
+                                    (fadeOut(tween(140)) +
+                                        slideOutVertically { height -> -height / 24 })
+                            }
                         },
                         label = "page_transition",
                     ) { visiblePage ->
@@ -899,7 +914,7 @@ private fun BeatBoxDesktop(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .then(
-                                    if (blurRadius > 0.05f) Modifier.blur(blurRadius.dp) else Modifier
+                                    if (!performanceMode && blurRadius > 0.05f) Modifier.blur(blurRadius.dp) else Modifier
                                 ),
                         ) {
                         when (visiblePage) {
@@ -911,6 +926,7 @@ private fun BeatBoxDesktop(
                             isPlaying = isPlaying,
                             engine = engine,
                             visualizerEnabled = visualizerEnabled,
+                            performanceMode = performanceMode,
                             audioCount = audioTracks.size,
                             videoCount = tracks.count { it.kind == MediaKind.VIDEO },
                             photoCount = photoTracks.size,
@@ -1024,6 +1040,8 @@ private fun BeatBoxDesktop(
                             onDownloadCoversChange = onDownloadCoversChange,
                             playbackSpeed = playbackSpeed,
                             onPlaybackSpeedChange = onPlaybackSpeedChange,
+                            performanceMode = performanceMode,
+                            onPerformanceModeChange = onPerformanceModeChange,
                             crossfadeSeconds = crossfadeSeconds,
                             onCrossfadeChange = { crossfadeSeconds = it },
                             replayGain = replayGain,
@@ -1168,6 +1186,7 @@ private fun BeatBoxDesktop(
                 duration = duration,
                 engine = engine,
                 visualizerEnabled = visualizerEnabled,
+                performanceMode = performanceMode,
                 volume = volume,
                 eqPreset = eqPreset,
                 sleepRemaining = sleepUntil?.let { sleepRemaining },
@@ -1444,6 +1463,7 @@ private fun HomePage(
     isPlaying: Boolean,
     engine: AudioEngine,
     visualizerEnabled: Boolean,
+    performanceMode: Boolean,
     audioCount: Int,
     videoCount: Int,
     photoCount: Int,
@@ -1511,6 +1531,7 @@ private fun HomePage(
                         isPlaying = isPlaying,
                         accent = MaterialTheme.colorScheme.primary,
                         secondary = MaterialTheme.colorScheme.secondary,
+                        performanceMode = performanceMode,
                         modifier = Modifier.width(220.dp).height(64.dp),
                     )
                 }
@@ -1885,6 +1906,7 @@ private fun NowPlayingPanel(
     duration: Double,
     engine: AudioEngine,
     visualizerEnabled: Boolean,
+    performanceMode: Boolean,
     volume: Float,
     eqPreset: EQPreset,
     sleepRemaining: Long?,
@@ -1953,6 +1975,7 @@ private fun NowPlayingPanel(
                 isPlaying = isPlaying,
                 accent = accent,
                 secondary = MaterialTheme.colorScheme.secondary,
+                performanceMode = performanceMode,
                 modifier = Modifier.fillMaxWidth().height(86.dp),
             )
         } else {

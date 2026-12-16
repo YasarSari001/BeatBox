@@ -31,11 +31,12 @@ fun Visualizer(
     secondary: Color,
     modifier: Modifier = Modifier,
     barCount: Int = BAND_COUNT,
+    performanceMode: Boolean = false,
 ) {
     val values = remember { FloatArray(barCount) }
     var frame by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(isPlaying) {
+    LaunchedEffect(isPlaying, performanceMode) {
         while (true) {
             val source = engine.bands
             for (index in 0 until barCount) {
@@ -52,7 +53,14 @@ fun Visualizer(
                 }
             }
             frame++
-            delay(if (isPlaying) 33L else 120L)
+            // Performans modunda görselleştirici seyrek güncellenir (~7 FPS).
+            delay(
+                when {
+                    performanceMode -> 150L
+                    isPlaying -> 33L
+                    else -> 120L
+                }
+            )
         }
     }
 

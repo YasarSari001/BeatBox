@@ -1231,6 +1231,20 @@ private val desktopStrings: Map<String, Map<String, String>> = mapOf(
         "ar" to "عند التفعيل، تبقى الشاشة قيد التشغيل طالما النافذة ظاهرة.",
         "ko" to "켜면 창이 보이는 동안 화면이 꺼지지 않습니다."
     ),
+    "performance_mode_desc" to mapOf(
+        "tr" to "Görsel efektleri ve animasyonları azaltır; zayıf sistemlerde akıcılık sağlar.",
+        "en" to "Reduces visual effects and animations for smoother performance on slower systems.",
+        "es" to "Reduce los efectos visuales y las animaciones para un rendimiento más fluido en equipos lentos.",
+        "fr" to "Réduit les effets visuels et les animations pour un rendu plus fluide sur les machines lentes.",
+        "de" to "Reduziert visuelle Effekte und Animationen für flüssigere Leistung auf langsameren Systemen.",
+        "it" to "Riduce effetti visivi e animazioni per prestazioni più fluide su sistemi più lenti.",
+        "pt" to "Reduz efeitos visuais e animações para um desempenho mais fluido em sistemas lentos.",
+        "ru" to "Уменьшает визуальные эффекты и анимации для более плавной работы на слабых системах.",
+        "ja" to "視覚効果とアニメーションを減らし、低速な環境でも滑らかに動作させます。",
+        "zh" to "减少视觉效果和动画，让性能较弱的设备运行更流畅。",
+        "ar" to "يقلل التأثيرات البصرية والرسوم المتحركة لتحسين الأداء على الأجهزة الأبطأ.",
+        "ko" to "시각 효과와 애니메이션을 줄여 느린 시스템에서도 부드럽게 동작하게 합니다."
+    ),
 )
 
 fun Strings.dt(key: String): String {

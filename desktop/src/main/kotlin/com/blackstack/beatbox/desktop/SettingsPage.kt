@@ -111,6 +111,8 @@ fun SettingsPage(
     onDownloadCoversChange: (Boolean) -> Unit,
     playbackSpeed: Float,
     onPlaybackSpeedChange: (Float) -> Unit,
+    performanceMode: Boolean,
+    onPerformanceModeChange: (Boolean) -> Unit,
     crossfadeSeconds: Float,
     onCrossfadeChange: (Float) -> Unit,
     replayGain: Boolean,
@@ -345,6 +347,14 @@ fun SettingsPage(
                         )
                     }
                 }
+            }
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Rounded.Speed,
+                title = strings.get("performance_mode"),
+                subtitle = strings.dt("performance_mode_desc"),
+            ) {
+                Switch(checked = performanceMode, onCheckedChange = onPerformanceModeChange)
             }
             SettingsDivider()
             SettingsRow(
