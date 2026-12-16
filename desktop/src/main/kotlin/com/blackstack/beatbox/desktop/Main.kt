@@ -227,6 +227,7 @@ fun main() = application {
     var minDurationSeconds by remember { mutableStateOf(prefs.getInt("min_duration_seconds", 0)) }
     var downloadCovers by remember { mutableStateOf(prefs.getBoolean("download_covers", true)) }
     var playbackSpeed by remember { mutableStateOf(prefs.getFloat("playback_speed", 1f)) }
+    var keepScreenOn by remember { mutableStateOf(prefs.getBoolean("keep_screen_on", false)) }
 
     fun onGlassEnabledChanged(value: Boolean) {
         glassEnabled = value
@@ -356,6 +357,12 @@ fun main() = application {
                     playbackSpeed = speed
                     prefs.putFloat("playback_speed", speed)
                 },
+                keepScreenOn = keepScreenOn,
+                onKeepScreenOnChange = { enabled ->
+                    keepScreenOn = enabled
+                    prefs.putBoolean("keep_screen_on", enabled)
+                },
+                windowVisible = windowVisible,
                 onExit = { quit() },
             )
         }
@@ -389,9 +396,20 @@ private fun BeatBoxDesktop(
     onDownloadCoversChange: (Boolean) -> Unit,
     playbackSpeed: Float,
     onPlaybackSpeedChange: (Float) -> Unit,
+    keepScreenOn: Boolean,
+    onKeepScreenOnChange: (Boolean) -> Unit,
+    windowVisible: Boolean,
 ) {
     val scope = rememberCoroutineScope()
     val videoEngine = remember { VideoEngine() }
+
+    // "Ekranı açık tut": pencere görünürken Windows'un ekran uykusunu engelle.
+    LaunchedEffect(keepScreenOn, windowVisible) {
+        DesktopKeepAwake.setEnabled(keepScreenOn && windowVisible)
+    }
+    DisposableEffect(Unit) {
+        onDispose { DesktopKeepAwake.release() }
+    }
 
     var language by remember {
         mutableStateOf(
@@ -1041,6 +1059,8 @@ private fun BeatBoxDesktop(
                                 prefs.putInt("sleep_minutes", minutes)
                                 sleepUntil = if (minutes <= 0) null else System.currentTimeMillis() + minutes * 60_000L
                             },
+                            keepScreenOn = keepScreenOn,
+                            onKeepScreenOnChange = onKeepScreenOnChange,
                             sleepRemaining = sleepUntil?.let { sleepRemaining },
                             updateState = updateState,
                             onCheckUpdate = {

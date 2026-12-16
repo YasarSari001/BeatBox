@@ -1217,6 +1217,20 @@ private val desktopStrings: Map<String, Map<String, String>> = mapOf(
         "ja" to "フォルダーで表示", "zh" to "在文件夹中显示",
         "ar" to "إظهار في المجلد", "ko" to "폴더에서 보기"
     ),
+    "keep_screen_on_desc" to mapOf(
+        "tr" to "Açıkken pencere görünür olduğu sürece ekran uykuya geçmez.",
+        "en" to "While on, the display stays awake as long as the window is visible.",
+        "es" to "Activado, la pantalla permanece encendida mientras la ventana esté visible.",
+        "fr" to "Activé, l'écran reste allumé tant que la fenêtre est visible.",
+        "de" to "Wenn aktiv, bleibt das Display eingeschaltet, solange das Fenster sichtbar ist.",
+        "it" to "Se attivo, lo schermo resta acceso finché la finestra è visibile.",
+        "pt" to "Ativado, a tela permanece ligada enquanto a janela estiver visível.",
+        "ru" to "Если включено, экран не гаснет, пока окно видно.",
+        "ja" to "オンにすると、ウィンドウが表示されている間は画面がオフになりません。",
+        "zh" to "开启后，只要窗口可见，屏幕将保持常亮。",
+        "ar" to "عند التفعيل، تبقى الشاشة قيد التشغيل طالما النافذة ظاهرة.",
+        "ko" to "켜면 창이 보이는 동안 화면이 꺼지지 않습니다."
+    ),
 )
 
 fun Strings.dt(key: String): String {

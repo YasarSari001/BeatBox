@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Minimize
 import androidx.compose.material.icons.rounded.Nightlight
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.ScreenLockLandscape
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
@@ -128,6 +129,8 @@ fun SettingsPage(
     onRefresh: () -> Unit,
     sleepMinutes: Int,
     onSleepMinutes: (Int) -> Unit,
+    keepScreenOn: Boolean,
+    onKeepScreenOnChange: (Boolean) -> Unit,
     sleepRemaining: Long?,
     updateState: UpdateUiState,
     onCheckUpdate: () -> Unit,
@@ -432,6 +435,14 @@ fun SettingsPage(
                         )
                     }
                 }
+            }
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Rounded.ScreenLockLandscape,
+                title = strings.get("keep_screen_on"),
+                subtitle = strings.dt("keep_screen_on_desc"),
+            ) {
+                Switch(checked = keepScreenOn, onCheckedChange = onKeepScreenOnChange)
             }
         }
 
