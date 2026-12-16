@@ -13,6 +13,7 @@ import com.blackstack.beatbox.*
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -22,6 +23,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -103,6 +105,8 @@ fun FullScreenPlayer(
     onAdd: () -> Unit,
     currentPlaylist: List<AudioFile> = emptyList(),
     onSelectFromQueue: ((AudioFile) -> Unit)? = null,
+    /** Sıra düzenleme (taşıma, çıkarma) üst katmana bildirilir. */
+    onQueueChange: ((List<AudioFile>) -> Unit)? = null,
     onOpenEQ: (() -> Unit)? = null,
     onOpenSleepTimer: (() -> Unit)? = null,
     visualizerState: VisualizerState,
@@ -112,7 +116,7 @@ fun FullScreenPlayer(
     val context = LocalContext.current
     var pos by remember { mutableFloatStateOf(0f) }
     var drag by remember { mutableStateOf(false) }
-    var currentSpeed by remember { mutableFloatStateOf(1.0f) }
+    var currentSpeed by remember { mutableFloatStateOf(player.prefs.getFloat("playback_speed", 1.0f)) }
     var showLyrics by remember { mutableStateOf(false) }
     var showQueueSheet by remember { mutableStateOf(false) }
     var showVolumeControl by remember { mutableStateOf(false) }
@@ -120,6 +124,8 @@ fun FullScreenPlayer(
     var showShareCard by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
     var showSpeedDialog by remember { mutableStateOf(false) }
+    var showTagEditDialog by remember { mutableStateOf(false) }
+    var showCarMode by remember { mutableStateOf(false) }
 
     // Oynatıcı içindeki menü ve ekran geçişlerinde kısa titreşim.
     val navHaptic = rememberNavigationHaptic()
@@ -401,6 +407,16 @@ fun FullScreenPlayer(
                                     showSpeedDialog = true
                                 }
                             )
+                            DropdownMenuItem(
+                                text = { Text(strings.get("car_mode")) },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.DirectionsCar, contentDescription = null)
+                                },
+                                onClick = {
+                                    showMoreMenu = false
+                                    showCarMode = true
+                                }
+                            )
                         }
                     }
                 }
@@ -620,20 +636,94 @@ fun FullScreenPlayer(
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier.heightIn(max = 420.dp)
                     ) {
-                        items(currentPlaylist) { song ->
-                            SongItem(
-                                a = song,
-                                strings = strings,
-                                isCurrent = song.id == a.id,
-                                isPlaying = isPlaying && song.id == a.id,
-                                isFavorite = false,
-                                onFavClick = {},
-                                onDelete = {},
-                                onClick = {
-                                    onSelectFromQueue?.invoke(song)
-                                    showQueueSheet = false
+                        itemsIndexed(currentPlaylist, key = { index, song -> "$index-${song.id}" }) { index, song ->
+                            val isCurrent = song.id == a.id
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (isCurrent) Color.White.copy(alpha = 0.08f) else Color.Transparent)
+                                    .clickable {
+                                        onSelectFromQueue?.invoke(song)
+                                        showQueueSheet = false
+                                    }
+                                    .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = song.title,
+                                        color = if (isCurrent) MaterialTheme.colorScheme.primary else Color.White,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = song.artist,
+                                        color = Color.White.copy(alpha = 0.55f),
+                                        fontSize = 12.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
-                            )
+                                if (onQueueChange != null) {
+                                    // Sıradaki şarkıyı yukarı/aşağı taşı veya çıkar.
+                                    IconButton(
+                                        onClick = {
+                                            if (index > 0) {
+                                                val list = currentPlaylist.toMutableList()
+                                                val item = list.removeAt(index)
+                                                list.add(index - 1, item)
+                                                onQueueChange(list)
+                                            }
+                                        },
+                                        enabled = index > 0,
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.KeyboardArrowUp,
+                                            contentDescription = strings.get("queue_move_up"),
+                                            tint = Color.White.copy(alpha = if (index > 0) 0.82f else 0.25f),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            if (index < currentPlaylist.lastIndex) {
+                                                val list = currentPlaylist.toMutableList()
+                                                val item = list.removeAt(index)
+                                                list.add(index + 1, item)
+                                                onQueueChange(list)
+                                            }
+                                        },
+                                        enabled = index < currentPlaylist.lastIndex,
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                                            contentDescription = strings.get("queue_move_down"),
+                                            tint = Color.White.copy(alpha = if (index < currentPlaylist.lastIndex) 0.82f else 0.25f),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    if (!isCurrent) {
+                                        IconButton(
+                                            onClick = {
+                                                onQueueChange(currentPlaylist.filterNot { it.id == song.id })
+                                            },
+                                            modifier = Modifier.size(34.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Close,
+                                                contentDescription = strings.get("queue_remove"),
+                                                tint = Color.White.copy(alpha = 0.7f),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -641,6 +731,7 @@ fun FullScreenPlayer(
         }
 
         if (showSongInfoDialog) {
+            var rating by remember(a.id) { mutableIntStateOf(player.getSongRating(a.id)) }
             AlertDialog(
                 onDismissRequest = { showSongInfoDialog = false },
                 title = { Text(text = a.title, fontWeight = FontWeight.Bold) },
@@ -648,11 +739,32 @@ fun FullScreenPlayer(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("${strings.get("artist")}: ${a.artist}")
                         Text("${strings.get("duration")}: ${formatTime(a.duration)}")
-                        Text(
-                            text = "URI: ${a.uri}",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(strings.get("rate_title"))
+                            Spacer(Modifier.width(8.dp))
+                            for (i in 1..5) {
+                                Icon(
+                                    imageVector = if (i <= rating) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                    contentDescription = "$i",
+                                    tint = if (i <= rating) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .clickable {
+                                            val newRating = if (rating == i) 0 else i
+                                            rating = newRating
+                                            player.setSongRating(a.id, newRating)
+                                        }
+                                        .padding(2.dp)
+                                )
+                            }
+                        }
+                        TextButton(onClick = {
+                            showSongInfoDialog = false
+                            showTagEditDialog = true
+                        }) {
+                            Text(strings.get("tag_edit"))
+                        }
                     }
                 },
                 confirmButton = {
@@ -660,6 +772,77 @@ fun FullScreenPlayer(
                         Text(strings.get("ok"))
                     }
                 }
+            )
+        }
+
+        if (showTagEditDialog) {
+            var tagTitle by remember(a.id) { mutableStateOf(a.title) }
+            var tagArtist by remember(a.id) {
+                mutableStateOf(a.artist.takeIf { it.isNotBlank() && it != "<unknown>" }.orEmpty())
+            }
+            var tagAlbum by remember(a.id) { mutableStateOf(a.albumName.orEmpty()) }
+            AlertDialog(
+                onDismissRequest = { showTagEditDialog = false },
+                title = { Text(text = strings.get("tag_edit"), fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = tagTitle,
+                            onValueChange = { tagTitle = it },
+                            label = { Text(strings.get("tag_title")) },
+                            singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = tagArtist,
+                            onValueChange = { tagArtist = it },
+                            label = { Text(strings.get("tag_artist")) },
+                            singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = tagAlbum,
+                            onValueChange = { tagAlbum = it },
+                            label = { Text(strings.get("tag_album")) },
+                            singleLine = true
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = tagTitle.isNotBlank(),
+                        onClick = {
+                            showTagEditDialog = false
+                            // MediaStore güncellemesi; Android 11+ onay isteyebilir.
+                            player.updateSongTags(a, tagTitle, tagArtist, tagAlbum) { ok ->
+                                Toast.makeText(
+                                    context,
+                                    strings.get(if (ok) "tag_saved" else "tag_failed"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+                    ) {
+                        Text(strings.get("ok"))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showTagEditDialog = false }) {
+                        Text(strings.get("cancel"))
+                    }
+                }
+            )
+        }
+
+        if (showCarMode) {
+            CarModeOverlay(
+                audio = a,
+                isPlaying = isPlaying,
+                strings = strings,
+                positionProvider = { player.getCurrentPosition() },
+                durationMs = a.duration,
+                onPlayPause = onPlayPause,
+                onNext = onNext,
+                onPrev = onPrev,
+                onDismiss = { showCarMode = false }
             )
         }
 

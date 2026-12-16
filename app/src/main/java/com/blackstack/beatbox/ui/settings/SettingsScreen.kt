@@ -44,6 +44,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.rounded.Analytics
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CleaningServices
@@ -78,6 +80,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,6 +104,11 @@ import com.blackstack.beatbox.UserProfile
 import com.blackstack.beatbox.ui.components.buttonShadow
 import com.blackstack.beatbox.ui.components.cardShadow
 import com.blackstack.beatbox.library.hasManageExternalStoragePermission
+import com.blackstack.beatbox.library.BackupManager
+import com.blackstack.beatbox.lyrics.LyricsDatabase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.blackstack.beatbox.ui.components.iconButtonShadow
 import com.blackstack.beatbox.ui.components.rememberNavigationHaptic
 import com.blackstack.beatbox.ui.theme.ThemeConfig
@@ -212,6 +220,33 @@ private fun MainSettingsPage(
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var storageAccessGranted by remember { mutableStateOf(hasManageExternalStoragePermission(ctx)) }
+    val cacheScope = rememberCoroutineScope()
+
+    // Yedek dosyası: telefondan bilgisayara taşınabilen tek JSON dosyası.
+    val backupExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            val ok = runCatching {
+                ctx.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(BackupManager.export(prefs).toByteArray(Charsets.UTF_8))
+                } != null
+            }.getOrDefault(false)
+            Toast.makeText(ctx, strings.get(if (ok) "backup_saved" else "backup_failed"), Toast.LENGTH_SHORT).show()
+        }
+    }
+    val backupImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val ok = runCatching {
+                val text = ctx.contentResolver.openInputStream(uri)
+                    ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                BackupManager.restore(prefs, text)
+            }.getOrDefault(false)
+            Toast.makeText(ctx, strings.get(if (ok) "backup_restored" else "backup_failed"), Toast.LENGTH_SHORT).show()
+        }
+    }
     val storageAccessLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
@@ -357,6 +392,19 @@ private fun MainSettingsPage(
                             },
                         )
                         SettingsDivider()
+                        var leastPlayed by remember {
+                            mutableStateOf(prefs.getBoolean("shuffle_least_played", false))
+                        }
+                        SettingsToggleRow(
+                            icon = Icons.Rounded.Shuffle,
+                            title = strings.get("shuffle_least_played"),
+                            checked = leastPlayed,
+                            onCheckedChange = {
+                                leastPlayed = it
+                                prefs.edit { putBoolean("shuffle_least_played", it) }
+                            },
+                        )
+                        SettingsDivider()
                         var crossfade by remember {
                             mutableStateOf(prefs.getBoolean("crossfade_enabled", true))
                         }
@@ -409,8 +457,30 @@ private fun MainSettingsPage(
                             onClick = {
                                 ArtistImageProvider.bitmapCache.evictAll()
                                 AlbumArtCache.bitmapCache.evictAll()
-                                Toast.makeText(ctx, strings.get("cache_cleared"), Toast.LENGTH_SHORT).show()
+                                // Çevrimdışı söz önbelleği de temizlenir.
+                                cacheScope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        runCatching {
+                                            LyricsDatabase.getDatabase(ctx).lyricsCacheDao().clearAll()
+                                        }
+                                    }
+                                    Toast.makeText(ctx, strings.get("cache_cleared"), Toast.LENGTH_SHORT).show()
+                                }
                             },
+                        )
+                        SettingsDivider()
+                        SettingsActionRow(
+                            icon = Icons.Rounded.Backup,
+                            title = strings.get("backup_export"),
+                            subtitle = strings.get("backup_export_desc"),
+                            onClick = { backupExportLauncher.launch("beatbox-yedek.json") },
+                        )
+                        SettingsDivider()
+                        SettingsActionRow(
+                            icon = Icons.Rounded.Restore,
+                            title = strings.get("backup_import"),
+                            subtitle = strings.get("backup_import_desc"),
+                            onClick = { backupImportLauncher.launch(arrayOf("application/json", "*/*")) },
                         )
                     }
                 }

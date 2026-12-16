@@ -32,6 +32,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
@@ -159,6 +160,17 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
     private var lastVolume = -1
     var playbackSpeed: Float = 1.0f
     private var monitoringJob: Job? = null
+    private var headsetClickCount = 0
+    private val headsetClickHandler = Handler(Looper.getMainLooper())
+    private val headsetClickRunnable = Runnable {
+        val count = headsetClickCount
+        headsetClickCount = 0
+        when {
+            count >= 3 -> onPrevRequested?.invoke()
+            count == 2 -> onSongComplete?.invoke()
+            else -> if (isPlaying()) pause() else resume()
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -182,6 +194,29 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
                 }
                 override fun onSeekTo(pos: Long) { seekTo(pos.toInt()) }
                 override fun onMediaButtonEvent(mediaButtonEvent: Intent?): Boolean {
+                    // Kulaklık düğmesi: tek basış oynat/duraklat, iki basış
+                    // sonraki şarkı, üç basış önceki şarkı.
+                    @Suppress("DEPRECATION")
+                    val event = mediaButtonEvent?.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT)
+                    if (event != null && event.action == KeyEvent.ACTION_DOWN) {
+                        when (event.keyCode) {
+                            KeyEvent.KEYCODE_HEADSETHOOK,
+                            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
+                                headsetClickCount++
+                                headsetClickHandler.removeCallbacks(headsetClickRunnable)
+                                headsetClickHandler.postDelayed(headsetClickRunnable, 350L)
+                                return true
+                            }
+                            KeyEvent.KEYCODE_MEDIA_NEXT -> {
+                                onSongComplete?.invoke()
+                                return true
+                            }
+                            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
+                                onPrevRequested?.invoke()
+                                return true
+                            }
+                        }
+                    }
                     return super.onMediaButtonEvent(mediaButtonEvent)
                 }
             })
@@ -276,6 +311,7 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
         when (intent?.action) {
             ACTION_PLAY -> resume()
             ACTION_PAUSE -> pause()
+            ACTION_TOGGLE -> { if (isPlaying()) pause() else resume() }
             ACTION_NEXT -> onSongComplete?.invoke()
             ACTION_PREV -> onPrevRequested?.invoke()
             ACTION_STOP -> {
@@ -1254,5 +1290,6 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
         const val ACTION_FAVORITE = "com.blackstack.beatbox.FAVORITE"
         const val ACTION_SPEED = "com.blackstack.beatbox.SPEED"
         const val ACTION_EQ = "com.blackstack.beatbox.EQ"
+        const val ACTION_TOGGLE = "com.blackstack.beatbox.TOGGLE"
     }
 }

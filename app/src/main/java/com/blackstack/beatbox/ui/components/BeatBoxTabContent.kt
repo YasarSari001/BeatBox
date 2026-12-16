@@ -34,6 +34,7 @@ fun BeatBoxTabContent(
     selectedTab: Int,
     allAudioList: List<AudioFile>,
     favoriteIds: Set<String>,
+    ratings: Map<Long, Int> = emptyMap(),
     playlists: List<Playlist>,
     currentAudio: AudioFile?,
     currentPlaylist: List<AudioFile>,
@@ -156,6 +157,7 @@ fun BeatBoxTabContent(
                 PlaylistsScreen(
                     allAudioList = allAudioList,
                     favoriteIds = favoriteIds,
+                    ratings = ratings,
                     playlists = playlists,
                     strings = strings,
                     ctx = ctx,

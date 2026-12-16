@@ -39,6 +39,14 @@ import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material.icons.rounded.Nightlight
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Settings
@@ -126,6 +134,17 @@ fun BeatBoxScaffold(
 ) {
     val locale = LocalConfiguration.current.locales[0]
     var showSortMenu by remember { mutableStateOf(false) }
+    val searchPrefs = remember(ctx) { ctx.getSharedPreferences("BeatBoxSettings", Context.MODE_PRIVATE) }
+    var searchHistory by remember { mutableStateOf(SearchHistory.load(searchPrefs)) }
+    var searchFocused by remember { mutableStateOf(false) }
+    // Boş metinle odaktan çıkmak da tamamlanmış bir arama sayılır.
+    val rememberSearch: (String) -> Unit = { query ->
+        val clean = query.trim()
+        if (clean.isNotEmpty()) {
+            SearchHistory.add(searchPrefs, clean)
+            searchHistory = SearchHistory.load(searchPrefs)
+        }
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -363,7 +382,14 @@ fun BeatBoxScaffold(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = onSearchQueryChange,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .onFocusChanged { state ->
+                                if (searchFocused && !state.isFocused) rememberSearch(searchQuery)
+                                searchFocused = state.isFocused
+                            },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { rememberSearch(searchQuery) }),
                         placeholder = { Text(strings.get("search_hint")) },
                         leadingIcon = { Icon(Icons.Default.Search, null) },
                         trailingIcon = {
@@ -398,6 +424,65 @@ fun BeatBoxScaffold(
                         DropdownMenu(showSortMenu, { showSortMenu = false }) {
                             DropdownMenuItem(text = { Text(strings.get("sort_date")) }, onClick = { onSortOptionChange(SortOption.DATE); showSortMenu = false })
                             DropdownMenuItem(text = { Text(strings.get("sort_name")) }, onClick = { onSortOptionChange(SortOption.NAME); showSortMenu = false })
+                        }
+                    }
+                }
+            }
+
+            // Son aramalar: yalnız arama alanı odaktayken ve metin boşken görünür.
+            if (selectedTab == 2 && searchFocused && searchQuery.isBlank() && searchHistory.isNotEmpty()) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.History,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = strings.get("search_history"),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = strings.get("search_history_clear"),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    SearchHistory.clear(searchPrefs)
+                                    searchHistory = emptyList()
+                                }
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        searchHistory.forEach { query ->
+                            Text(
+                                text = query,
+                                fontSize = 12.5.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                                    .clickable { onSearchQueryChange(query) }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
                         }
                     }
                 }

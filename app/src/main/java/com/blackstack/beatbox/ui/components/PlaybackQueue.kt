@@ -23,6 +23,36 @@ fun nextSongInQueue(
 }
 
 /**
+ * Az dinlenenleri öne çıkaran karışık seçim.
+ *
+ * Her şarkının ağırlığı `1 / (1 + çalma sayısı)` olur; ağırlıklı rastgele
+ * seçimde hiç dinlenmemiş şarkı en yüksek şansı alır.
+ *
+ * @param playCounts Şarkı kimliğine göre çalma sayısı; olmayan şarkı 0 sayılır.
+ * @param random 0..1 arası rastgele değer (test için dışarıdan verilebilir).
+ */
+fun weightedShuffleNext(
+    queue: List<AudioFile>,
+    currentId: Long?,
+    playCounts: Map<Long, Int>,
+    random: () -> Float = { kotlin.random.Random.nextFloat() }
+): AudioFile? {
+    if (queue.isEmpty()) return null
+    val available = queue.filter { it.id != currentId }.ifEmpty { queue }
+    val weights = available.map { song ->
+        1f / (1f + (playCounts[song.id] ?: 0).coerceAtLeast(0))
+    }
+    val total = weights.sum()
+    if (total <= 0f) return available.random()
+    var target = random().coerceIn(0f, 1f) * total
+    available.forEachIndexed { index, song ->
+        target -= weights[index]
+        if (target <= 0f) return song
+    }
+    return available.last()
+}
+
+/**
  * Kuyruktaki bir önceki şarkıyı seçer.
  *
  * Karıştırma açıkken [nextSongInQueue] ile aynı rastgele seçim yapılır;

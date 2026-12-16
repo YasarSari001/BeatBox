@@ -78,12 +78,17 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         private const val FADE_STEP = 0.05f
         private const val FADE_DELAY_MS = 1500L
         private const val DELETE_REQUEST_CODE = 1001
+        private const val TAG_EDIT_REQUEST_CODE = 1002
     }
     
     var onSongComplete: (() -> Unit)? = null
     var uiActionPlayNext: (() -> Unit)? = null
     var uiActionPlayPrev: (() -> Unit)? = null
     var uiActionPlayPause: (() -> Unit)? = null
+    /** Etiket düzenleme sonrası kitaplık yenilenmesi için sayaç. */
+    var libraryRefreshTick by mutableIntStateOf(0)
+    /** Kullanıcı onayı bekleyen etiket düzenlemesi. */
+    private var pendingTagEdit: PendingTagEdit? = null
     lateinit var prefs: SharedPreferences
     private val recordAudioLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
@@ -108,18 +113,25 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             musicService = (service as MediaPlaybackService.MusicBinder).getService()
             serviceBound = true
+            // Son seçilen hız uygulama açılışında geri yüklenir.
+            musicService?.setSpeed(prefs.getFloat("playback_speed", 1f))
             // Sync Initial State
             currentAudio.value = musicService?.currentAudio
             isPlaying.value = musicService?.isPlaying() == true
+            publishWidgetState()
 
             musicService?.onSongComplete = { onSongComplete?.invoke() }
             musicService?.onPlaybackError = { audio, message ->
                 runOnUiThread { PlaybackErrorState.report(audio.id, message) }
             }
             musicService?.onPrevRequested = { uiActionPlayPrev?.invoke() }
-            musicService?.onPlaybackStateChanged = { isPlaying.value = it }
+            musicService?.onPlaybackStateChanged = {
+                isPlaying.value = it
+                publishWidgetState()
+            }
             musicService?.onAudioChanged = {
                 currentAudio.value = it
+                publishWidgetState()
                 // Şarkı gerçekten hazırlanıp çalmaya başladı: eski uyarı kalmasın.
                 PlaybackErrorState.clear()
             }
@@ -582,7 +594,81 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     fun isPlaying(): Boolean = musicService?.isPlaying() == true
     fun setEQPreset(preset: EQPreset) { musicService?.applyPreset(preset) }
     fun getCurrentEQPreset(): EQPreset = musicService?.currentPreset ?: EQPreset.NONE
-    fun setPlaybackSpeed(speed: Float) { musicService?.setSpeed(speed) }
+    fun setPlaybackSpeed(speed: Float) {
+        musicService?.setSpeed(speed)
+        prefs.edit { putFloat("playback_speed", speed) }
+    }
+
+    /** Ana ekran aracına çalan şarkı bilgisini yayınlar. */
+    private fun publishWidgetState() {
+        val a = currentAudio.value
+        com.blackstack.beatbox.widget.BeatBoxWidgetProvider.publishState(
+            this, a?.title, a?.artist, isPlaying.value
+        )
+    }
+
+    /** Şarkı puanı (0 = puan yok, 1-5 yıldız). */
+    fun getSongRating(songId: Long): Int =
+        com.blackstack.beatbox.library.SongRatings.get(prefs, songId)
+
+    /** Puanı kaydeder; [ratingsVersion] artar, ekranlar kendini yeniler. */
+    var ratingsVersion by mutableIntStateOf(0)
+    fun setSongRating(songId: Long, rating: Int) {
+        com.blackstack.beatbox.library.SongRatings.set(prefs, songId, rating)
+        ratingsVersion++
+    }
+
+    /**
+     * Şarkı etiketlerini MediaStore üzerinden günceller.
+     *
+     * Android 11+ başka uygulamaların dosyalarını değiştirmek için kullanıcı
+     * onayı ister; onay penceresi açılır ve sonuç [onActivityResult] içinde
+     * işlenir. Eski sürümlerde doğrudan güncellenir.
+     */
+    fun updateSongTags(
+        audio: AudioFile,
+        title: String,
+        artist: String,
+        album: String,
+        onResult: (Boolean) -> Unit
+    ) {
+        val cleanTitle = title.trim()
+        val cleanArtist = artist.trim()
+        val cleanAlbum = album.trim()
+        if (cleanTitle.isEmpty()) {
+            onResult(false)
+            return
+        }
+        val values = ContentValues().apply {
+            put(MediaStore.Audio.Media.TITLE, cleanTitle)
+            put(MediaStore.Audio.Media.ARTIST, cleanArtist.ifEmpty { MediaStore.UNKNOWN_STRING })
+            if (cleanAlbum.isNotEmpty()) put(MediaStore.Audio.Media.ALBUM, cleanAlbum)
+        }
+        try {
+            contentResolver.update(audio.uri, values, null, null)
+            libraryRefreshTick++
+            onResult(true)
+        } catch (e: SecurityException) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                try {
+                    pendingTagEdit = PendingTagEdit(audio, values, onResult)
+                    val request = MediaStore.createWriteRequest(contentResolver, listOf(audio.uri))
+                    startIntentSenderForResult(
+                        request.intentSender,
+                        TAG_EDIT_REQUEST_CODE,
+                        null, 0, 0, 0, null
+                    )
+                } catch (ex: Exception) {
+                    pendingTagEdit = null
+                    onResult(false)
+                }
+            } else {
+                onResult(false)
+            }
+        } catch (e: Exception) {
+            onResult(false)
+        }
+    }
     fun toggleFavorite(audioId: Long) {
         val favs = getFavorites().toMutableSet()
         if (favs.contains(audioId.toString())) favs.remove(audioId.toString()) else favs.add(audioId.toString())
@@ -708,6 +794,24 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         
+        if (requestCode == TAG_EDIT_REQUEST_CODE) {
+            val pending = pendingTagEdit
+            pendingTagEdit = null
+            if (pending != null) {
+                if (resultCode == RESULT_OK) {
+                    val ok = runCatching {
+                        contentResolver.update(pending.audio.uri, pending.values, null, null)
+                        true
+                    }.getOrDefault(false)
+                    if (ok) libraryRefreshTick++
+                    pending.onResult(ok)
+                } else {
+                    pending.onResult(false)
+                }
+            }
+            return
+        }
+
         if (requestCode == DELETE_REQUEST_CODE) {
             val strings = Strings(appLanguageOf(this))
             if (resultCode == RESULT_OK) {
@@ -772,6 +876,12 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         trimImageCaches(level)
     }
 }
+
+private data class PendingTagEdit(
+    val audio: AudioFile,
+    val values: ContentValues,
+    val onResult: (Boolean) -> Unit
+)
 
 fun Bitmap.extractThemeColor(): Color {
     val palette = Palette.from(this).generate()

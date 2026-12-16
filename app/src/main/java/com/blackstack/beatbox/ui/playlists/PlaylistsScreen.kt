@@ -36,6 +36,7 @@ import com.blackstack.beatbox.ui.theme.scrollMotionBlur
 fun PlaylistsScreen(
     allAudioList: List<AudioFile>,
     favoriteIds: Set<String>,
+    ratings: Map<Long, Int> = emptyMap(),
     playlists: List<Playlist>,
     strings: Strings,
     ctx: Context,
@@ -53,6 +54,10 @@ fun PlaylistsScreen(
     val songsById = remember(allAudioList) { allAudioList.associateBy { it.id } }
     val favoriteSongs = remember(allAudioList, favoriteIds) {
         allAudioList.filter { favoriteIds.contains(it.id.toString()) }
+    }
+    // Beş yıldız verilen şarkılar akıllı liste olarak sunulur.
+    val topRatedSongs = remember(allAudioList, ratings) {
+        allAudioList.filter { (ratings[it.id] ?: 0) >= 5 }
     }
     val userPlaylists = remember(playlists) { playlists.filter { !it.isArtistPlaylist } }
     var playlistToDelete by remember { mutableStateOf<Playlist?>(null) }
@@ -127,6 +132,26 @@ fun PlaylistsScreen(
                                     name = strings.get("favorites"),
                                     isSmart = true,
                                     songIds = favoriteSongs.map { it.id }.toMutableList()
+                                )
+                            )
+                        } else {
+                            Toast.makeText(ctx, strings.get("empty_playlists"), Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                )
+            }
+
+            item(key = "smart_top_rated") {
+                SmartTopRatedCard(
+                    songCount = topRatedSongs.size,
+                    strings = strings,
+                    onClick = {
+                        if (topRatedSongs.isNotEmpty()) {
+                            onPlaylistOpen(
+                                Playlist(
+                                    name = strings.get("top_rated"),
+                                    isSmart = true,
+                                    songIds = topRatedSongs.map { it.id }.toMutableList()
                                 )
                             )
                         } else {

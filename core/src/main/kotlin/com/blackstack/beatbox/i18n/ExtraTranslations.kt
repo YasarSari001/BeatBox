@@ -1083,6 +1083,81 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
     "lyrics_copy" to mapOf(
         "en" to "Copy lyrics", "tr" to "Sözleri kopyala"
     ),
+    "tag_edit" to mapOf(
+        "en" to "Edit tags", "tr" to "Etiketi düzenle"
+    ),
+    "tag_title" to mapOf(
+        "en" to "Song title", "tr" to "Şarkı adı"
+    ),
+    "tag_artist" to mapOf(
+        "en" to "Artist", "tr" to "Sanatçı"
+    ),
+    "tag_album" to mapOf(
+        "en" to "Album", "tr" to "Albüm"
+    ),
+    "tag_saved" to mapOf(
+        "en" to "Tags saved", "tr" to "Etiket kaydedildi"
+    ),
+    "tag_failed" to mapOf(
+        "en" to "Could not save tags", "tr" to "Etiket kaydedilemedi"
+    ),
+    "search_history" to mapOf(
+        "en" to "Recent searches", "tr" to "Son aramalar"
+    ),
+    "search_history_clear" to mapOf(
+        "en" to "Clear", "tr" to "Temizle"
+    ),
+    "queue_remove" to mapOf(
+        "en" to "Remove from queue", "tr" to "Sıradan çıkar"
+    ),
+    "queue_move_up" to mapOf(
+        "en" to "Move up", "tr" to "Yukarı taşı"
+    ),
+    "queue_move_down" to mapOf(
+        "en" to "Move down", "tr" to "Aşağı taşı"
+    ),
+    "rate_title" to mapOf(
+        "en" to "Rate", "tr" to "Puanla"
+    ),
+    "top_rated" to mapOf(
+        "en" to "Best rated", "tr" to "En çok 5 yıldız"
+    ),
+    "shuffle_least_played" to mapOf(
+        "en" to "Play less-heard songs more", "tr" to "Az dinlenenleri daha çok çal"
+    ),
+    "shuffle_least_played_desc" to mapOf(
+        "en" to "In shuffle, songs you play less come up more.",
+        "tr" to "Karışık çalmada az dinlediğin şarkılar öne çıkar."
+    ),
+    "car_mode" to mapOf(
+        "en" to "Car mode", "tr" to "Araba modu"
+    ),
+    "car_mode_exit" to mapOf(
+        "en" to "Exit car mode", "tr" to "Araba modundan çık"
+    ),
+    "backup_export" to mapOf(
+        "en" to "Export backup", "tr" to "Yedek al"
+    ),
+    "backup_export_desc" to mapOf(
+        "en" to "Playlists, favorites, ratings and settings in one file.",
+        "tr" to "Listeler, favoriler, puanlar ve ayarlar tek dosyada."
+    ),
+    "backup_import" to mapOf(
+        "en" to "Restore backup", "tr" to "Yedeği geri yükle"
+    ),
+    "backup_import_desc" to mapOf(
+        "en" to "Load a backup file from the phone or computer.",
+        "tr" to "Telefon veya bilgisayardaki yedek dosyasını yükle."
+    ),
+    "backup_saved" to mapOf(
+        "en" to "Backup saved", "tr" to "Yedek kaydedildi"
+    ),
+    "backup_restored" to mapOf(
+        "en" to "Backup restored", "tr" to "Yedek geri yüklendi"
+    ),
+    "backup_failed" to mapOf(
+        "en" to "Backup failed", "tr" to "Yedekleme başarısız"
+    ),
     "lyrics_copy_line" to mapOf(
         "en" to "Copy line", "tr" to "Sözü kopyala"
     ),

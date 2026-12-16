@@ -1,3 +1,16 @@
+BeatBox 3.9.32
+• Etiket düzenleme: şarkı adı, sanatçı ve albüm uygulamadan değişir
+• Arama geçmişi: son aramalar arama alanında çip olarak görünür, tek dokunuşla aranır
+• Sıra paneli: sıradaki şarkılar yukarı/aşağı taşınır veya sıradan çıkarılır
+• Şarkı puanlama: 1-5 yıldız; "En çok 5 yıldız" akıllı listesi eklendi
+• Ana ekran müzik aracı: çalan şarkı, oynat/duraklat, ileri, geri
+• Kulaklık düğmesi: tek basış oynat/duraklat, iki basış sonraki, üç basış önceki şarkı
+• Karışık çalmada "Az dinlenenleri daha çok çal" seçeneği
+• Çevrimdışı söz önbelleği temizleme, önbellek temizleme düğmesine eklendi
+• Araba modu: çok büyük düğmeli sade oynatıcı
+• Yedek al / geri yükle: listeler, favoriler, puanlar ve ayarlar tek dosyada
+• Oynatma hızı artık uygulama yeniden açılınca da korunuyor
+
 BeatBox 3.9.31
 • Tam ekran söz sayfası: seçeneklerden açılır, üst ve alt kartlar gizlenir, ekran sönmez
 • Söz senkronu: şarkıya özel kayma -/+ 0,25 sn adımlarla ayarlanır ve cihazda saklanır

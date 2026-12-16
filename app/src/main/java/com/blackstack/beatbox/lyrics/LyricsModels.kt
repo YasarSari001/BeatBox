@@ -131,6 +131,10 @@ interface LyricsCacheDao {
      */
     @Query("DELETE FROM lyrics_cache WHERE fetchedAt < :timestamp")
     suspend fun deleteOldLyrics(timestamp: Long)
+
+    /** Tüm çevrimdışı söz önbelleğini temizler. */
+    @Query("DELETE FROM lyrics_cache")
+    suspend fun clearAll()
 }
 
 /**

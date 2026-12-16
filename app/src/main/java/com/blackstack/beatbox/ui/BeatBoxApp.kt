@@ -36,6 +36,7 @@ import com.blackstack.beatbox.ui.components.VisualizerState
 import com.blackstack.beatbox.ui.components.SplashScreen
 import com.blackstack.beatbox.ui.components.nextSongInQueue
 import com.blackstack.beatbox.ui.components.previousSongInQueue
+import com.blackstack.beatbox.ui.components.weightedShuffleNext
 import com.blackstack.beatbox.ui.theme.ThemeConfig
 import com.blackstack.beatbox.AppLanguage
 import com.blackstack.beatbox.AudioFile
@@ -128,6 +129,11 @@ fun BeatBoxApp(
         library.initialize(hasPermission, selectedFolders, minDurationSeconds)
     }
 
+    // Etiket düzenlendikten sonra kitaplık yeniden taranır.
+    LaunchedEffect(player.libraryRefreshTick) {
+        if (player.libraryRefreshTick > 0) library.refresh(selectedFolders, minDurationSeconds)
+    }
+
     var playlists by remember { mutableStateOf(player.loadPlaylists()) }
     var selectedTab by remember { mutableIntStateOf(0) } // 0=Home, 1=Playlists, 2=Library
     // Mini oynatıcı kapağının görünürken ölçülen konumu. Oynatıcı açılırken
@@ -168,6 +174,10 @@ fun BeatBoxApp(
     var animationDirection by remember { mutableIntStateOf(1) }
     var sortOption by remember { mutableStateOf(SortOption.DATE) }
     var favoriteIds by remember { mutableStateOf(player.getFavorites()) }
+    // Şarkı puanları; FullScreenPlayer'da puan değişince yeniden okunur.
+    val ratings = remember(player.ratingsVersion) {
+        com.blackstack.beatbox.library.SongRatings.load(prefs)
+    }
     var userProfile by remember(strings.lang) { mutableStateOf(restoreSession(prefs, ctx, strings)) }
 
     val avatarIcons = listOf(
@@ -188,9 +198,26 @@ fun BeatBoxApp(
         }
     }
 
+    // Tercih dosyasındaki çalma sayaçları (ağırlıklı karışık çalma için).
+    val loadPlayCounts: () -> Map<Long, Int> = {
+        prefs.all.entries
+            .filter { it.key.startsWith("stats_count_") }
+            .mapNotNull { e ->
+                val id = e.key.removePrefix("stats_count_").toLongOrNull() ?: return@mapNotNull null
+                id to ((e.value as? Number)?.toInt() ?: 0)
+            }
+            .toMap()
+    }
+
     val playNext: () -> Unit = {
         val listToUse = if (currentPlaylist.isNotEmpty()) currentPlaylist else allAudioList
-        nextSongInQueue(listToUse, currentAudio?.id, isShuffle)?.let { next ->
+        // Tercih her seferinde okunur; ayar değişince eski değer kalmaz.
+        val next = if (isShuffle && prefs.getBoolean("shuffle_least_played", false)) {
+            weightedShuffleNext(listToUse, currentAudio?.id, loadPlayCounts())
+        } else {
+            nextSongInQueue(listToUse, currentAudio?.id, isShuffle)
+        }
+        next?.let { next ->
             animationDirection = 1
             currentAudio = next
             player.playAudio(next)
@@ -199,7 +226,12 @@ fun BeatBoxApp(
 
     val playPrev: () -> Unit = {
         val listToUse = if (currentPlaylist.isNotEmpty()) currentPlaylist else allAudioList
-        previousSongInQueue(listToUse, currentAudio?.id, isShuffle)?.let { prev ->
+        val prev = if (isShuffle && prefs.getBoolean("shuffle_least_played", false)) {
+            weightedShuffleNext(listToUse, currentAudio?.id, loadPlayCounts())
+        } else {
+            previousSongInQueue(listToUse, currentAudio?.id, isShuffle)
+        }
+        prev?.let { prev ->
             animationDirection = -1
             currentAudio = prev
             player.playAudio(prev)
@@ -302,6 +334,7 @@ fun BeatBoxApp(
                                 selectedTab = selectedTab,
                                 allAudioList = allAudioList,
                                 favoriteIds = favoriteIds,
+                                ratings = ratings,
                                 playlists = playlists,
                                 currentAudio = currentAudio,
                                 currentPlaylist = currentPlaylist,
@@ -378,6 +411,7 @@ fun BeatBoxApp(
                 }
                 Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
             },
+            onCurrentPlaylistChange = { currentPlaylist = it },
             onSelectFromQueue = { song ->
                 currentAudio = song
                 player.playAudio(song)
