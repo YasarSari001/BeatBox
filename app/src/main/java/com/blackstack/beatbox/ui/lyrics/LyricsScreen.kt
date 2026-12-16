@@ -130,6 +130,8 @@ fun LyricsScreen(
     onSeekTo: ((Long) -> Unit)? = null,
     onDismiss: () -> Unit,
     durationMs: Long = audio.duration,
+    /** Oynatıcıdaki büyüt düğmesi söz sayfasını doğrudan tam ekran açar. */
+    initialFullScreen: Boolean = false,
     onPlayPause: (() -> Unit)? = null,
     onNext: (() -> Unit)? = null,
     onPrev: (() -> Unit)? = null
@@ -164,7 +166,7 @@ fun LyricsScreen(
     var showOptions by remember { mutableStateOf(false) }
     var showShareCard by remember { mutableStateOf(false) }
     var showLineSearch by remember { mutableStateOf(false) }
-    var fullScreen by remember { mutableStateOf(lyricsPrefs.fullScreen) }
+    var fullScreen by remember { mutableStateOf(initialFullScreen || lyricsPrefs.fullScreen) }
     var syncOffsetMs by remember(audio.id) {
         mutableStateOf(LyricsPreferences.loadSyncOffset(prefs, audio.id))
     }

@@ -126,6 +126,8 @@ fun FullScreenPlayer(
     var showSpeedDialog by remember { mutableStateOf(false) }
     var showTagEditDialog by remember { mutableStateOf(false) }
     var showCarMode by remember { mutableStateOf(false) }
+    // Büyüt düğmesi söz sayfasını doğrudan tam ekran açar.
+    var lyricsStartFullscreen by remember { mutableStateOf(false) }
 
     // Oynatıcı içindeki menü ve ekran geçişlerinde kısa titreşim.
     val navHaptic = rememberNavigationHaptic()
@@ -274,8 +276,11 @@ fun FullScreenPlayer(
         onDispose { player.musicService?.removeLyricsPositionCallback() }
     }
 
-    // Söz kartı oynatıcıdan da açılır; sözler o an yüklü değilse getirilir.
+    // Oynatıcı üst alanda canlı sözleri gösterir; sözler her şarkıda yüklenir.
     val lyricsState by lyricsViewModel.lyricsState.collectAsState()
+    val hasLyrics = (lyricsState as? LyricsState.Success)
+        ?.lyrics?.lines?.isNotEmpty() == true
+    LaunchedEffect(a.id) { lyricsViewModel.loadLyrics(a) }
     LaunchedEffect(showShareCard) {
         if (showShareCard) lyricsViewModel.loadLyrics(a)
     }
@@ -308,202 +313,219 @@ fun FullScreenPlayer(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 18.dp)
         ) {
-            PlayerTopBar(
-                modifier = Modifier.chromeEntrance(0),
-                strings = strings,
-                onCollapse = closePlayer,
-                onOpenEQ = onOpenEQ,
-                moreMenu = {
-                    Box {
-                        PlayerScaleIconButton(
-                            icon = Icons.Rounded.MoreVert,
-                            contentDescription = strings.get("more_options"),
-                            onClick = { showMoreMenu = true }
-                        )
-                        DropdownMenu(
-                            expanded = showMoreMenu,
-                            onDismissRequest = { showMoreMenu = false }
-                        ) {
-                            // Kart, başlık satırındaki simgeye ek olarak menüde de
-                            // durur; küçük ekranda simge gözden kaçabilir.
-                            DropdownMenuItem(
-                                text = { Text(strings.get("share_card_title")) },
-                                leadingIcon = {
-                                    Icon(Icons.Rounded.Image, contentDescription = null)
-                                },
-                                onClick = {
-                                    showMoreMenu = false
-                                    showShareCard = true
-                                }
-                            )
-                            if (onOpenSleepTimer != null) {
-                                DropdownMenuItem(
-                                    text = { Text(strings.get("sleep_timer")) },
-                                    leadingIcon = {
-                                        Icon(Icons.Rounded.Nightlight, contentDescription = null)
-                                    },
-                                    onClick = {
-                                        showMoreMenu = false
-                                        onOpenSleepTimer()
-                                    }
-                                )
-                            }
-                            DropdownMenuItem(
-                                text = { Text(strings.get("add_to_playlist")) },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.AutoMirrored.Rounded.PlaylistAdd,
-                                        contentDescription = null
-                                    )
-                                },
-                                onClick = {
-                                    showMoreMenu = false
-                                    onAdd()
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(strings.get("song_info")) },
-                                leadingIcon = {
-                                    Icon(Icons.Rounded.Info, contentDescription = null)
-                                },
-                                onClick = {
-                                    showMoreMenu = false
-                                    showSongInfoDialog = true
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(strings.get("volume")) },
-                                leadingIcon = {
-                                    Icon(
-                                        if (currentVolume == 0) {
-                                            Icons.AutoMirrored.Rounded.VolumeOff
-                                        } else {
-                                            Icons.AutoMirrored.Rounded.VolumeUp
-                                        },
-                                        contentDescription = null
-                                    )
-                                },
-                                onClick = {
-                                    showMoreMenu = false
-                                    showVolumeControl = !showVolumeControl
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(strings.get("speed")) },
-                                leadingIcon = {
-                                    Icon(Icons.Rounded.Speed, contentDescription = null)
-                                },
-                                trailingIcon = {
-                                    Text(
-                                        text = "${currentSpeed}x",
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                },
-                                onClick = {
-                                    showMoreMenu = false
-                                    showSpeedDialog = true
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(strings.get("car_mode")) },
-                                leadingIcon = {
-                                    Icon(Icons.Rounded.DirectionsCar, contentDescription = null)
-                                },
-                                onClick = {
-                                    showMoreMenu = false
-                                    showCarMode = true
-                                }
-                            )
-                        }
-                    }
-                }
-            )
-
-            // Kapak alanı: kalan yüksekliği alır, kare boyutu iki eksende
-            // sınırlanır; küçük ekranlarda taşma olmaz.
-            BoxWithConstraints(
+            // Üst alan: canlı sözler. Söz yoksa büyük kapak görünür.
+            // Aşağı sürüklemek oynatıcıyı kapatır.
+            Box(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .pointerInput(a.id) {
+                        var dragDown = 0f
+                        detectDragGestures(
+                            onDragStart = { dragDown = 0f },
+                            onDragEnd = { if (dragDown > 140f) closePlayer() },
+                            onDragCancel = { dragDown = 0f },
+                            onDrag = { change, amount ->
+                                if (amount.y > 0f || dragDown > 0f) {
+                                    change.consume()
+                                    dragDown += amount.y
+                                }
+                            }
+                        )
+                    },
                 contentAlignment = Alignment.Center
             ) {
-                val artSize = minOf(maxWidth * 0.86f, maxHeight * 0.94f)
-                AnimatedContent(
-                    targetState = a,
-                    transitionSpec = {
-                        val duration = 360
-                        val enter = if (animDir > 0) {
-                            slideInHorizontally(animationSpec = tween(duration)) { it } +
-                                fadeIn(animationSpec = tween(duration / 2)) +
-                                scaleIn(initialScale = 0.92f, animationSpec = tween(duration))
-                        } else {
-                            slideInHorizontally(animationSpec = tween(duration)) { -it } +
-                                fadeIn(animationSpec = tween(duration / 2)) +
-                                scaleIn(initialScale = 1.08f, animationSpec = tween(duration))
+                if (hasLyrics) {
+                    PlayerLyrics(
+                        lyricsState = lyricsState,
+                        audioId = a.id,
+                        positionProvider = { pos.toLong() },
+                        strings = strings,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    BoxWithConstraints(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val artSize = minOf(maxWidth * 0.80f, maxHeight * 0.92f)
+                        AnimatedContent(
+                            targetState = a,
+                            transitionSpec = {
+                                val duration = 360
+                                val enter = if (animDir > 0) {
+                                    slideInHorizontally(animationSpec = tween(duration)) { it } +
+                                        fadeIn(animationSpec = tween(duration / 2)) +
+                                        scaleIn(initialScale = 0.92f, animationSpec = tween(duration))
+                                } else {
+                                    slideInHorizontally(animationSpec = tween(duration)) { -it } +
+                                        fadeIn(animationSpec = tween(duration / 2)) +
+                                        scaleIn(initialScale = 1.08f, animationSpec = tween(duration))
+                                }
+                                val exit = if (animDir > 0) {
+                                    slideOutHorizontally(animationSpec = tween(duration)) { -it } +
+                                        fadeOut(animationSpec = tween(duration / 2)) +
+                                        scaleOut(targetScale = 1.04f, animationSpec = tween(duration))
+                                } else {
+                                    slideOutHorizontally(animationSpec = tween(duration)) { it } +
+                                        fadeOut(animationSpec = tween(duration / 2)) +
+                                        scaleOut(targetScale = 0.96f, animationSpec = tween(duration))
+                                }
+                                (enter togetherWith exit).using(SizeTransform(clip = false))
+                            },
+                            label = "song_transition",
+                            modifier = Modifier.fillMaxSize()
+                        ) { song ->
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                PlayerArtwork(
+                                    audio = song,
+                                    size = artSize,
+                                    alphaProvider = { morph.value },
+                                    onBoundsChange = { rect -> artBounds = rect },
+                                    onNext = onNext,
+                                    onPrev = onPrev,
+                                    onCollapse = closePlayer
+                                )
+                            }
                         }
-                        val exit = if (animDir > 0) {
-                            slideOutHorizontally(animationSpec = tween(duration)) { -it } +
-                                fadeOut(animationSpec = tween(duration / 2)) +
-                                scaleOut(targetScale = 1.04f, animationSpec = tween(duration))
-                        } else {
-                            slideOutHorizontally(animationSpec = tween(duration)) { it } +
-                                fadeOut(animationSpec = tween(duration / 2)) +
-                                scaleOut(targetScale = 0.96f, animationSpec = tween(duration))
-                        }
-                        (enter togetherWith exit).using(SizeTransform(clip = false))
-                    },
-                    label = "song_transition",
-                    modifier = Modifier.fillMaxSize()
-                ) { song ->
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        PlayerArtwork(
-                            audio = song,
-                            size = artSize,
-                            alphaProvider = { morph.value },
-                            onBoundsChange = { rect -> artBounds = rect },
-                            onNext = onNext,
-                            onPrev = onPrev,
-                            onCollapse = closePlayer
-                        )
                     }
                 }
             }
 
-            MusicVisualizer(
-                isPlaying = isPlaying,
-                state = visualizerState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(38.dp)
-                    .chromeEntrance(1)
-            )
             Spacer(Modifier.height(4.dp))
 
-            PlayerTrackInfo(
-                modifier = Modifier.chromeEntrance(2),
-                audio = a,
-                isFav = isFav,
-                strings = strings,
-                onToggleFav = onToggleFav,
-                onShare = shareSong,
-                onShareCard = { showShareCard = true }
-            )
+            // Şarkı satırı: küçük kapak, ad/sanatçı, büyüt ve menü.
+            Box {
+                PlayerTrackRow(
+                    modifier = Modifier.chromeEntrance(2),
+                    audio = a,
+                    strings = strings,
+                    onExpand = {
+                        lyricsStartFullscreen = true
+                        showLyrics = true
+                    },
+                    onMenu = { showMoreMenu = true }
+                )
+                DropdownMenu(
+                    expanded = showMoreMenu,
+                    onDismissRequest = { showMoreMenu = false }
+                ) {
+                    // Kart, başlık satırındaki simgeye ek olarak menüde de
+                    // durur; küçük ekranda simge gözden kaçabilir.
+                    DropdownMenuItem(
+                        text = { Text(strings.get("share_card_title")) },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.Image, contentDescription = null)
+                        },
+                        onClick = {
+                            showMoreMenu = false
+                            showShareCard = true
+                        }
+                    )
+                    if (onOpenSleepTimer != null) {
+                        DropdownMenuItem(
+                            text = { Text(strings.get("sleep_timer")) },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.Nightlight, contentDescription = null)
+                            },
+                            onClick = {
+                                showMoreMenu = false
+                                onOpenSleepTimer()
+                            }
+                        )
+                    }
+                    if (onOpenEQ != null) {
+                        DropdownMenuItem(
+                            text = { Text(strings.get("equalizer")) },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.Equalizer, contentDescription = null)
+                            },
+                            onClick = {
+                                showMoreMenu = false
+                                onOpenEQ()
+                            }
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text(strings.get("add_to_playlist")) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                contentDescription = null
+                            )
+                        },
+                        onClick = {
+                            showMoreMenu = false
+                            onAdd()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(strings.get("song_info")) },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.Info, contentDescription = null)
+                        },
+                        onClick = {
+                            showMoreMenu = false
+                            showSongInfoDialog = true
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(strings.get("volume")) },
+                        leadingIcon = {
+                            Icon(
+                                if (currentVolume == 0) {
+                                    Icons.AutoMirrored.Rounded.VolumeOff
+                                } else {
+                                    Icons.AutoMirrored.Rounded.VolumeUp
+                                },
+                                contentDescription = null
+                            )
+                        },
+                        onClick = {
+                            showMoreMenu = false
+                            showVolumeControl = !showVolumeControl
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(strings.get("speed")) },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.Speed, contentDescription = null)
+                        },
+                        trailingIcon = {
+                            Text(
+                                text = "${currentSpeed}x",
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        onClick = {
+                            showMoreMenu = false
+                            showSpeedDialog = true
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(strings.get("car_mode")) },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.DirectionsCar, contentDescription = null)
+                        },
+                        onClick = {
+                            showMoreMenu = false
+                            showCarMode = true
+                        }
+                    )
+                }
+            }
 
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(8.dp))
 
-            // Konum yalnızca bu bölümde okunur; 120 ms'lik konum
-            // güncellemeleri oynatıcının tamamını değil, yalnızca bu satırı
-            // yeniden compose eder.
-            PlayerSeekSection(
+            // İlerleme çubuğu ve süreler.
+            PlayerProgressRow(
                 modifier = Modifier.chromeEntrance(3),
                 positionProvider = { pos },
                 durationMs = a.duration,
                 audioKey = a.id,
-                isPlaying = isPlaying,
-                visualizerState = visualizerState,
                 contentDescription = strings.get("seek_position"),
                 onScrubStart = { drag = true },
                 onScrub = { fraction -> pos = fraction * trackDurationOf(a.duration) },
@@ -515,7 +537,7 @@ fun FullScreenPlayer(
                 }
             )
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
 
             PlayerPrimaryControls(
                 modifier = Modifier.chromeEntrance(4),
@@ -526,7 +548,7 @@ fun FullScreenPlayer(
                 onNext = onNext
             )
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
             AnimatedVisibility(
                 visible = showVolumeControl,
@@ -545,21 +567,25 @@ fun FullScreenPlayer(
                 )
             }
 
-            PlayerConnectedBar(
+            PlayerBottomBar(
                 modifier = Modifier.chromeEntrance(5),
                 isShuffle = isShuffle,
                 repeatMode = repeatMode,
-                isLyricsActive = showLyrics,
+                isLyricsActive = hasLyrics,
                 isSleepTimerAvailable = onOpenSleepTimer != null,
                 strings = strings,
-                onShuffle = onShuffle,
-                onRepeat = onRepeat,
-                onLyrics = { showLyrics = true },
                 onQueue = { showQueueSheet = true },
-                onSleepTimer = { onOpenSleepTimer?.invoke() }
+                onSleepTimer = { onOpenSleepTimer?.invoke() },
+                onShuffle = onShuffle,
+                onLyrics = {
+                    lyricsStartFullscreen = false
+                    showLyrics = true
+                },
+                onRepeat = onRepeat,
+                onMore = { showMoreMenu = true }
             )
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
         }
 
         // Hero morph geçiş katmanı: mini oynatıcıdaki kapak büyüyerek
@@ -591,6 +617,7 @@ fun FullScreenPlayer(
                 onSeekTo = { ms -> player.seekTo(ms.toInt()) },
                 onDismiss = { showLyrics = false },
                 durationMs = a.duration,
+                initialFullScreen = lyricsStartFullscreen,
                 onPlayPause = onPlayPause,
                 onNext = onNext,
                 onPrev = onPrev

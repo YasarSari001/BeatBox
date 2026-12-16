@@ -1,3 +1,12 @@
+BeatBox 3.9.33
+• Tam ekran oynatıcı fotoğraftaki düzene getirildi: üst alanda canlı sözler
+• Etkin söz satırı büyük ve vurgu renginde; önceki ve sonraki satırlar bulanık
+• Şarkı satırı: küçük kapak, ad/sanatçı, büyüt ve menü düğmeleri
+• İlerleme çubuğu kalın yuvarlak raya ve küçük tutamağa dönüştü; süreler büyüdü
+• Alt sıradaki düğmeler ayrı yuvarlatılmış kareler: sıra, uyku, karıştır, sözler, tekrar, menü
+• Büyüt düğmesi söz sayfasını doğrudan tam ekran açar; ekolayzer menüye taşındı
+• Söz yoksa üst alanda büyük albüm kapağı görünür; aşağı sürükleyince oynatıcı kapanır
+
 BeatBox 3.9.32
 • Etiket düzenleme: şarkı adı, sanatçı ve albüm uygulamadan değişir
 • Arama geçmişi: son aramalar arama alanında çip olarak görünür, tek dokunuşla aranır
