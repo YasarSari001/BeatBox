@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import org.jaudiotagger.audio.AudioFileIO
+import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.util.concurrent.ConcurrentHashMap
 import javax.imageio.ImageIO
@@ -40,6 +41,17 @@ object AlbumArt {
         return bytes?.let { DesktopColorExtractor.themeFromBytes(it) }
     }
 
+    /**
+     * Paylaşım kartı çizimi için kapak görüntüsü (AWT).
+     *
+     * Gömülü kapak yoksa [downloadEnabled] açıkken internetten indirilen kapak
+     * kullanılır. Kart her açıldığında bir kez çağrılmalıdır.
+     */
+    fun coverImage(track: Track): BufferedImage? {
+        val bytes = embeddedBytes(track) ?: downloadedBytes(track)
+        return bytes?.let(::decodeBuffered)
+    }
+
     private fun embeddedBytes(track: Track): ByteArray? = runCatching {
         AudioFileIO.read(track.file).tag?.firstArtwork?.binaryData
     }.getOrNull()
@@ -51,6 +63,10 @@ object AlbumArt {
 
     private fun decode(bytes: ByteArray): ImageBitmap? = runCatching {
         ImageIO.read(ByteArrayInputStream(bytes))?.toComposeImageBitmap()
+    }.getOrNull()
+
+    private fun decodeBuffered(bytes: ByteArray): BufferedImage? = runCatching {
+        ImageIO.read(ByteArrayInputStream(bytes))
     }.getOrNull()
 }
 

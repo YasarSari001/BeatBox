@@ -222,6 +222,17 @@
 - `DesktopShareTest`: metin biçimi ve boş alan davranışı.
 - `:desktop:compileKotlin` ve `:desktop:test` yeşil.
 
+### 2026-12-16 — Söz kartı paylaşımı ve söz kartı videosu ✅
+- `ShareCard.kt`: Java2D kart çizicisi (`renderShareCard`, 1080 genişlik ölçeği); 5 şablon (Aurora/Gece/Kağıt/Kapak/Spotify), 4 yazı tipi, 4:5 gönderi ve 9:16 hikâye, vurgu rengi, sol/orta hiza, kapak, arka plan fotoğrafı, ilerleme çubuğu, kelime kelime söz animasyonu; `cardVideoFrameSpec`/`cardVideoFrameCount` (24 fps zaman çizelgesi, senkronsuz sözlerde sabit).
+- `ShareCardIO`: `~/Pictures/BeatBox` PNG kaydetme, panoya görüntü kopyalama, Gezginde gösterme, yerel dosya seçici ile fotoğraf yükleme, 30 günden eski dosyaları temizleme.
+- `DesktopCardVideo.kt`: FFmpeg ile sesli MP4 (3/6/10/15 sn, 720×1280 / 1080×1920, hikâye biçimi); şarkının sesi `startMs` konumundan eklenir, açılışta en uzun söz seçiliyse oradan başlama (akıllı kırpma); H.264+AAC → MPEG-4+AAC → sessiz yedekler.
+- `ShareCardDialog.kt`: önizleme + şablon/yazı tipi/biçim/vurgu/hiza/fotoğraf/söz seçimi (en fazla 4 söz) + panoya kopyala / PNG kaydet + video süre/kalite/akıllı kırpma + ilerleme ve sonuç bildirimi.
+- `AlbumArt.kt`: `coverImage(track)` (gömülü ya da indirilmiş kapak).
+- `LyricsPage.kt`: söz sayfası başlığında paylaş düğmesi ve dialog bağlantısı.
+- `DesktopStrings.kt`: `share_card_*` / `card_*` anahtarları × 12 dil.
+- `ShareCardTest` (15 test: şablon zeminleri, ilerleme çubuğu, kapak/fotoğraf, zaman çizelgesi, söz süzme, PNG kaydetme, eski dosya temizliği), `DesktopCardVideoTest` (WAV ve MP3 kaynaklı gerçek MP4 üretimi ve `FFmpegFrameGrabber` ile video+ses doğrulaması).
+- `:desktop:compileKotlin` ve `:desktop:test` yeşil (47 test).
+
 ## 7. Gelecek / Backlog (kullanıcıdan gelen geniş özellik listesi)
 Aşağıdaki özellikler masaüstü için değerlendirilecek; sıralama henüz yapılmadı:
 
@@ -239,7 +250,7 @@ Aşağıdaki özellikler masaüstü için değerlendirilecek; sıralama henüz y
 **Oynatıcı**
 - [x] Oynatma hızı (0.5× … 2×) — 2026-12-16 (`AudioEngine.speed` + `PcmResampler`, SettingsPage hız çipleri + kalıcılık)
 - [x] Şarkı paylaşımı — 2026-12-16 (`DesktopShare`: parça bilgisi + yol panoya, oynatıcıda paylaş düğmesi, bildirim)
-- Söz kartı paylaşımı ve söz kartı videosu
+- [x] Söz kartı paylaşımı ve söz kartı videosu — 2026-12-16 (`ShareCard`: 5 şablon, 4 yazı tipi, 4:5/9:16, vurgu rengi, hiza, kapak/arka plan fotoğrafı, söz seçimi, PNG kaydet/panoya kopyala; `DesktopCardVideo`: sesli 3–15 sn MP4; söz sayfasında paylaş düğmesi)
 - Ses odağı, kulaklık çıkarma davranışı, sarsınca karıştır, ekranı açık tut, performans modu
 
 **Çalma listeleri**

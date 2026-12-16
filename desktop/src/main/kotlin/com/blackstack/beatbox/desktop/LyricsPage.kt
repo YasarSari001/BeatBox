@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -73,6 +74,7 @@ fun LyricsPage(
         mutableStateOf<LyricsState>(if (track == null) LyricsState.Idle else LyricsState.Loading)
     }
     var offsetMs by remember(track?.file) { mutableStateOf(0L) }
+    var shareOpen by remember(track?.file) { mutableStateOf(false) }
 
     LaunchedEffect(track?.file, refreshToken) {
         val current = track ?: return@LaunchedEffect
@@ -134,6 +136,13 @@ fun LyricsPage(
                 }
                 SourceChip(lyrics.metadata.source ?: strings.dt("lyrics_source"))
                 Spacer(Modifier.width(8.dp))
+                IconButton(onClick = { shareOpen = true }) {
+                    Icon(
+                        Icons.Rounded.Share,
+                        contentDescription = strings.dt("share_card_title"),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
 
             IconButton(onClick = { refreshToken++ }, enabled = track != null) {
@@ -170,6 +179,17 @@ fun LyricsPage(
                 unsyncedLabel = strings.dt("lyrics_unsynced"),
             )
         }
+    }
+
+    val activeLyrics = (state as? LyricsState.Success)?.lyrics
+    if (shareOpen && track != null && activeLyrics != null) {
+        ShareCardDialog(
+            strings = strings,
+            track = track,
+            lyrics = activeLyrics,
+            positionMs = (positionSeconds * 1000).toLong() + offsetMs,
+            onDismiss = { shareOpen = false },
+        )
     }
 }
 

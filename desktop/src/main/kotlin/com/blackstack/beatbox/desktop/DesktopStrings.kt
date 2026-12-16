@@ -885,6 +885,338 @@ private val desktopStrings: Map<String, Map<String, String>> = mapOf(
         "ja" to "曲の情報をクリップボードにコピーしました", "zh" to "曲目信息已复制到剪贴板",
         "ar" to "تم نسخ معلومات المقطع إلى الحافظة", "ko" to "곡 정보가 클립보드에 복사되었습니다"
     ),
+    "share_card_title" to mapOf(
+        "tr" to "Söz kartı", "en" to "Lyric card",
+        "es" to "Tarjeta de letra", "fr" to "Carte de paroles",
+        "de" to "Textkarte", "it" to "Scheda testo",
+        "pt" to "Cartão de letra", "ru" to "Карточка с текстом",
+        "ja" to "歌詞カード", "zh" to "歌词卡片",
+        "ar" to "بطاقة الكلمات", "ko" to "가사 카드"
+    ),
+    "share_card_template" to mapOf(
+        "tr" to "Şablon", "en" to "Template",
+        "es" to "Plantilla", "fr" to "Modèle",
+        "de" to "Vorlage", "it" to "Modello",
+        "pt" to "Modelo", "ru" to "Шаблон",
+        "ja" to "テンプレート", "zh" to "模板",
+        "ar" to "القالب", "ko" to "템플릿"
+    ),
+    "card_template_aurora" to mapOf(
+        "tr" to "Aurora", "en" to "Aurora",
+        "es" to "Aurora", "fr" to "Aurore",
+        "de" to "Aurora", "it" to "Aurora",
+        "pt" to "Aurora", "ru" to "Аврора",
+        "ja" to "オーロラ", "zh" to "极光",
+        "ar" to "الشفق", "ko" to "오로라"
+    ),
+    "card_template_night" to mapOf(
+        "tr" to "Gece", "en" to "Night",
+        "es" to "Noche", "fr" to "Nuit",
+        "de" to "Nacht", "it" to "Notte",
+        "pt" to "Noite", "ru" to "Ночь",
+        "ja" to "ナイト", "zh" to "夜色",
+        "ar" to "ليل", "ko" to "밤"
+    ),
+    "card_template_paper" to mapOf(
+        "tr" to "Kağıt", "en" to "Paper",
+        "es" to "Papel", "fr" to "Papier",
+        "de" to "Papier", "it" to "Carta",
+        "pt" to "Papel", "ru" to "Бумага",
+        "ja" to "ペーパー", "zh" to "纸张",
+        "ar" to "ورق", "ko" to "종이"
+    ),
+    "card_template_vinyl" to mapOf(
+        "tr" to "Kapak", "en" to "Cover",
+        "es" to "Portada", "fr" to "Pochette",
+        "de" to "Cover", "it" to "Copertina",
+        "pt" to "Capa", "ru" to "Обложка",
+        "ja" to "カバー", "zh" to "封面",
+        "ar" to "الغلاف", "ko" to "커버"
+    ),
+    "card_template_spotify" to mapOf(
+        "tr" to "Spotify", "en" to "Spotify",
+        "es" to "Spotify", "fr" to "Spotify",
+        "de" to "Spotify", "it" to "Spotify",
+        "pt" to "Spotify", "ru" to "Spotify",
+        "ja" to "Spotify", "zh" to "Spotify",
+        "ar" to "Spotify", "ko" to "Spotify"
+    ),
+    "card_font_title" to mapOf(
+        "tr" to "Yazı tipi", "en" to "Font",
+        "es" to "Fuente", "fr" to "Police",
+        "de" to "Schriftart", "it" to "Carattere",
+        "pt" to "Fonte", "ru" to "Шрифт",
+        "ja" to "フォント", "zh" to "字体",
+        "ar" to "الخط", "ko" to "글꼴"
+    ),
+    "card_font_sans" to mapOf(
+        "tr" to "Düz", "en" to "Plain",
+        "es" to "Simple", "fr" to "Simple",
+        "de" to "Schlicht", "it" to "Semplice",
+        "pt" to "Simples", "ru" to "Простой",
+        "ja" to "シンプル", "zh" to "简约",
+        "ar" to "بسيط", "ko" to "기본"
+    ),
+    "card_font_serif" to mapOf(
+        "tr" to "Serif", "en" to "Serif",
+        "es" to "Serif", "fr" to "Serif",
+        "de" to "Serif", "it" to "Serif",
+        "pt" to "Serif", "ru" to "С засечками",
+        "ja" to "セリフ", "zh" to "衬线",
+        "ar" to "سيريف", "ko" to "세리프"
+    ),
+    "card_font_mono" to mapOf(
+        "tr" to "Mono", "en" to "Mono",
+        "es" to "Mono", "fr" to "Mono",
+        "de" to "Mono", "it" to "Mono",
+        "pt" to "Mono", "ru" to "Моно",
+        "ja" to "等幅", "zh" to "等宽",
+        "ar" to "أحادي", "ko" to "고정폭"
+    ),
+    "card_font_condensed" to mapOf(
+        "tr" to "İnce", "en" to "Slim",
+        "es" to "Estrecha", "fr" to "Étroite",
+        "de" to "Schmal", "it" to "Stretta",
+        "pt" to "Estreita", "ru" to "Узкий",
+        "ja" to "細身", "zh" to "窄体",
+        "ar" to "نحيف", "ko" to "좁게"
+    ),
+    "share_format_post" to mapOf(
+        "tr" to "Gönderi 4:5", "en" to "Post 4:5",
+        "es" to "Publicación 4:5", "fr" to "Publication 4:5",
+        "de" to "Beitrag 4:5", "it" to "Post 4:5",
+        "pt" to "Publicação 4:5", "ru" to "Пост 4:5",
+        "ja" to "投稿 4:5", "zh" to "帖子 4:5",
+        "ar" to "منشور 4:5", "ko" to "게시물 4:5"
+    ),
+    "share_format_story" to mapOf(
+        "tr" to "Hikâye 9:16", "en" to "Story 9:16",
+        "es" to "Historia 9:16", "fr" to "Story 9:16",
+        "de" to "Story 9:16", "it" to "Storia 9:16",
+        "pt" to "Story 9:16", "ru" to "История 9:16",
+        "ja" to "ストーリー 9:16", "zh" to "快拍 9:16",
+        "ar" to "قصة 9:16", "ko" to "스토리 9:16"
+    ),
+    "card_style_title" to mapOf(
+        "tr" to "Görünüm", "en" to "Style",
+        "es" to "Estilo", "fr" to "Style",
+        "de" to "Stil", "it" to "Stile",
+        "pt" to "Estilo", "ru" to "Стиль",
+        "ja" to "スタイル", "zh" to "样式",
+        "ar" to "المظهر", "ko" to "스타일"
+    ),
+    "card_style_photo" to mapOf(
+        "tr" to "Arka plan fotoğrafı", "en" to "Background photo",
+        "es" to "Foto de fondo", "fr" to "Photo d'arrière-plan",
+        "de" to "Hintergrundfoto", "it" to "Foto di sfondo",
+        "pt" to "Foto de fundo", "ru" to "Фоновое фото",
+        "ja" to "背景写真", "zh" to "背景照片",
+        "ar" to "صورة الخلفية", "ko" to "배경 사진"
+    ),
+    "card_style_photo_clear" to mapOf(
+        "tr" to "Arka plan fotoğrafını kaldır", "en" to "Remove background photo",
+        "es" to "Quitar foto de fondo", "fr" to "Retirer la photo d'arrière-plan",
+        "de" to "Hintergrundfoto entfernen", "it" to "Rimuovi foto di sfondo",
+        "pt" to "Remover foto de fundo", "ru" to "Убрать фоновое фото",
+        "ja" to "背景写真を削除", "zh" to "移除背景照片",
+        "ar" to "إزالة صورة الخلفية", "ko" to "배경 사진 제거"
+    ),
+    "card_align_left" to mapOf(
+        "tr" to "Sol", "en" to "Left",
+        "es" to "Izquierda", "fr" to "Gauche",
+        "de" to "Links", "it" to "Sinistra",
+        "pt" to "Esquerda", "ru" to "Слева",
+        "ja" to "左揃え", "zh" to "左对齐",
+        "ar" to "محاذاة لليسار", "ko" to "왼쪽"
+    ),
+    "card_align_center" to mapOf(
+        "tr" to "Orta", "en" to "Center",
+        "es" to "Centro", "fr" to "Centré",
+        "de" to "Mitte", "it" to "Centro",
+        "pt" to "Centro", "ru" to "По центру",
+        "ja" to "中央揃え", "zh" to "居中对齐",
+        "ar" to "محاذاة للوسط", "ko" to "가운데"
+    ),
+    "card_quality_hd" to mapOf(
+        "tr" to "720p", "en" to "720p",
+        "es" to "720p", "fr" to "720p",
+        "de" to "720p", "it" to "720p",
+        "pt" to "720p", "ru" to "720p",
+        "ja" to "720p", "zh" to "720p",
+        "ar" to "720p", "ko" to "720p"
+    ),
+    "card_quality_full" to mapOf(
+        "tr" to "1080p", "en" to "1080p",
+        "es" to "1080p", "fr" to "1080p",
+        "de" to "1080p", "it" to "1080p",
+        "pt" to "1080p", "ru" to "1080p",
+        "ja" to "1080p", "zh" to "1080p",
+        "ar" to "1080p", "ko" to "1080p"
+    ),
+    "card_smart_crop" to mapOf(
+        "tr" to "Akıllı kırpma", "en" to "Smart crop",
+        "es" to "Recorte inteligente", "fr" to "Recadrage intelligent",
+        "de" to "Smart-Zuschnitt", "it" to "Ritaglio smart",
+        "pt" to "Recorte inteligente", "ru" to "Умная обрезка",
+        "ja" to "スマートトリム", "zh" to "智能裁剪",
+        "ar" to "قص ذكي", "ko" to "스마트 자르기"
+    ),
+    "card_smart_crop_on" to mapOf(
+        "tr" to "Akıllı kırpma açık", "en" to "Smart crop on",
+        "es" to "Recorte inteligente activado", "fr" to "Recadrage intelligent activé",
+        "de" to "Smart-Zuschnitt an", "it" to "Ritaglio smart attivo",
+        "pt" to "Recorte inteligente ativado", "ru" to "Умная обрезка вкл.",
+        "ja" to "スマートトリム オン", "zh" to "智能裁剪已开启",
+        "ar" to "القص الذكي مفعّل", "ko" to "스마트 자르기 켜짐"
+    ),
+    "share_card_select_lines" to mapOf(
+        "tr" to "Kart için en fazla %d söz seç", "en" to "Pick up to %d lines for the card",
+        "es" to "Elige hasta %d líneas para la tarjeta", "fr" to "Choisis jusqu'à %d lignes pour la carte",
+        "de" to "Wähle bis zu %d Zeilen für die Karte", "it" to "Scegli fino a %d versi per la scheda",
+        "pt" to "Escolha até %d linhas para o cartão", "ru" to "Выберите до %d строк для карточки",
+        "ja" to "カードに載せる歌詞を最大%d行選択", "zh" to "最多选择 %d 行歌词用于卡片",
+        "ar" to "اختر حتى %d أسطر للبطاقة", "ko" to "카드에 넣을 가사 최대 %d줄 선택"
+    ),
+    "share_card_no_lyrics" to mapOf(
+        "tr" to "Bu şarkı için söz yok. Kart şarkı bilgisiyle oluşturulur.",
+        "en" to "No lyrics for this song. The card shows the song info.",
+        "es" to "No hay letra para esta canción. La tarjeta muestra la información de la canción.",
+        "fr" to "Pas de paroles pour ce titre. La carte affiche les informations du titre.",
+        "de" to "Kein Text für diesen Titel. Die Karte zeigt die Titelinformationen.",
+        "it" to "Nessun testo per questo brano. La scheda mostra le informazioni del brano.",
+        "pt" to "Sem letra para esta faixa. O cartão mostra as informações da faixa.",
+        "ru" to "Для этой песни нет текста. На карточке будут данные о треке.",
+        "ja" to "この曲には歌詞がありません。カードには曲の情報が表示されます。",
+        "zh" to "这首歌没有歌词。卡片将显示歌曲信息。",
+        "ar" to "لا توجد كلمات لهذه الأغنية. ستعرض البطاقة معلومات الأغنية.",
+        "ko" to "이 곡에는 가사가 없습니다. 카드에 곡 정보가 표시됩니다."
+    ),
+    "share_card_copy" to mapOf(
+        "tr" to "Panoya kopyala", "en" to "Copy to clipboard",
+        "es" to "Copiar al portapapeles", "fr" to "Copier dans le presse-papiers",
+        "de" to "In die Zwischenablage kopieren", "it" to "Copia negli appunti",
+        "pt" to "Copiar para a área de transferência", "ru" to "Копировать в буфер обмена",
+        "ja" to "クリップボードにコピー", "zh" to "复制到剪贴板",
+        "ar" to "نسخ إلى الحافظة", "ko" to "클립보드에 복사"
+    ),
+    "share_card_copied" to mapOf(
+        "tr" to "Kart panoya kopyalandı.", "en" to "Card copied to clipboard.",
+        "es" to "Tarjeta copiada al portapapeles.", "fr" to "Carte copiée dans le presse-papiers.",
+        "de" to "Karte in die Zwischenablage kopiert.", "it" to "Scheda copiata negli appunti.",
+        "pt" to "Cartão copiado para a área de transferência.", "ru" to "Карточка скопирована в буфер обмена.",
+        "ja" to "カードをクリップボードにコピーしました。", "zh" to "卡片已复制到剪贴板。",
+        "ar" to "تم نسخ البطاقة إلى الحافظة.", "ko" to "카드를 클립보드에 복사했습니다."
+    ),
+    "share_card_save_png" to mapOf(
+        "tr" to "PNG kaydet", "en" to "Save PNG",
+        "es" to "Guardar PNG", "fr" to "Enregistrer en PNG",
+        "de" to "PNG speichern", "it" to "Salva PNG",
+        "pt" to "Salvar PNG", "ru" to "Сохранить PNG",
+        "ja" to "PNGを保存", "zh" to "保存 PNG",
+        "ar" to "حفظ PNG", "ko" to "PNG 저장"
+    ),
+    "share_card_saved_file" to mapOf(
+        "tr" to "Kart kaydedildi: %s", "en" to "Card saved: %s",
+        "es" to "Tarjeta guardada: %s", "fr" to "Carte enregistrée : %s",
+        "de" to "Karte gespeichert: %s", "it" to "Scheda salvata: %s",
+        "pt" to "Cartão salvo: %s", "ru" to "Карточка сохранена: %s",
+        "ja" to "カードを保存しました: %s", "zh" to "卡片已保存：%s",
+        "ar" to "تم حفظ البطاقة: %s", "ko" to "카드 저장됨: %s"
+    ),
+    "share_card_save_failed" to mapOf(
+        "tr" to "Kart kaydedilemedi.", "en" to "Could not save the card.",
+        "es" to "No se pudo guardar la tarjeta.", "fr" to "Impossible d'enregistrer la carte.",
+        "de" to "Die Karte konnte nicht gespeichert werden.", "it" to "Impossibile salvare la scheda.",
+        "pt" to "Não foi possível salvar o cartão.", "ru" to "Не удалось сохранить карточку.",
+        "ja" to "カードを保存できませんでした。", "zh" to "无法保存卡片。",
+        "ar" to "تعذر حفظ البطاقة.", "ko" to "카드를 저장하지 못했습니다."
+    ),
+    "share_card_share_failed" to mapOf(
+        "tr" to "İşlem tamamlanamadı. Tekrar dene.", "en" to "Could not complete the action. Try again.",
+        "es" to "No se pudo completar la acción. Inténtalo de nuevo.", "fr" to "L'action n'a pas pu aboutir. Réessaie.",
+        "de" to "Die Aktion konnte nicht abgeschlossen werden. Versuche es erneut.", "it" to "Impossibile completare l'azione. Riprova.",
+        "pt" to "Não foi possível concluir a ação. Tente novamente.", "ru" to "Не удалось выполнить действие. Попробуйте снова.",
+        "ja" to "操作を完了できませんでした。もう一度お試しください。", "zh" to "无法完成操作，请重试。",
+        "ar" to "تعذر إكمال الإجراء. حاول مرة أخرى.", "ko" to "작업을 완료하지 못했습니다. 다시 시도하세요."
+    ),
+    "share_card_photo_failed" to mapOf(
+        "tr" to "Arka plan fotoğrafı yüklenemedi.", "en" to "Could not load the background photo.",
+        "es" to "No se pudo cargar la foto de fondo.", "fr" to "Impossible de charger la photo d'arrière-plan.",
+        "de" to "Das Hintergrundfoto konnte nicht geladen werden.", "it" to "Impossibile caricare la foto di sfondo.",
+        "pt" to "Não foi possível carregar a foto de fundo.", "ru" to "Не удалось загрузить фоновое фото.",
+        "ja" to "背景写真を読み込めませんでした。", "zh" to "无法加载背景照片。",
+        "ar" to "تعذر تحميل صورة الخلفية.", "ko" to "배경 사진을 불러오지 못했습니다."
+    ),
+    "share_card_video" to mapOf(
+        "tr" to "Söz videosu oluştur", "en" to "Create lyric video",
+        "es" to "Crear video con letra", "fr" to "Créer une vidéo avec paroles",
+        "de" to "Textvideo erstellen", "it" to "Crea video con testo",
+        "pt" to "Criar vídeo com letra", "ru" to "Создать видео с текстом",
+        "ja" to "歌詞動画を作成", "zh" to "制作歌词视频",
+        "ar" to "إنشاء فيديو بالكلمات", "ko" to "가사 영상 만들기"
+    ),
+    "share_card_video_length" to mapOf(
+        "tr" to "Video süresi", "en" to "Video length",
+        "es" to "Duración del video", "fr" to "Durée de la vidéo",
+        "de" to "Videolänge", "it" to "Durata del video",
+        "pt" to "Duração do vídeo", "ru" to "Длительность видео",
+        "ja" to "動画の長さ", "zh" to "视频时长",
+        "ar" to "مدة الفيديو", "ko" to "영상 길이"
+    ),
+    "share_card_seconds" to mapOf(
+        "tr" to "%d sn", "en" to "%d s",
+        "es" to "%d s", "fr" to "%d s",
+        "de" to "%d s", "it" to "%d s",
+        "pt" to "%d s", "ru" to "%d с",
+        "ja" to "%d秒", "zh" to "%d 秒",
+        "ar" to "%d ث", "ko" to "%d초"
+    ),
+    "share_card_video_working" to mapOf(
+        "tr" to "Video hazırlanıyor… %s", "en" to "Preparing video… %s",
+        "es" to "Preparando video… %s", "fr" to "Préparation de la vidéo… %s",
+        "de" to "Video wird vorbereitet… %s", "it" to "Preparazione video… %s",
+        "pt" to "Preparando vídeo… %s", "ru" to "Подготовка видео… %s",
+        "ja" to "動画を準備中… %s", "zh" to "正在制作视频… %s",
+        "ar" to "جارٍ إعداد الفيديو… %s", "ko" to "영상 준비 중… %s"
+    ),
+    "share_card_video_ready" to mapOf(
+        "tr" to "Video hazır: %s", "en" to "Video ready: %s",
+        "es" to "Video listo: %s", "fr" to "Vidéo prête : %s",
+        "de" to "Video fertig: %s", "it" to "Video pronto: %s",
+        "pt" to "Vídeo pronto: %s", "ru" to "Видео готово: %s",
+        "ja" to "動画ができました: %s", "zh" to "视频已就绪：%s",
+        "ar" to "الفيديو جاهز: %s", "ko" to "영상 준비 완료: %s"
+    ),
+    "share_card_video_failed" to mapOf(
+        "tr" to "Video oluşturulamadı.", "en" to "Could not create the video.",
+        "es" to "No se pudo crear el video.", "fr" to "Impossible de créer la vidéo.",
+        "de" to "Das Video konnte nicht erstellt werden.", "it" to "Impossibile creare il video.",
+        "pt" to "Não foi possível criar o vídeo.", "ru" to "Не удалось создать видео.",
+        "ja" to "動画を作成できませんでした。", "zh" to "无法创建视频。",
+        "ar" to "تعذر إنشاء الفيديو.", "ko" to "영상을 만들지 못했습니다."
+    ),
+    "share_card_video_hint" to mapOf(
+        "tr" to "Şarkının sesi videoya eklenir. Sözler ve müzik birlikte akar.",
+        "en" to "The song's audio is added to the video. Lyrics and music move together.",
+        "es" to "El audio de la canción se añade al video. La letra y la música avanzan juntas.",
+        "fr" to "L'audio du titre est ajouté à la vidéo. Les paroles et la musique défilent ensemble.",
+        "de" to "Der Ton des Titels wird zum Video hinzugefügt. Text und Musik laufen gemeinsam.",
+        "it" to "L'audio del brano viene aggiunto al video. Testo e musica scorrono insieme.",
+        "pt" to "O áudio da faixa é adicionado ao vídeo. Letra e música avançam juntas.",
+        "ru" to "Звук песни добавляется в видео. Текст и музыка идут вместе.",
+        "ja" to "曲の音声が動画に追加されます。歌詞と音楽が一緒に流れます。",
+        "zh" to "歌曲音频会加入视频中。歌词与音乐同步进行。",
+        "ar" to "تتم إضافة صوت الأغنية إلى الفيديو. تتحرك الكلمات والموسيقى معًا.",
+        "ko" to "곡의 소리가 영상에 추가됩니다. 가사와 음악이 함께 흐릅니다."
+    ),
+    "share_card_show_folder" to mapOf(
+        "tr" to "Klasörde göster", "en" to "Show in folder",
+        "es" to "Mostrar en la carpeta", "fr" to "Afficher dans le dossier",
+        "de" to "Im Ordner anzeigen", "it" to "Mostra nella cartella",
+        "pt" to "Mostrar na pasta", "ru" to "Показать в папке",
+        "ja" to "フォルダーで表示", "zh" to "在文件夹中显示",
+        "ar" to "إظهار في المجلد", "ko" to "폴더에서 보기"
+    ),
 )
 
 fun Strings.dt(key: String): String {
