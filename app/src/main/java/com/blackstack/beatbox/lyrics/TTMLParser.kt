@@ -50,7 +50,9 @@ object TTMLParser {
     data class TTMLNode(
         val timestampMs: Long,
         val text: String,
-        val words: List<TTMLWord> = emptyList()
+        val words: List<TTMLWord> = emptyList(),
+        val translation: String? = null,
+        val romanization: String? = null
     )
 
     /**
@@ -82,6 +84,10 @@ object TTMLParser {
                     .trim()
                 if (text.isEmpty()) return@forEach
 
+                // Çeviri ve romanizasyon aynı <p> içindeki rol span'larından alınır.
+                val translation = extractRoleText(content, "translation")
+                val romanization = extractRoleText(content, "romanization")
+
                 val words = parseWords(content)
                 val lineStart = parseTime(attributes["begin"])
                     ?: words.firstOrNull()?.timestampMs
@@ -92,7 +98,9 @@ object TTMLParser {
                     TTMLNode(
                         timestampMs = lineStart,
                         text = text,
-                        words = alignedWords
+                        words = alignedWords,
+                        translation = translation,
+                        romanization = romanization
                     )
                 )
             }
@@ -126,8 +134,32 @@ object TTMLParser {
                 builder.append(node.text)
             }
             builder.appendLine()
+
+            // Çeviri ve romanizasyon, özel işaretli satırlar olarak eklenir;
+            // LRCParser bunları ana satıra geri bağlar.
+            node.translation?.takeIf { it.isNotBlank() }?.let { value ->
+                builder.append('[').append(formatTimestamp(node.timestampMs)).append(']')
+                builder.append(LRCParser.TRANSLATION_MARK).appendLine(value)
+            }
+            node.romanization?.takeIf { it.isNotBlank() }?.let { value ->
+                builder.append('[').append(formatTimestamp(node.timestampMs)).append(']')
+                builder.append(LRCParser.ROMANIZATION_MARK).appendLine(value)
+            }
         }
         return builder.toString()
+    }
+
+    /** Bir <p> içindeki belirli roldeki span'ın metnini çıkarır. */
+    private fun extractRoleText(content: String, role: String): String? {
+        val pattern = Regex(
+            """<span\b[^>]*(?:ttm:role|role)\s*=\s*["']x-$role["'][^>]*>(.*?)</span\s*>""",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+        )
+        val raw = pattern.find(content)?.groupValues?.get(1) ?: return null
+        return decodeEntities(ANY_TAG.replace(raw, ""))
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+            .takeIf { it.isNotEmpty() }
     }
 
     private data class SpanFrame(

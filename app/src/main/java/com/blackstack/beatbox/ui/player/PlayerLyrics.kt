@@ -15,6 +15,7 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,6 +42,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -84,7 +86,13 @@ internal fun MetrolistLyrics(
     strings: Strings,
     onSeek: (Long) -> Unit,
     onLongPress: (SyncedLyricsLine) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Metrolist söz ayarları: yazı boyutu, satır aralığı, bulanıklaştırma, çeviri. */
+    textSizeSp: Float = 36f,
+    lineSpacing: Float = 1.3f,
+    progressiveBlur: Boolean = true,
+    showTranslation: Boolean = false,
+    showRomanization: Boolean = false
 ) {
     if (lines.isEmpty()) return
 
@@ -157,6 +165,11 @@ internal fun MetrolistLyrics(
                             onSeek(line.timestampMs)
                         },
                         onLongClick = { onLongPress(line) },
+                        textSizeSp = textSizeSp,
+                        lineSpacing = lineSpacing,
+                        progressiveBlur = progressiveBlur,
+                        showTranslation = showTranslation,
+                        showRomanization = showRomanization,
                         modifier = Modifier.padding(bottom = 16.dp)
                     )
                 }
@@ -218,6 +231,11 @@ private fun MetrolistLyricLine(
     positionProvider: () -> Long,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    textSizeSp: Float,
+    lineSpacing: Float,
+    progressiveBlur: Boolean,
+    showTranslation: Boolean,
+    showRomanization: Boolean,
     modifier: Modifier = Modifier
 ) {
     // Metrolist: etkin satır %100 beyaz, diğerleri %35 beyaz.
@@ -244,11 +262,17 @@ private fun MetrolistLyricLine(
         label = "lyrics_line_scale"
     )
 
-    val textStyle = remember {
+    // Kademeli bulanıklaştırma: aktif satırdan uzaklaşan satırlar bulanıklaşır.
+    val blurRadius = if (progressiveBlur && !isActive) {
+        ((distance - 1).coerceAtLeast(0) * 1.1f).coerceAtMost(4f).dp
+    } else {
+        0.dp
+    }
+    val textStyle = remember(textSizeSp, lineSpacing) {
         TextStyle(
-            fontSize = 36.sp,
+            fontSize = textSizeSp.sp,
             fontWeight = FontWeight.Bold,
-            lineHeight = 46.8.sp, // 36sp * 1.3
+            lineHeight = (textSizeSp * lineSpacing).sp,
             letterSpacing = (-0.5).sp,
             textAlign = TextAlign.Center,
             fontFeatureSettings = "liga 0",
@@ -272,6 +296,7 @@ private fun MetrolistLyricLine(
                 scaleX = scale
                 scaleY = scale
             }
+            .blur(blurRadius)
             .combinedClickable(
                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                 indication = null,
@@ -286,35 +311,61 @@ private fun MetrolistLyricLine(
             words.isNotEmpty() &&
                 words.joinToString("") { it.text }.trim() == line.text.trim()
         }
-        if (isActive && wordsMatch) {
-            // Kelime zaman damgası varsa Metrolist'teki gibi kelime kelime dolan satır.
-            val positionMs = positionProvider()
-            val annotated = remember(line, positionMs) {
-                buildAnnotatedString {
-                    for (word in words) {
-                        val lit = positionMs >= word.startMs
-                        withStyle(
-                            SpanStyle(
-                                color = if (lit) Color.White else Color.White.copy(alpha = 0.35f)
-                            )
-                        ) {
-                            append(word.text)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (isActive && wordsMatch) {
+                // Kelime zaman damgası varsa Metrolist'teki gibi kelime kelime dolan satır.
+                val positionMs = positionProvider()
+                val annotated = remember(line, positionMs) {
+                    buildAnnotatedString {
+                        for (word in words) {
+                            val lit = positionMs >= word.startMs
+                            withStyle(
+                                SpanStyle(
+                                    color = if (lit) Color.White else Color.White.copy(alpha = 0.35f)
+                                )
+                            ) {
+                                append(word.text)
+                            }
                         }
                     }
                 }
+                Text(
+                    text = annotated,
+                    style = textStyle,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                Text(
+                    text = line.text,
+                    color = Color.White,
+                    style = textStyle,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
-            Text(
-                text = annotated,
-                style = textStyle,
-                modifier = Modifier.fillMaxWidth()
-            )
-        } else {
-            Text(
-                text = line.text,
-                color = Color.White,
-                style = textStyle,
-                modifier = Modifier.fillMaxWidth()
-            )
+            // Romanizasyon ve çeviri, ana satırın altında küçük yazıyla görünür.
+            if (showRomanization && !line.romanization.isNullOrBlank()) {
+                Text(
+                    text = line.romanization,
+                    color = Color.White.copy(alpha = 0.72f),
+                    fontSize = (textSizeSp * 0.55f).sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (showTranslation && !line.translation.isNullOrBlank()) {
+                Text(
+                    text = line.translation,
+                    color = Color.White.copy(alpha = 0.72f),
+                    fontSize = (textSizeSp * 0.55f).sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
     }
 }

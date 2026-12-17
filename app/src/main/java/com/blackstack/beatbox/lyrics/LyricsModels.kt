@@ -40,11 +40,15 @@ data class LyricsWord(
  * @property timestampMs The timestamp in milliseconds when this line should be displayed
  * @property text The lyrics text for this line
  * @property words Optional word-level timings for karaoke highlighting
+ * @property translation Optional line translation (x-translation)
+ * @property romanization Optional line romanization (x-romanization)
  */
 data class SyncedLyricsLine(
     val timestampMs: Long,
     val text: String,
     val words: List<LyricsWord> = emptyList(),
+    val translation: String? = null,
+    val romanization: String? = null,
 )
 
 /**

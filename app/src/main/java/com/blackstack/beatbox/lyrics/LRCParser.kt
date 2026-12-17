@@ -21,6 +21,11 @@ package com.blackstack.beatbox.lyrics
  */
 object LRCParser {
 
+    /** Çeviri satırı işareti; TTMLParser.toLRC üretir, parse geri bağlar. */
+    internal const val TRANSLATION_MARK = "\u0001T "
+    /** Romanizasyon satırı işareti. */
+    internal const val ROMANIZATION_MARK = "\u0001R "
+
     private val HOUR_TIMESTAMP =
         Regex("""\[(\d{1,3}):(\d{1,2}):(\d{1,2})(?:[.:](\d{1,3}))?]""")
     private val LINE_TIMESTAMP =
@@ -46,6 +51,8 @@ object LRCParser {
         return try {
             val lines = mutableListOf<SyncedLyricsLine>()
             val metadataMap = mutableMapOf<String, String>()
+            val translationAt = mutableMapOf<Long, String>()
+            val romanizationAt = mutableMapOf<Long, String>()
 
             lrcContent.lineSequence().forEach { rawLine ->
                 val line = rawLine.trim()
@@ -63,6 +70,20 @@ object LRCParser {
 
                 val content = line.substring(timestamps.endIndex).trim()
                 if (content.isEmpty()) return@forEach
+
+                // Çeviri ve romanizasyon satırları ana satıra bağlanmak üzere toplanır.
+                if (content.startsWith(TRANSLATION_MARK) || content.startsWith(ROMANIZATION_MARK)) {
+                    val isTranslation = content.startsWith(TRANSLATION_MARK)
+                    val value = content
+                        .removePrefix(if (isTranslation) TRANSLATION_MARK else ROMANIZATION_MARK)
+                        .trim()
+                    if (value.isNotEmpty()) {
+                        timestamps.times.forEach { ts ->
+                            if (isTranslation) translationAt[ts] = value else romanizationAt[ts] = value
+                        }
+                    }
+                    return@forEach
+                }
 
                 val parsedLine = parseEnhancedLine(content, timestamps.times.first())
                 if (parsedLine.text.isBlank()) return@forEach
@@ -95,9 +116,20 @@ object LRCParser {
                 offset = metadataMap["offset"]?.trim()?.toLongOrNull() ?: 0L,
             )
 
+            // Çeviri/romanizasyon haritalarını da senkron kaymasıyla taşı.
+            fun shiftKey(ts: Long): Long = (ts + metadata.offset).coerceAtLeast(0L)
+            val shiftedTranslation = translationAt.mapKeys { shiftKey(it.key) }
+            val shiftedRomanization = romanizationAt.mapKeys { shiftKey(it.key) }
+
             val adjusted = lines
                 .sortedBy { it.timestampMs }
-                .map { line -> line.shiftedBy(metadata.offset) }
+                .map { line ->
+                    val shifted = line.shiftedBy(metadata.offset)
+                    shifted.copy(
+                        translation = shifted.translation ?: shiftedTranslation[shifted.timestampMs],
+                        romanization = shifted.romanization ?: shiftedRomanization[shifted.timestampMs]
+                    )
+                }
 
             Result.success(SyncedLyrics(adjusted, metadata))
         } catch (e: Exception) {
@@ -143,6 +175,19 @@ object LRCParser {
                 builder.append(line.text)
             }
             builder.appendLine()
+
+            line.translation?.takeIf { it.isNotBlank() }?.let { value ->
+                builder.append('[')
+                builder.append(formatTimestamp((line.timestampMs - offset).coerceAtLeast(0L)))
+                builder.append(']')
+                builder.append(TRANSLATION_MARK).appendLine(value)
+            }
+            line.romanization?.takeIf { it.isNotBlank() }?.let { value ->
+                builder.append('[')
+                builder.append(formatTimestamp((line.timestampMs - offset).coerceAtLeast(0L)))
+                builder.append(']')
+                builder.append(ROMANIZATION_MARK).appendLine(value)
+            }
         }
 
         return builder.toString()

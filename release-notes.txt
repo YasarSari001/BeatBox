@@ -1,4 +1,7 @@
-BeatBox 3.9.38
-• Şarkı sözü ekranının sağ üstüne küçük bir kapat düğmesi eklendi
-• Kapat düğmesiyle söz ekranından çıkılır; geri tuşu da çalışmaya devam eder
+BeatBox 3.9.39
+• Şarkı sözü ayarları Metrolist gibi genişletildi: yazı boyutu artık söz ekranına uygulanıyor
+• Satır aralığı ayarı eklendi
+• Kademeli bulanıklaştırma eklendi; aktif satırdan uzaklaşan satırlar bulanıklaşır
+• Çeviri ve romanizasyon gösterimi eklendi (TTML kaynaklarında varsa)
+• Söz ekranındaki kapat düğmesi artık dokunuşu doğru alıyor; tekrar basınca tam ekrana geçmiyor
 

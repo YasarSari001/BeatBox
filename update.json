@@ -1,6 +1,6 @@
 {
-  "versionCode": 50,
-  "versionName": "3.9.38",
+  "versionCode": 51,
+  "versionName": "3.9.39",
   "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox.apk",
-  "changelog": "BeatBox 3.9.38\n• Şarkı sözü ekranının sağ üstüne küçük bir kapat düğmesi eklendi\n• Kapat düğmesiyle söz ekranından çıkılır; geri tuşu da çalışmaya devam eder"
+  "changelog": "BeatBox 3.9.39\n• Şarkı sözü ayarları Metrolist gibi genişletildi: yazı boyutu artık söz ekranına uygulanıyor\n• Satır aralığı ayarı eklendi\n• Kademeli bulanıklaştırma eklendi; aktif satırdan uzaklaşan satırlar bulanıklaşır\n• Çeviri ve romanizasyon gösterimi eklendi (TTML kaynaklarında varsa)\n• Söz ekranındaki kapat düğmesi artık dokunuşu doğru alıyor; tekrar basınca tam ekrana geçmiyor"
 }

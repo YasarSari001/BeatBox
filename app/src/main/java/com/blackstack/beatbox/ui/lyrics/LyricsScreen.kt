@@ -217,26 +217,6 @@ fun LyricsScreen(
                     .background(Color.Black.copy(alpha = 0.28f))
             )
 
-            // Normal modda sağ üstte küçük kapat düğmesi.
-            if (!fullScreen) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .statusBarsPadding()
-                        .padding(top = 8.dp, end = 18.dp)
-                ) {
-                    PlayerSquareButton(
-                        icon = Icons.Rounded.Close,
-                        contentDescription = strings.get("close"),
-                        onClick = onDismiss,
-                        size = 40.dp,
-                        iconSize = 20.dp,
-                        radius = 14.dp,
-                        containerColor = Color.Black.copy(alpha = 0.35f)
-                    )
-                }
-            }
-
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -269,7 +249,12 @@ fun LyricsScreen(
                                     strings = strings,
                                     onSeek = { ms -> seekTo(ms) },
                                     onLongPress = { line -> lineAction = line },
-                                    modifier = Modifier.fillMaxSize()
+                                    modifier = Modifier.fillMaxSize(),
+                                    textSizeSp = lyricsPrefs.textSizeSp,
+                                    lineSpacing = lyricsPrefs.lineSpacing,
+                                    progressiveBlur = lyricsPrefs.progressiveBlur,
+                                    showTranslation = lyricsPrefs.showTranslation,
+                                    showRomanization = lyricsPrefs.showRomanization
                                 )
                             }
                         }
@@ -369,6 +354,27 @@ fun LyricsScreen(
                             }
                         )
                     }
+                }
+            }
+
+            // Normal modda sağ üstte kapat düğmesi. Column'dan sonra çizilir;
+            // böylece söz listesi dokunuşu engellemez.
+            if (!fullScreen) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .statusBarsPadding()
+                        .padding(top = 8.dp, end = 18.dp)
+                ) {
+                    PlayerSquareButton(
+                        icon = Icons.Rounded.Close,
+                        contentDescription = strings.get("close"),
+                        onClick = onDismiss,
+                        size = 40.dp,
+                        iconSize = 20.dp,
+                        radius = 14.dp,
+                        containerColor = Color.Black.copy(alpha = 0.35f)
+                    )
                 }
             }
         }
@@ -771,6 +777,79 @@ private fun LyricsOptionsSheet(
                     activeTrackColor = MaterialTheme.colorScheme.primary
                 )
             )
+            Text(
+                text = strings.get("lyrics_line_spacing")
+                    .replace("%s", String.format("%.2f", current.lineSpacing)),
+                color = Color.White.copy(alpha = 0.72f),
+                fontSize = 13.sp
+            )
+            Slider(
+                value = current.lineSpacing,
+                onValueChange = { value ->
+                    LyricsPreferences.saveLineSpacing(prefs, value)
+                    onPrefsChange(current.copy(lineSpacing = value))
+                },
+                valueRange = LyricsPreferences.MIN_LINE_SPACING..LyricsPreferences.MAX_LINE_SPACING,
+                steps = 9,
+                colors = SliderDefaults.colors(
+                    thumbColor = Color.White,
+                    activeTrackColor = MaterialTheme.colorScheme.primary
+                )
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = strings.get("lyrics_progressive_blur"),
+                    color = Color.White.copy(alpha = 0.9f),
+                    fontSize = 14.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Switch(
+                    checked = current.progressiveBlur,
+                    onCheckedChange = { checked ->
+                        LyricsPreferences.saveProgressiveBlur(prefs, checked)
+                        onPrefsChange(current.copy(progressiveBlur = checked))
+                    }
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = strings.get("lyrics_show_translation"),
+                    color = Color.White.copy(alpha = 0.9f),
+                    fontSize = 14.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Switch(
+                    checked = current.showTranslation,
+                    onCheckedChange = { checked ->
+                        LyricsPreferences.saveShowTranslation(prefs, checked)
+                        onPrefsChange(current.copy(showTranslation = checked))
+                    }
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = strings.get("lyrics_show_romanization"),
+                    color = Color.White.copy(alpha = 0.9f),
+                    fontSize = 14.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Switch(
+                    checked = current.showRomanization,
+                    onCheckedChange = { checked ->
+                        LyricsPreferences.saveShowRomanization(prefs, checked)
+                        onPrefsChange(current.copy(showRomanization = checked))
+                    }
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically

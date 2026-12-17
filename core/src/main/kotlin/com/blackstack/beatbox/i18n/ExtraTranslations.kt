@@ -1192,6 +1192,18 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
     "lyrics_fullscreen_exit" to mapOf(
         "en" to "Exit full screen", "tr" to "Tam ekrandan çık"
     ),
+    "lyrics_line_spacing" to mapOf(
+        "en" to "Line spacing: %s", "tr" to "Satır aralığı: %s"
+    ),
+    "lyrics_progressive_blur" to mapOf(
+        "en" to "Progressive blur", "tr" to "Kademeli bulanıklaştırma"
+    ),
+    "lyrics_show_translation" to mapOf(
+        "en" to "Show translation", "tr" to "Çeviriyi göster"
+    ),
+    "lyrics_show_romanization" to mapOf(
+        "en" to "Show romanization", "tr" to "Romanizasyonu göster"
+    ),
     "lyrics_copied" to mapOf(
         "en" to "Lyrics copied", "tr" to "Sözler kopyalandı"
     ),

@@ -20,6 +20,10 @@ import androidx.core.content.edit
  * @property glowEnabled Aktif satırda yumuşak ışıma
  * @property clickToSeek Satıra dokunarak o ana atlama
  * @property scrollSpeed Otomatik kaydırma hızı (0.5x - 2x)
+ * @property lineSpacing Satır yüksekliği çarpanı (1.0 - 2.0)
+ * @property progressiveBlur Uzak satırları kademeli bulanıklaştır
+ * @property showTranslation Varsa çeviriyi göster
+ * @property showRomanization Varsa romanizasyonu göster
  */
 data class LyricsPreferences(
     val enabledProviders: Set<String>,
@@ -28,6 +32,10 @@ data class LyricsPreferences(
     val clickToSeek: Boolean,
     val scrollSpeed: Float = DEFAULT_SCROLL_SPEED,
     val fullScreen: Boolean = false,
+    val lineSpacing: Float = DEFAULT_LINE_SPACING,
+    val progressiveBlur: Boolean = true,
+    val showTranslation: Boolean = false,
+    val showRomanization: Boolean = false,
 ) {
     companion object {
         const val PREFS_NAME = "BeatBoxSettings"
@@ -37,6 +45,10 @@ data class LyricsPreferences(
         private const val KEY_CLICK_SEEK = "lyrics_click_seek"
         private const val KEY_SCROLL_SPEED = "lyrics_scroll_speed"
         private const val KEY_FULLSCREEN = "lyrics_fullscreen"
+        private const val KEY_LINE_SPACING = "lyrics_line_spacing"
+        private const val KEY_PROGRESSIVE_BLUR = "lyrics_progressive_blur"
+        private const val KEY_SHOW_TRANSLATION = "lyrics_show_translation"
+        private const val KEY_SHOW_ROMANIZATION = "lyrics_show_romanization"
         private const val KEY_SYNC_OFFSET_PREFIX = "lyrics_sync_offset_"
 
         /** Tek bir şarkı için izin verilen en büyük senkron kayması (ms). */
@@ -56,12 +68,15 @@ data class LyricsPreferences(
 
         val DEFAULT_ENABLED: Set<String> = PROVIDERS.toSet()
 
-        const val MIN_TEXT_SIZE = 16f
-        const val MAX_TEXT_SIZE = 34f
-        const val DEFAULT_TEXT_SIZE = 24f
+        const val MIN_TEXT_SIZE = 18f
+        const val MAX_TEXT_SIZE = 48f
+        const val DEFAULT_TEXT_SIZE = 36f
         const val MIN_SCROLL_SPEED = 0.5f
         const val MAX_SCROLL_SPEED = 2f
         const val DEFAULT_SCROLL_SPEED = 1f
+        const val MIN_LINE_SPACING = 1.0f
+        const val MAX_LINE_SPACING = 2.0f
+        const val DEFAULT_LINE_SPACING = 1.3f
 
         fun load(prefs: SharedPreferences): LyricsPreferences {
             val stored = prefs.getString(KEY_ENABLED_PROVIDERS, null)
@@ -81,6 +96,11 @@ data class LyricsPreferences(
                 scrollSpeed = prefs.getFloat(KEY_SCROLL_SPEED, DEFAULT_SCROLL_SPEED)
                     .coerceIn(MIN_SCROLL_SPEED, MAX_SCROLL_SPEED),
                 fullScreen = prefs.getBoolean(KEY_FULLSCREEN, false),
+                lineSpacing = prefs.getFloat(KEY_LINE_SPACING, DEFAULT_LINE_SPACING)
+                    .coerceIn(MIN_LINE_SPACING, MAX_LINE_SPACING),
+                progressiveBlur = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, true),
+                showTranslation = prefs.getBoolean(KEY_SHOW_TRANSLATION, false),
+                showRomanization = prefs.getBoolean(KEY_SHOW_ROMANIZATION, false),
             )
         }
 
@@ -110,6 +130,24 @@ data class LyricsPreferences(
 
         fun saveFullscreen(prefs: SharedPreferences, enabled: Boolean) {
             prefs.edit { putBoolean(KEY_FULLSCREEN, enabled) }
+        }
+
+        fun saveLineSpacing(prefs: SharedPreferences, value: Float) {
+            prefs.edit {
+                putFloat(KEY_LINE_SPACING, value.coerceIn(MIN_LINE_SPACING, MAX_LINE_SPACING))
+            }
+        }
+
+        fun saveProgressiveBlur(prefs: SharedPreferences, enabled: Boolean) {
+            prefs.edit { putBoolean(KEY_PROGRESSIVE_BLUR, enabled) }
+        }
+
+        fun saveShowTranslation(prefs: SharedPreferences, enabled: Boolean) {
+            prefs.edit { putBoolean(KEY_SHOW_TRANSLATION, enabled) }
+        }
+
+        fun saveShowRomanization(prefs: SharedPreferences, enabled: Boolean) {
+            prefs.edit { putBoolean(KEY_SHOW_ROMANIZATION, enabled) }
         }
 
         /** Şarkıya özel söz kayması (ms); cihazda saklanır. */
