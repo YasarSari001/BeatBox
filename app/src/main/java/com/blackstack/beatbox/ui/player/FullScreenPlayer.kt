@@ -620,7 +620,11 @@ fun FullScreenPlayer(
                 initialFullScreen = lyricsStartFullscreen,
                 onPlayPause = onPlayPause,
                 onNext = onNext,
-                onPrev = onPrev
+                onPrev = onPrev,
+                isShuffle = isShuffle,
+                repeatMode = repeatMode,
+                onShuffle = onShuffle,
+                onRepeat = onRepeat
             )
         }
 

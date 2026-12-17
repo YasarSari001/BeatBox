@@ -16,6 +16,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -106,6 +107,13 @@ import com.blackstack.beatbox.lyrics.LyricsViewModel
 import com.blackstack.beatbox.lyrics.SyncedLyricsLine
 import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.ui.components.formatTime
+import com.blackstack.beatbox.ui.player.PlayerBackdrop
+import com.blackstack.beatbox.ui.player.PlayerBottomBar
+import com.blackstack.beatbox.ui.player.PlayerLyrics
+import com.blackstack.beatbox.ui.player.PlayerPrimaryControls
+import com.blackstack.beatbox.ui.player.PlayerProgressRow
+import com.blackstack.beatbox.ui.player.PlayerSquareButton
+import com.blackstack.beatbox.ui.player.PlayerTrackRow
 
 /**
  * Aurora Glass şarkı sözleri ekranı.
@@ -134,7 +142,11 @@ fun LyricsScreen(
     initialFullScreen: Boolean = false,
     onPlayPause: (() -> Unit)? = null,
     onNext: (() -> Unit)? = null,
-    onPrev: (() -> Unit)? = null
+    onPrev: (() -> Unit)? = null,
+    isShuffle: Boolean = false,
+    repeatMode: Int = 0,
+    onShuffle: (() -> Unit)? = null,
+    onRepeat: (() -> Unit)? = null
 ) {
     val lyricsState by viewModel.lyricsState.collectAsState()
     val currentLineIndex by viewModel.currentLineIndex.collectAsState()
@@ -216,38 +228,9 @@ fun LyricsScreen(
         }
     }
 
-    // Nefes alan albüm kapağı ve yavaş ışık taraması. Performans modunda
-    // sonsuz animasyon hiç kurulmaz; değerler sabit kalır ve kare üretilmez.
-    val ambient = if (reducedMotion || performanceMode) {
-        null
-    } else {
-        rememberInfiniteTransition(label = "lyrics_ambient")
-    }
-    val breath: Float
-    val sweep: Float
-    if (ambient == null) {
-        breath = 1f
-        sweep = -0.55f
-    } else {
-        breath = ambient.animateFloat(
-            initialValue = 1f,
-            targetValue = 1.035f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(6_000),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "lyrics_ambient_breath"
-        ).value
-        sweep = ambient.animateFloat(
-            initialValue = -0.55f,
-            targetValue = 0.55f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(9_000),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "lyrics_ambient_sweep"
-        ).value
-    }
+    // Tam ekran oynatıcıyla aynı düzen: bulanık kapak, canlı sözler, şarkı
+    // satırı, ilerleme çubuğu, oynatma düğmeleri ve alt kare düğmeler.
+    var scrubMs by remember { mutableStateOf<Long?>(null) }
 
     Box(modifier = Modifier.fillMaxSize().background(AuroraBlack)) {
         Box(
@@ -259,250 +242,154 @@ fun LyricsScreen(
                     alpha = 1f - fade
                 }
         ) {
-            // 1) Albüm kapağı: API 31+ cihazlarda gerçek blur, eski cihazlarda
-            //    düşük opaklıkta doku olarak kalır. Performans modunda blur
-            //    tam ekran render effect maliyeti nedeniyle atlanır.
-            Box(
+            // Oynatıcıdaki bulanık kapak ve tema ışıkları.
+            PlayerBackdrop(audio)
+
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = breath
-                        scaleY = breath
-                        alpha = if (performanceMode) 0.08f else 0.14f
-                    }
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 18.dp)
             ) {
-                AlbumArtImage(
-                    a = audio,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(if (performanceMode) Modifier else Modifier.blur(96.dp))
-                )
-            }
-
-            // 2) Aurora ışıkları: tema renklerinden iki yumuşak leke.
-            //    Fırçalar boyut değişmedikçe yeniden kurulmaz.
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .drawWithCache {
-                        val topGlow = Brush.radialGradient(
-                            colors = listOf(
-                                primaryColor.copy(alpha = 0.22f),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width * 0.12f, size.height * 0.16f),
-                            radius = size.width * 1.15f
-                        )
-                        val bottomGlow = Brush.radialGradient(
-                            colors = listOf(
-                                secondaryColor.copy(alpha = 0.14f),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width * 0.95f, size.height * 0.64f),
-                            radius = size.width * 1.0f
-                        )
-                        onDrawBehind {
-                            drawRect(brush = topGlow)
-                            drawRect(brush = bottomGlow)
-                        }
-                    }
-            )
-
-            // 3) Yavaş ışık taraması: yalnızca animasyon zamanlayıcısı yokken
-            //    anlamlıdır; performans modunda katman hiç eklenmez.
-            if (!performanceMode) {
+                // Üst alan: canlı sözler. Aşağı sürüklemek ekranı kapatır.
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .drawBehind {
-                            val centerX = size.width * (0.5f + sweep)
-                            drawRect(
-                                brush = Brush.linearGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        Color.White.copy(alpha = 0.05f),
-                                        Color.Transparent
-                                    ),
-                                    start = Offset(centerX - size.width * 0.4f, 0f),
-                                    end = Offset(centerX + size.width * 0.4f, size.height)
-                                )
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .pointerInput(audio.id) {
+                            var dragDown = 0f
+                            detectDragGestures(
+                                onDragStart = { dragDown = 0f },
+                                onDragEnd = {
+                                    if (dragDown > 140f) onDismiss()
+                                    dragDown = 0f
+                                },
+                                onDragCancel = { dragDown = 0f },
+                                onDrag = { change, amount ->
+                                    if (amount.y > 0f || dragDown > 0f) {
+                                        change.consume()
+                                        dragDown += amount.y
+                                    }
+                                }
                             )
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    when (val state = lyricsState) {
+                        is LyricsState.Success -> {
+                            if (displayLyrics?.lines.isNullOrEmpty()) {
+                                LyricsErrorState(
+                                    message = strings.get("no_lyrics_found"),
+                                    strings = strings,
+                                    primaryColor = primaryColor,
+                                    onRetry = { viewModel.retry(audio) },
+                                    onManualSearch = { showManualSearchDialog = true }
+                                )
+                            } else {
+                                PlayerLyrics(
+                                    lyricsState = state,
+                                    audioId = audio.id,
+                                    positionProvider = { positionState.value },
+                                    strings = strings,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
                         }
-                )
-            }
 
-            // 4) Okunabilirlik için vinyet.
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 0.64f),
-                            0.30f to Color.Black.copy(alpha = 0.16f),
-                            0.72f to Color.Black.copy(alpha = 0.26f),
-                            1f to Color.Black.copy(alpha = 0.88f)
-                        )
-                    )
-            )
-
-            // 5) İçerik.
-            when (val state = lyricsState) {
-                is LyricsState.Success -> {
-                    val lyricsToShow = displayLyrics ?: state.lyrics
-                    if (lyricsToShow.lines.isEmpty()) {
-                        LyricsErrorState(
-                            message = strings.get("no_lyrics_found"),
+                        is LyricsState.Error -> LyricsErrorState(
+                            message = state.message,
                             strings = strings,
                             primaryColor = primaryColor,
                             onRetry = { viewModel.retry(audio) },
                             onManualSearch = { showManualSearchDialog = true }
                         )
-                    } else {
-                        LyricsLines(
-                            lyrics = lyricsToShow,
-                            currentLineIndex = displayLineIndex,
-                            positionState = positionState,
-                            primaryColor = primaryColor,
-                            strings = strings,
-                            onSeek = seekTo,
-                            textSizeSp = lyricsPrefs.textSizeSp,
-                            glowEnabled = lyricsPrefs.glowEnabled,
-                            clickEnabled = lyricsPrefs.clickToSeek,
-                            scrollSpeed = lyricsPrefs.scrollSpeed,
-                            contentTop = if (fullScreen) 48.dp else 150.dp,
-                            contentBottom = if (fullScreen) 96.dp else 206.dp,
-                            onLongPress = { lineAction = it }
-                        )
+
+                        LyricsState.Loading, LyricsState.Idle -> LyricsLoadingState(strings)
                     }
                 }
 
-                is LyricsState.Error -> LyricsErrorState(
-                    message = state.message,
-                    strings = strings,
-                    primaryColor = primaryColor,
-                    onRetry = { viewModel.retry(audio) },
-                    onManualSearch = { showManualSearchDialog = true }
-                )
+                if (!fullScreen) {
+                    Spacer(Modifier.height(4.dp))
 
-                LyricsState.Loading, LyricsState.Idle -> LyricsLoadingState(strings)
-            }
+                    // Şarkı satırı: küçük kapak, ad/sanatçı, büyüt ve menü.
+                    PlayerTrackRow(
+                        audio = audio,
+                        strings = strings,
+                        onExpand = {
+                            fullScreen = true
+                            LyricsPreferences.saveFullscreen(prefs, true)
+                        },
+                        onMenu = { showOptions = true }
+                    )
 
-            // 6) Üst karartma: söz satırları durum çubuğunun altında kaybolur.
-            //    Tam ekran söz modunda üst çubuk gizlenir.
-            if (!fullScreen) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(180.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                0f to AuroraBlack,
-                                0.55f to AuroraBlack.copy(alpha = 0.92f),
-                                1f to Color.Transparent
-                            )
+                    Spacer(Modifier.height(8.dp))
+
+                    // İlerleme çubuğu ve süreler.
+                    PlayerProgressRow(
+                        positionProvider = { (scrubMs ?: currentPositionMs).toFloat() },
+                        durationMs = durationMs,
+                        audioKey = audio.id,
+                        contentDescription = strings.get("seek_position"),
+                        onScrubStart = {},
+                        onScrub = { fraction ->
+                            scrubMs = (fraction * durationMs).toLong()
+                        },
+                        onScrubFinished = { fraction ->
+                            val target = (fraction * durationMs).toLong()
+                            scrubMs = null
+                            seekTo(target)
+                        }
+                    )
+
+                    Spacer(Modifier.height(10.dp))
+
+                    if (onPlayPause != null || onNext != null || onPrev != null) {
+                        PlayerPrimaryControls(
+                            isPlaying = isPlaying,
+                            strings = strings,
+                            onPrev = { onPrev?.invoke() },
+                            onPlayPause = { onPlayPause?.invoke() },
+                            onNext = { onNext?.invoke() }
                         )
-                )
-            }
+                        Spacer(Modifier.height(12.dp))
+                    }
 
-            // 7) Üst çubuk: cam kart yok, yalnızca düğmeler. Aşağı sürüklemek ekranı kapatır.
-            if (!fullScreen) LyricsTopBar(
-                title = audio.title,
-                artist = audio.artist.takeIf { it.isNotBlank() && it != "<unknown>" }
-                    ?: strings.get("unknown_artist"),
-                sourceLabel = (lyricsState as? LyricsState.Success)?.lyrics?.metadata?.source,
-                strings = strings,
-                onDismiss = onDismiss,
-                onSearch = { showManualSearchDialog = true },
-                onOptions = { showOptions = true },
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .pointerInput(Unit) {
-                        detectVerticalDragGestures(
-                            onDragEnd = {
-                                if (dragOffset.value > dismissThreshold) {
-                                    onDismiss()
-                                } else {
-                                    scope.launch {
-                                        dragOffset.animateTo(
-                                            targetValue = 0f,
-                                            animationSpec = spring(
-                                                dampingRatio = 0.82f,
-                                                stiffness = 420f
-                                            )
-                                        )
-                                    }
-                                }
-                            },
-                            onVerticalDrag = { change, amount ->
-                                if (amount > 0f || dragOffset.value > 0f) {
-                                    change.consume()
-                                    scope.launch {
-                                        dragOffset.snapTo(
-                                            (dragOffset.value + amount).coerceAtLeast(0f)
-                                        )
-                                    }
-                                }
+                    PlayerBottomBar(
+                        isShuffle = isShuffle,
+                        repeatMode = repeatMode,
+                        isLyricsActive = true,
+                        isSleepTimerAvailable = false,
+                        strings = strings,
+                        onQueue = { showOptions = true },
+                        onSleepTimer = {},
+                        onShuffle = { onShuffle?.invoke() },
+                        onLyrics = {
+                            fullScreen = true
+                            LyricsPreferences.saveFullscreen(prefs, true)
+                        },
+                        onRepeat = { onRepeat?.invoke() },
+                        onMore = { showOptions = true }
+                    )
+
+                    Spacer(Modifier.height(10.dp))
+                } else {
+                    // Tam ekran söz modundan çıkış düğmesi.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp),
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        PlayerSquareButton(
+                            icon = Icons.Rounded.FullscreenExit,
+                            contentDescription = strings.get("lyrics_fullscreen_exit"),
+                            onClick = {
+                                fullScreen = false
+                                LyricsPreferences.saveFullscreen(prefs, false)
                             }
                         )
                     }
-            )
-
-            // 8) Alt karartma: cam taşıma çubuğunun arkasını okunaklı yapar.
-            if (!fullScreen) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(300.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                0f to Color.Transparent,
-                                0.34f to AuroraBlack.copy(alpha = 0.90f),
-                                1f to AuroraBlack
-                            )
-                        )
-                )
-
-                // 9) Alt taşıma çubuğu: kaydırıcı, süreler, oynat düğmeleri.
-                LyricsTransportBar(
-                    positionMs = currentPositionMs,
-                    durationMs = durationMs,
-                    isPlaying = isPlaying,
-                    strings = strings,
-                    onSeek = seekTo,
-                    onPlayPause = onPlayPause,
-                    onNext = onNext,
-                    onPrev = onPrev,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
-                )
-            } else {
-                // 10) Tam ekran söz modundan çıkış düğmesi.
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .navigationBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = 14.dp)
-                        .size(46.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.42f))
-                        .clickable(role = Role.Button) {
-                            fullScreen = false
-                            LyricsPreferences.saveFullscreen(prefs, false)
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.FullscreenExit,
-                        contentDescription = strings.get("lyrics_fullscreen_exit"),
-                        tint = Color.White.copy(alpha = 0.86f),
-                        modifier = Modifier.size(24.dp)
-                    )
                 }
             }
         }
