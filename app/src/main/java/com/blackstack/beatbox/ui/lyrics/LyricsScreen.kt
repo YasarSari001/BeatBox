@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.Refresh
@@ -215,6 +216,26 @@ fun LyricsScreen(
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.28f))
             )
+
+            // Normal modda sağ üstte küçük kapat düğmesi.
+            if (!fullScreen) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .statusBarsPadding()
+                        .padding(top = 8.dp, end = 18.dp)
+                ) {
+                    PlayerSquareButton(
+                        icon = Icons.Rounded.Close,
+                        contentDescription = strings.get("close"),
+                        onClick = onDismiss,
+                        size = 40.dp,
+                        iconSize = 20.dp,
+                        radius = 14.dp,
+                        containerColor = Color.Black.copy(alpha = 0.35f)
+                    )
+                }
+            }
 
             Column(
                 modifier = Modifier
