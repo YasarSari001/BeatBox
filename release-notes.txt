@@ -1,7 +1,4 @@
-BeatBox 3.9.34
-• Şarkı sözleri ekranı tam ekran oynatıcının düzeniyle yenilendi
-• Üst alanda canlı sözler: etkin satır büyük ve vurgu renginde, komşu satırlar bulanık
-• Altta şarkı satırı, ilerleme çubuğu, büyük oynat/duraklat düğmesi ve kare alt düğmeler
-• Sözler düğmesi söz sayfasını bu düzende açar; büyüt düğmesi kenarları gizler
-• Aşağı sürükleyince veya geri tuşuyla söz sayfası kapanır
+BeatBox 3.9.35
+• Söz ekranındaki sıra düğmesi artık sıra listesini açar
+• Söz ekranındaki menü düğmesi söz ayarlarını açar
 

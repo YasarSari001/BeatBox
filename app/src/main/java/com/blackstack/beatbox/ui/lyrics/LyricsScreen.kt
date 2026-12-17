@@ -146,7 +146,9 @@ fun LyricsScreen(
     isShuffle: Boolean = false,
     repeatMode: Int = 0,
     onShuffle: (() -> Unit)? = null,
-    onRepeat: (() -> Unit)? = null
+    onRepeat: (() -> Unit)? = null,
+    /** Sıra düğmesi: verilirse sıra listesini açar. */
+    onOpenQueue: (() -> Unit)? = null
 ) {
     val lyricsState by viewModel.lyricsState.collectAsState()
     val currentLineIndex by viewModel.currentLineIndex.collectAsState()
@@ -361,7 +363,9 @@ fun LyricsScreen(
                         isLyricsActive = true,
                         isSleepTimerAvailable = false,
                         strings = strings,
-                        onQueue = { showOptions = true },
+                        onQueue = {
+                            if (onOpenQueue != null) onOpenQueue() else showOptions = true
+                        },
                         onSleepTimer = {},
                         onShuffle = { onShuffle?.invoke() },
                         onLyrics = {

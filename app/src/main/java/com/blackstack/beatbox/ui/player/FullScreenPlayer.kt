@@ -624,7 +624,9 @@ fun FullScreenPlayer(
                 isShuffle = isShuffle,
                 repeatMode = repeatMode,
                 onShuffle = onShuffle,
-                onRepeat = onRepeat
+                onRepeat = onRepeat,
+                // Sıra düğmesi oynatıcının sıra listesini açar.
+                onOpenQueue = { showQueueSheet = true }
             )
         }
 

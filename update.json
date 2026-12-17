@@ -1,6 +1,6 @@
 {
-  "versionCode": 46,
-  "versionName": "3.9.34",
+  "versionCode": 47,
+  "versionName": "3.9.35",
   "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox.apk",
-  "changelog": "BeatBox 3.9.34\n• Şarkı sözleri ekranı tam ekran oynatıcının düzeniyle yenilendi\n• Üst alanda canlı sözler: etkin satır büyük ve vurgu renginde, komşu satırlar bulanık\n• Altta şarkı satırı, ilerleme çubuğu, büyük oynat/duraklat düğmesi ve kare alt düğmeler\n• Sözler düğmesi söz sayfasını bu düzende açar; büyüt düğmesi kenarları gizler\n• Aşağı sürükleyince veya geri tuşuyla söz sayfası kapanır"
+  "changelog": "BeatBox 3.9.35\n• Söz ekranındaki sıra düğmesi artık sıra listesini açar\n• Söz ekranındaki menü düğmesi söz ayarlarını açar"
 }
