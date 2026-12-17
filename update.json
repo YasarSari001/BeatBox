@@ -1,6 +1,6 @@
 {
-  "versionCode": 47,
-  "versionName": "3.9.35",
+  "versionCode": 48,
+  "versionName": "3.9.36",
   "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox.apk",
-  "changelog": "BeatBox 3.9.35\n• Söz ekranındaki sıra düğmesi artık sıra listesini açar\n• Söz ekranındaki menü düğmesi söz ayarlarını açar"
+  "changelog": "BeatBox 3.9.36\n• Söz ekranındaki kullanılmayan eski kod ve importlar temizlendi\n• Oynatıcıdaki kullanılmayan importlar temizlendi"
 }

@@ -22,7 +22,6 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -66,9 +65,7 @@ import com.blackstack.beatbox.ui.lyrics.LyricsScreen
 import com.blackstack.beatbox.ui.lyrics.LyricsShareCardSheet
 import com.blackstack.beatbox.ui.lyrics.ShareCardLine
 import com.blackstack.beatbox.lyrics.LyricsViewModel
-import com.blackstack.beatbox.ui.components.MusicVisualizer
 import com.blackstack.beatbox.ui.components.VisualizerState
-import com.blackstack.beatbox.ui.components.SongItem
 import com.blackstack.beatbox.ui.components.formatTime
 import com.blackstack.beatbox.ui.components.rememberNavigationHaptic
 import com.blackstack.beatbox.ui.theme.BeatBoxMotion

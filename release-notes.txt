@@ -1,4 +1,4 @@
-BeatBox 3.9.35
-• Söz ekranındaki sıra düğmesi artık sıra listesini açar
-• Söz ekranındaki menü düğmesi söz ayarlarını açar
+BeatBox 3.9.36
+• Söz ekranındaki kullanılmayan eski kod ve importlar temizlendi
+• Oynatıcıdaki kullanılmayan importlar temizlendi
 

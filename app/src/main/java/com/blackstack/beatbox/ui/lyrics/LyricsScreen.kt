@@ -6,18 +6,9 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -34,26 +25,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.FullscreenExit
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -71,42 +54,27 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.blackstack.beatbox.ui.theme.AuroraBlack
-import com.blackstack.beatbox.ui.theme.BeatBoxMotion
-import com.blackstack.beatbox.ui.theme.LocalReducedMotion
-import com.blackstack.beatbox.ui.theme.rememberPerformanceMode
-import kotlinx.coroutines.launch
-import com.blackstack.beatbox.ui.components.AlbumArtImage
 import com.blackstack.beatbox.AudioFile
 import com.blackstack.beatbox.lyrics.LyricsPreferences
 import com.blackstack.beatbox.lyrics.LyricsState
 import com.blackstack.beatbox.lyrics.LyricsViewModel
 import com.blackstack.beatbox.lyrics.SyncedLyricsLine
 import com.blackstack.beatbox.Strings
-import com.blackstack.beatbox.ui.components.formatTime
 import com.blackstack.beatbox.ui.player.PlayerBackdrop
 import com.blackstack.beatbox.ui.player.PlayerBottomBar
 import com.blackstack.beatbox.ui.player.PlayerLyrics
@@ -165,13 +133,6 @@ fun LyricsScreen(
     }
 
     val primaryColor = MaterialTheme.colorScheme.primary
-    val secondaryColor = MaterialTheme.colorScheme.secondary
-    val reducedMotion = LocalReducedMotion.current
-    // Bu ekranın arka planı üç tam ekran katman çizer; zayıf cihazda
-    // animasyonlar ve blur sürekli kare harcar.
-    val performanceMode = rememberPerformanceMode()
-    val density = LocalDensity.current
-    val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     val prefs = remember(ctx) {
         ctx.getSharedPreferences(LyricsPreferences.PREFS_NAME, Context.MODE_PRIVATE)
@@ -206,9 +167,6 @@ fun LyricsScreen(
         view.keepScreenOn = fullScreen
         onDispose { view.keepScreenOn = false }
     }
-    val dragOffset = remember { Animatable(0f) }
-    val dismissThreshold = with(density) { 120.dp.toPx() }
-
     BackHandler {
         if (fullScreen) {
             fullScreen = false
@@ -235,15 +193,7 @@ fun LyricsScreen(
     var scrubMs by remember { mutableStateOf<Long?>(null) }
 
     Box(modifier = Modifier.fillMaxSize().background(AuroraBlack)) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    translationY = dragOffset.value
-                    val fade = (dragOffset.value / (size.height * 0.55f)).coerceIn(0f, 0.5f)
-                    alpha = 1f - fade
-                }
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
             // Oynatıcıdaki bulanık kapak ve tema ışıkları.
             PlayerBackdrop(audio)
 
@@ -517,278 +467,6 @@ fun LyricsScreen(
                 showManualSearchDialog = false
                 viewModel.searchLyricsManually(searchTrackQuery, searchArtistQuery, audio.id)
             }
-        )
-    }
-}
-
-@Composable
-private fun LyricsTopBar(
-    title: String,
-    artist: String,
-    sourceLabel: String?,
-    strings: Strings,
-    onDismiss: () -> Unit,
-    onSearch: () -> Unit,
-    onOptions: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    // Fotoğraftaki düzen: yuvarlak köşeli tek kart içinde şarkı bilgisi ve düğmeler.
-    val shape = RoundedCornerShape(28.dp)
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(AuroraBlack.copy(alpha = 0.74f))
-            .border(1.dp, Color.White.copy(alpha = 0.07f), shape)
-            .padding(horizontal = 10.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        LyricsCircleButton(
-            icon = Icons.Rounded.KeyboardArrowDown,
-            description = strings.get("close"),
-            onClick = onDismiss,
-            modifier = Modifier.size(46.dp),
-            iconSize = 26.dp
-        )
-
-        Column(
-            modifier = Modifier.weight(1f),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = title,
-                color = Color.White,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
-            )
-            if (artist.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = artist.uppercase(),
-                    color = Color.White.copy(alpha = 0.66f),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.6.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center
-                )
-            }
-            if (!sourceLabel.isNullOrBlank()) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = sourceLabel.uppercase(),
-                    color = MaterialTheme.colorScheme.primary,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.4.sp,
-                    maxLines = 1
-                )
-            }
-        }
-
-        LyricsCircleButton(
-            icon = Icons.Rounded.Search,
-            description = strings.get("manual_search"),
-            onClick = onSearch,
-            modifier = Modifier.size(46.dp),
-            iconSize = 22.dp
-        )
-
-        Spacer(Modifier.width(6.dp))
-
-        LyricsCircleButton(
-            icon = Icons.Rounded.MoreVert,
-            description = strings.get("lyrics_options"),
-            onClick = onOptions,
-            modifier = Modifier.size(46.dp),
-            iconSize = 22.dp
-        )
-    }
-}
-
-/** Üst çubuktaki yuvarlak düğme. */
-@Composable
-private fun LyricsCircleButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    description: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    iconSize: androidx.compose.ui.unit.Dp = 24.dp
-) {
-    Box(
-        modifier = modifier
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.08f))
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = description,
-            tint = Color.White.copy(alpha = 0.92f),
-            modifier = Modifier.size(iconSize)
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun LyricsTransportBar(
-    positionMs: Long,
-    durationMs: Long,
-    isPlaying: Boolean,
-    strings: Strings,
-    onSeek: (Long) -> Unit,
-    onPlayPause: (() -> Unit)?,
-    onNext: (() -> Unit)?,
-    onPrev: (() -> Unit)?,
-    modifier: Modifier = Modifier
-) {
-    val primary = MaterialTheme.colorScheme.primary
-    val safeDuration = durationMs.coerceAtLeast(1L)
-    val shape = RoundedCornerShape(28.dp)
-
-    // Sürükleme sırasında yerel değer kullanılır; her karede player.seekTo
-    // çağrılmaz, yalnızca bırakınca atlanır.
-    var dragValue by remember { mutableStateOf<Float?>(null) }
-    val displayValue = (dragValue ?: positionMs.toFloat())
-        .coerceIn(0f, safeDuration.toFloat())
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            // Kart tamamen opak: alttaki söz satırları içinden görünmez.
-            .background(AuroraBlack)
-            .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
-            .padding(horizontal = 14.dp, vertical = 14.dp)
-    ) {
-        Slider(
-            value = displayValue,
-            onValueChange = { dragValue = it },
-            onValueChangeFinished = {
-                dragValue?.let { onSeek(it.toLong()) }
-                dragValue = null
-            },
-            valueRange = 0f..safeDuration.toFloat(),
-            colors = SliderDefaults.colors(
-                thumbColor = Color.White,
-                activeTrackColor = primary,
-                inactiveTrackColor = Color.White.copy(alpha = 0.14f)
-            ),
-            thumb = {
-                Box(
-                    Modifier
-                        .size(16.dp)
-                        .clip(CircleShape)
-                        .background(Color.White)
-                )
-            },
-            track = { sliderState ->
-                SliderDefaults.Track(
-                    sliderState = sliderState,
-                    colors = SliderDefaults.colors(
-                        activeTrackColor = primary,
-                        inactiveTrackColor = Color.White.copy(alpha = 0.14f),
-                        activeTickColor = Color.Transparent,
-                        inactiveTickColor = Color.Transparent
-                    ),
-                    drawStopIndicator = {}
-                )
-            },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = formatTime(displayValue.toLong()),
-                color = Color.White.copy(alpha = 0.62f),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium
-            )
-            Text(
-                text = formatTime(safeDuration),
-                color = Color.White.copy(alpha = 0.62f),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium
-            )
-        }
-
-        Spacer(Modifier.height(10.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            if (onPrev != null) {
-                LyricsTransportIconButton(
-                    icon = Icons.Rounded.SkipPrevious,
-                    description = strings.get("previous"),
-                    onClick = onPrev
-                )
-            }
-
-            Spacer(Modifier.width(26.dp))
-
-            if (onPlayPause != null) {
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clip(CircleShape)
-                        .background(primary)
-                        .clickable(role = Role.Button, onClick = onPlayPause),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = strings.get(if (isPlaying) "pause" else "play"),
-                        tint = AuroraBlack,
-                        modifier = Modifier.size(32.dp)
-                    )
-                }
-            }
-
-            Spacer(Modifier.width(26.dp))
-
-            if (onNext != null) {
-                LyricsTransportIconButton(
-                    icon = Icons.Rounded.SkipNext,
-                    description = strings.get("next"),
-                    onClick = onNext
-                )
-            }
-        }
-    }
-}
-
-/** Alt çubuktaki yuvarlak ileri/geri düğmesi. */
-@Composable
-private fun LyricsTransportIconButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    description: String,
-    onClick: () -> Unit
-) {
-    // Fotoğrafta geri/ileri düğmeleri daire zemin kullanmaz.
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = description,
-            tint = Color.White.copy(alpha = 0.90f),
-            modifier = Modifier.size(28.dp)
         )
     }
 }
