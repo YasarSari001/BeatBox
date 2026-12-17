@@ -1186,6 +1186,9 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
     "lyrics_fullscreen" to mapOf(
         "en" to "Full-screen lyrics", "tr" to "Tam ekran söz"
     ),
+    "lyrics_auto_scroll" to mapOf(
+        "en" to "Auto-scroll", "tr" to "Otomatik kaydır"
+    ),
     "lyrics_fullscreen_exit" to mapOf(
         "en" to "Exit full screen", "tr" to "Tam ekrandan çık"
     ),

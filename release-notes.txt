@@ -1,4 +1,7 @@
-BeatBox 3.9.36
-• Söz ekranındaki kullanılmayan eski kod ve importlar temizlendi
-• Oynatıcıdaki kullanılmayan importlar temizlendi
+BeatBox 3.9.37
+• Tam ekran oynatıcı Metrolist gibi artık büyük kapağı gösteriyor
+• Şarkı sözü ekranı Metrolist düzenine geçti: kayan tüm sözler, ortada parlak aktif satır, soluk küçülen diğer satırlar, üst ve alt kenar solması
+• Listeyi elle kaydırınca otomatik takip durur; altta "Otomatik kaydır" düğmesi çıkar
+• Kelime zamanı varsa aktif satır kelime kelime parlar
+• Tam ekran söz modunda sistem çubukları gizlenir
 

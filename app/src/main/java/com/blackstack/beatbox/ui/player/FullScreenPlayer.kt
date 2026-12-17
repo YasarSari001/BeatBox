@@ -312,7 +312,7 @@ fun FullScreenPlayer(
                 .navigationBarsPadding()
                 .padding(horizontal = 18.dp)
         ) {
-            // Üst alan: canlı sözler. Söz yoksa büyük kapak görünür.
+            // Üst alan: Metrolist oynatıcısındaki gibi büyük kapak.
             // Aşağı sürüklemek oynatıcıyı kapatır.
             Box(
                 modifier = Modifier
@@ -334,63 +334,52 @@ fun FullScreenPlayer(
                     },
                 contentAlignment = Alignment.Center
             ) {
-                if (hasLyrics) {
-                    PlayerLyrics(
-                        lyricsState = lyricsState,
-                        audioId = a.id,
-                        positionProvider = { pos.toLong() },
-                        strings = strings,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    BoxWithConstraints(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        val artSize = minOf(maxWidth * 0.80f, maxHeight * 0.92f)
-                        AnimatedContent(
-                            targetState = a,
-                            transitionSpec = {
-                                val duration = 360
-                                val enter = if (animDir > 0) {
-                                    slideInHorizontally(animationSpec = tween(duration)) { it } +
-                                        fadeIn(animationSpec = tween(duration / 2)) +
-                                        scaleIn(initialScale = 0.92f, animationSpec = tween(duration))
-                                } else {
-                                    slideInHorizontally(animationSpec = tween(duration)) { -it } +
-                                        fadeIn(animationSpec = tween(duration / 2)) +
-                                        scaleIn(initialScale = 1.08f, animationSpec = tween(duration))
-                                }
-                                val exit = if (animDir > 0) {
-                                    slideOutHorizontally(animationSpec = tween(duration)) { -it } +
-                                        fadeOut(animationSpec = tween(duration / 2)) +
-                                        scaleOut(targetScale = 1.04f, animationSpec = tween(duration))
-                                } else {
-                                    slideOutHorizontally(animationSpec = tween(duration)) { it } +
-                                        fadeOut(animationSpec = tween(duration / 2)) +
-                                        scaleOut(targetScale = 0.96f, animationSpec = tween(duration))
-                                }
-                                (enter togetherWith exit).using(SizeTransform(clip = false))
-                            },
-                            label = "song_transition",
-                            modifier = Modifier.fillMaxSize()
-                        ) { song ->
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                PlayerArtwork(
-                                    audio = song,
-                                    size = artSize,
-                                    alphaProvider = { morph.value },
-                                    onBoundsChange = { rect -> artBounds = rect },
-                                    onNext = onNext,
-                                    onPrev = onPrev,
-                                    onCollapse = closePlayer
-                                )
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val artSize = minOf(maxWidth * 0.80f, maxHeight * 0.92f)
+                    AnimatedContent(
+                        targetState = a,
+                        transitionSpec = {
+                            val duration = 360
+                            val enter = if (animDir > 0) {
+                                slideInHorizontally(animationSpec = tween(duration)) { it } +
+                                    fadeIn(animationSpec = tween(duration / 2)) +
+                                    scaleIn(initialScale = 0.92f, animationSpec = tween(duration))
+                            } else {
+                                slideInHorizontally(animationSpec = tween(duration)) { -it } +
+                                    fadeIn(animationSpec = tween(duration / 2)) +
+                                    scaleIn(initialScale = 1.08f, animationSpec = tween(duration))
                             }
+                            val exit = if (animDir > 0) {
+                                slideOutHorizontally(animationSpec = tween(duration)) { -it } +
+                                    fadeOut(animationSpec = tween(duration / 2)) +
+                                    scaleOut(targetScale = 1.04f, animationSpec = tween(duration))
+                            } else {
+                                slideOutHorizontally(animationSpec = tween(duration)) { it } +
+                                    fadeOut(animationSpec = tween(duration / 2)) +
+                                    scaleOut(targetScale = 0.96f, animationSpec = tween(duration))
+                            }
+                            (enter togetherWith exit).using(SizeTransform(clip = false))
+                        },
+                        label = "song_transition",
+                        modifier = Modifier.fillMaxSize()
+                    ) { song ->
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            PlayerArtwork(
+                                audio = song,
+                                size = artSize,
+                                alphaProvider = { morph.value },
+                                onBoundsChange = { rect -> artBounds = rect },
+                                onNext = onNext,
+                                onPrev = onPrev,
+                                onCollapse = closePlayer
+                            )
                         }
                     }
                 }
             }
-
             Spacer(Modifier.height(4.dp))
 
             // Şarkı satırı: küçük kapak, ad/sanatçı, büyüt ve menü.

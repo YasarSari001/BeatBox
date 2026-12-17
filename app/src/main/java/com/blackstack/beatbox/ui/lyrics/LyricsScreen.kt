@@ -8,7 +8,6 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -60,9 +59,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.blackstack.beatbox.ui.theme.AuroraBlack
 import com.blackstack.beatbox.AudioFile
+import com.blackstack.beatbox.auth.findActivity
 import com.blackstack.beatbox.lyrics.LyricsPreferences
 import com.blackstack.beatbox.lyrics.LyricsState
 import com.blackstack.beatbox.lyrics.LyricsViewModel
@@ -77,7 +79,7 @@ import com.blackstack.beatbox.lyrics.SyncedLyricsLine
 import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.ui.player.PlayerBackdrop
 import com.blackstack.beatbox.ui.player.PlayerBottomBar
-import com.blackstack.beatbox.ui.player.PlayerLyrics
+import com.blackstack.beatbox.ui.player.MetrolistLyrics
 import com.blackstack.beatbox.ui.player.PlayerPrimaryControls
 import com.blackstack.beatbox.ui.player.PlayerProgressRow
 import com.blackstack.beatbox.ui.player.PlayerSquareButton
@@ -161,11 +163,23 @@ fun LyricsScreen(
             ?: currentLineIndex
     }
 
-    // Tam ekran söz modunda ekran sönmesin.
+    // Tam ekran söz modunda ekran sönmesin ve sistem çubukları gizlensin.
     val view = LocalView.current
+    val activity = ctx.findActivity()
     DisposableEffect(fullScreen) {
         view.keepScreenOn = fullScreen
-        onDispose { view.keepScreenOn = false }
+        val controller = activity?.let { WindowCompat.getInsetsController(it.window, view) }
+        if (fullScreen) {
+            controller?.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller?.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller?.show(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose {
+            view.keepScreenOn = false
+            controller?.show(WindowInsetsCompat.Type.systemBars())
+        }
     }
     BackHandler {
         if (fullScreen) {
@@ -194,8 +208,13 @@ fun LyricsScreen(
 
     Box(modifier = Modifier.fillMaxSize().background(AuroraBlack)) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // Oynatıcıdaki bulanık kapak ve tema ışıkları.
+            // Metrolist söz zemini: bulanık kapak ve okunurluk için karartma.
             PlayerBackdrop(audio)
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.28f))
+            )
 
             Column(
                 modifier = Modifier
@@ -204,28 +223,11 @@ fun LyricsScreen(
                     .navigationBarsPadding()
                     .padding(horizontal = 18.dp)
             ) {
-                // Üst alan: canlı sözler. Aşağı sürüklemek ekranı kapatır.
+                // Metrolist söz listesi: tüm satırlar, aktif satır ortada.
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxWidth()
-                        .pointerInput(audio.id) {
-                            var dragDown = 0f
-                            detectDragGestures(
-                                onDragStart = { dragDown = 0f },
-                                onDragEnd = {
-                                    if (dragDown > 140f) onDismiss()
-                                    dragDown = 0f
-                                },
-                                onDragCancel = { dragDown = 0f },
-                                onDrag = { change, amount ->
-                                    if (amount.y > 0f || dragDown > 0f) {
-                                        change.consume()
-                                        dragDown += amount.y
-                                    }
-                                }
-                            )
-                        },
+                        .fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
                     when (val state = lyricsState) {
@@ -239,11 +241,13 @@ fun LyricsScreen(
                                     onManualSearch = { showManualSearchDialog = true }
                                 )
                             } else {
-                                PlayerLyrics(
-                                    lyricsState = state,
-                                    audioId = audio.id,
+                                MetrolistLyrics(
+                                    lines = displayLyrics?.lines.orEmpty(),
+                                    activeIndex = displayLineIndex,
                                     positionProvider = { positionState.value },
                                     strings = strings,
+                                    onSeek = { ms -> seekTo(ms) },
+                                    onLongPress = { line -> lineAction = line },
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }

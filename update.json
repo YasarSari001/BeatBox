@@ -1,6 +1,6 @@
 {
-  "versionCode": 48,
-  "versionName": "3.9.36",
+  "versionCode": 49,
+  "versionName": "3.9.37",
   "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox.apk",
-  "changelog": "BeatBox 3.9.36\n• Söz ekranındaki kullanılmayan eski kod ve importlar temizlendi\n• Oynatıcıdaki kullanılmayan importlar temizlendi"
+  "changelog": "BeatBox 3.9.37\n• Tam ekran oynatıcı Metrolist gibi artık büyük kapağı gösteriyor\n• Şarkı sözü ekranı Metrolist düzenine geçti: kayan tüm sözler, ortada parlak aktif satır, soluk küçülen diğer satırlar, üst ve alt kenar solması\n• Listeyi elle kaydırınca otomatik takip durur; altta \"Otomatik kaydır\" düğmesi çıkar\n• Kelime zamanı varsa aktif satır kelime kelime parlar\n• Tam ekran söz modunda sistem çubukları gizlenir"
 }
