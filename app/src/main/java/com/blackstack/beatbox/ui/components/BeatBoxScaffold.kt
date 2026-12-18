@@ -237,8 +237,26 @@ fun BeatBoxScaffold(
                             }
                         }
 
-                        // Right side - Refresh, Profile and Settings
+                        // Right side - Search (diğer sekmelerde kitaplığa götürür), Profile ve Settings
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (selectedTab != 2) {
+                                IconButton(
+                                    onClick = { onTabSelected(2) },
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .background(
+                                            MaterialTheme.colorScheme.primary.copy(0.15f),
+                                            CircleShape
+                                        )
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Search,
+                                        contentDescription = strings.get("search"),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            }
                             IconButton(
                                 onClick = onProfileClick,
                                 modifier = Modifier

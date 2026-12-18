@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -172,6 +173,12 @@ private fun LibraryGroupCard(
                 scaleX = scale
                 scaleY = scale
             }
+            .shadow(
+                elevation = 8.dp,
+                shape = shape,
+                ambientColor = primary.copy(alpha = 0.26f),
+                spotColor = primary.copy(alpha = 0.16f)
+            )
             .clip(shape)
             .background(Color.White.copy(alpha = 0.05f))
             .border(1.dp, Color.White.copy(alpha = 0.07f), shape)

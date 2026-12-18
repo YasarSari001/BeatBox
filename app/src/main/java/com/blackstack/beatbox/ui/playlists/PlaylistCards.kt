@@ -560,6 +560,7 @@ internal fun PlaylistCard(
     onDelete: () -> Unit
 ) {
     val shape = RoundedCornerShape(22.dp)
+    val primary = MaterialTheme.colorScheme.primary
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val reducedMotion = LocalReducedMotion.current
@@ -577,6 +578,12 @@ internal fun PlaylistCard(
                 scaleX = scale
                 scaleY = scale
             }
+            .shadow(
+                elevation = 8.dp,
+                shape = shape,
+                ambientColor = primary.copy(alpha = 0.26f),
+                spotColor = primary.copy(alpha = 0.16f)
+            )
             .clip(shape)
             .background(
                 Brush.linearGradient(

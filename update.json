@@ -1,6 +1,6 @@
 {
-  "versionCode": 51,
-  "versionName": "3.9.39",
+  "versionCode": 52,
+  "versionName": "3.9.40",
   "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox.apk",
-  "changelog": "BeatBox 3.9.39\n• Şarkı sözü ayarları Metrolist gibi genişletildi: yazı boyutu artık söz ekranına uygulanıyor\n• Satır aralığı ayarı eklendi\n• Kademeli bulanıklaştırma eklendi; aktif satırdan uzaklaşan satırlar bulanıklaşır\n• Çeviri ve romanizasyon gösterimi eklendi (TTML kaynaklarında varsa)\n• Söz ekranındaki kapat düğmesi artık dokunuşu doğru alıyor; tekrar basınca tam ekrana geçmiyor"
+  "changelog": "BeatBox 3.9.40\n• Faz 2 tamamlandı: ana sayfa, kütüphane ve çalma listeleri yenilendi\n• Ana sayfadaki albüm, şarkı ve sanatçı kartlarına renkli gölge eklendi\n• Kütüphane ve çalma listesi kartlarına renkli gölge eklendi\n• Üst çubuğa arama düğmesi eklendi; diğer sekmelerden tek dokunuşla kütüphane aramasına gidin"
 }

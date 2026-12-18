@@ -1,7 +1,6 @@
-BeatBox 3.9.39
-• Şarkı sözü ayarları Metrolist gibi genişletildi: yazı boyutu artık söz ekranına uygulanıyor
-• Satır aralığı ayarı eklendi
-• Kademeli bulanıklaştırma eklendi; aktif satırdan uzaklaşan satırlar bulanıklaşır
-• Çeviri ve romanizasyon gösterimi eklendi (TTML kaynaklarında varsa)
-• Söz ekranındaki kapat düğmesi artık dokunuşu doğru alıyor; tekrar basınca tam ekrana geçmiyor
+BeatBox 3.9.40
+• Faz 2 tamamlandı: ana sayfa, kütüphane ve çalma listeleri yenilendi
+• Ana sayfadaki albüm, şarkı ve sanatçı kartlarına renkli gölge eklendi
+• Kütüphane ve çalma listesi kartlarına renkli gölge eklendi
+• Üst çubuğa arama düğmesi eklendi; diğer sekmelerden tek dokunuşla kütüphane aramasına gidin
 

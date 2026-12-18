@@ -481,6 +481,12 @@ private fun HomeAlbumCard(
                 scaleX = scale
                 scaleY = scale
             }
+            .shadow(
+                elevation = 10.dp,
+                shape = shape,
+                ambientColor = primary.copy(alpha = 0.32f),
+                spotColor = primary.copy(alpha = 0.22f)
+            )
             .clip(shape)
             .clickable(
                 interactionSource = interaction,
@@ -806,6 +812,12 @@ private fun HomeWideSongCard(
                 scaleX = scale
                 scaleY = scale
             }
+            .shadow(
+                elevation = 8.dp,
+                shape = shape,
+                ambientColor = primary.copy(alpha = 0.26f),
+                spotColor = primary.copy(alpha = 0.16f)
+            )
             .clip(shape)
             .background(Color.White.copy(alpha = 0.055f))
             .border(1.dp, Color.White.copy(alpha = 0.075f), shape)
@@ -916,6 +928,12 @@ private fun HomeAddedCard(
                 scaleX = scale
                 scaleY = scale
             }
+            .shadow(
+                elevation = 8.dp,
+                shape = shape,
+                ambientColor = primary.copy(alpha = 0.24f),
+                spotColor = primary.copy(alpha = 0.14f)
+            )
             .clip(shape)
             .background(Color.White.copy(alpha = 0.055f))
             .border(1.dp, Color.White.copy(alpha = 0.075f), shape)
@@ -1031,6 +1049,12 @@ private fun HomeArtistBubble(
         Box(
             modifier = Modifier
                 .size(84.dp)
+                .shadow(
+                    elevation = 10.dp,
+                    shape = CircleShape,
+                    ambientColor = primary.copy(alpha = 0.40f),
+                    spotColor = secondary.copy(alpha = 0.30f)
+                )
                 .clip(CircleShape)
                 .background(Brush.sweepGradient(listOf(primary, secondary, tertiary, primary)))
                 .padding(2.5.dp)

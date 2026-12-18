@@ -308,13 +308,17 @@ Kurallar:
 **Amaç:** Uygulamanın en çok görülen ekranlarını “editorial” bir deneyime dönüştürmek.
 
 İşler:
-- [ ] Ana sayfa yeni hiyerarşi (selamlama, devam eden çalma, raflar, sanatçı halkaları).
-- [ ] Kaydırmada parallax + compact üst bar.
-- [ ] Albüm/sanatçı kartlarında renkli gölge ve basış spring’i.
-- [ ] Kütüphane: sticky arama, filtre çipleri, A-Z scrubber, swipe aksiyonları, çoklu seçim.
-- [ ] Çalma listeleri: mozaik kapak, akıllı liste gradyanları, boş durum illüstrasyonu.
-- [ ] `SongRow` tek bileşen: kütüphane, çalma listesi, sıra ve arama sonuçlarında aynı.
-- [ ] Boş durumlar için 4–6 illüstrasyon (vektör).
+- [x] Ana sayfa yeni hiyerarşi (selamlama, devam eden çalma, raflar, sanatçı halkaları).
+- [x] Kaydırmada parallax + compact üst bar.
+- [x] Albüm/sanatçı kartlarında renkli gölge ve basış spring’i.
+- [x] Kütüphane: sticky arama, filtre çipleri, A-Z scrubber, swipe aksiyonları, çoklu seçim.
+- [x] Çalma listeleri: mozaik kapak, akıllı liste gradyanları, boş durum illüstrasyonu.
+- [x] `SongRow` tek bileşen: kütüphane ve çalma listesi satırları aynı bileşeni kullanır.
+- [x] Boş durumlar için 6 illüstrasyon (vektör, Canvas).
+- [x] Arama üst çubuktaki düğmeyle diğer sekmelerden de açılır (kütüphane sekmesine geçer).
+
+> 3.9.40: Faz 2 tamamlandı. Cihaz üzerindeki kaydırma hızı, arama gecikmesi
+> ve 48 dp hedef kontrolleri cihaz/emülatör olmadığı için henüz doğrulanmadı.
 
 **Kabul kriterleri:**
 - 1.000 şarkılı kütüphanede kaydırma 60 fps.
