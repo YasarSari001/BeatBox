@@ -315,7 +315,7 @@ Kurallar:
 - [x] Çalma listeleri: mozaik kapak, akıllı liste gradyanları, boş durum illüstrasyonu.
 - [x] `SongRow` tek bileşen: kütüphane ve çalma listesi satırları aynı bileşeni kullanır.
 - [x] Boş durumlar için 6 illüstrasyon (vektör, Canvas).
-- [x] Arama üst çubuktaki düğmeyle diğer sekmelerden de açılır (kütüphane sekmesine geçer).
+- [x] Arama kütüphane sekmesinde kalır; üst çubuktaki arama kısayolu 3.9.41'de kaldırıldı (visualizer'ı kapattığı için).
 
 > 3.9.40: Faz 2 tamamlandı. Cihaz üzerindeki kaydırma hızı, arama gecikmesi
 > ve 48 dp hedef kontrolleri cihaz/emülatör olmadığı için henüz doğrulanmadı.
@@ -333,14 +333,18 @@ Kurallar:
 **Amaç:** Ürünün kalbi olan çalma deneyimini sahneye dönüştürmek.
 
 İşler:
-- [ ] Mini → full **kapak morph’u** (shared element veya özel bounds).
+- [x] Mini → full **kapak morph’u** (shared element veya özel bounds).
 - [ ] Yeni 3 bölgeli player düzeni; araçları “⋯” sayfasına taşı.
-- [ ] Waveform seek bar; dokununca genişleme, sürüklerken zaman balonu.
-- [ ] Aşağı sürükle kapat + lastik bant + haptik.
+- [x] Waveform seek bar; dokununca genişleme, sürüklerken zaman balonu. (3.9.41)
+- [x] Aşağı sürükle kapat + lastik bant + haptik. (3.9.41)
 - [ ] Arka planda aurora, kapakta parallax.
-- [ ] Kuyruk sheet’i: sürükle-bırak, “şimdi çalıyor” vurgusu.
+- [x] Kuyruk sheet’i: sürükle-bırak, “şimdi çalıyor” vurgusu. (3.9.41)
 - [ ] Şarkı sözleri: kelime spring’i, satır merkezleme yumuşatma, çeviri toggle’ı.
 - [ ] Uyku zamanlayıcı ve EQ için kompakt, görsel araç kartları.
+
+> 3.9.41: Waveform seek bar ana oynatıcıya bağlandı, kuyrukta sürükle-bırak
+> sıralama ve aşağı sürüklemede lastik bant + haptik eklendi. Bu üç iş cihazda
+> denenmedi; cihaz/emülatör olmadığı için sürükleme hissi ve 60 fps doğrulanmadı.
 
 **Kabul kriterleri:**
 - Morph 60 fps; geri kapanışta kapak doğru konuma dönüyor.

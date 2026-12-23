@@ -23,6 +23,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -36,20 +37,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -317,21 +317,7 @@ fun FullScreenPlayer(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth()
-                    .pointerInput(a.id) {
-                        var dragDown = 0f
-                        detectDragGestures(
-                            onDragStart = { dragDown = 0f },
-                            onDragEnd = { if (dragDown > 140f) closePlayer() },
-                            onDragCancel = { dragDown = 0f },
-                            onDrag = { change, amount ->
-                                if (amount.y > 0f || dragDown > 0f) {
-                                    change.consume()
-                                    dragDown += amount.y
-                                }
-                            }
-                        )
-                    },
+                    .fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
                 BoxWithConstraints(
@@ -506,12 +492,15 @@ fun FullScreenPlayer(
 
             Spacer(Modifier.height(8.dp))
 
-            // İlerleme çubuğu ve süreler.
-            PlayerProgressRow(
+            // Dalga formu biçiminde ilerleme çubuğu ve süreler.
+            // Sürüklerken konumun zamanı balon içinde gösterilir.
+            PlayerSeekSection(
                 modifier = Modifier.chromeEntrance(3),
                 positionProvider = { pos },
                 durationMs = a.duration,
                 audioKey = a.id,
+                isPlaying = isPlaying,
+                visualizerState = visualizerState,
                 contentDescription = strings.get("seek_position"),
                 onScrubStart = { drag = true },
                 onScrub = { fraction -> pos = fraction * trackDurationOf(a.duration) },
@@ -631,6 +620,12 @@ fun FullScreenPlayer(
         }
 
         if (showQueueSheet) {
+            // Sıra listesi: tutamaçtan sürükleyip bırakınca şarkı yeni yerine taşınır.
+            val queueListState = rememberLazyListState()
+            var queueDragIndex by remember { mutableStateOf<Int?>(null) }
+            var queueDragOffset by remember { mutableFloatStateOf(0f) }
+            var queueDragTarget by remember { mutableIntStateOf(-1) }
+            val queueHaptic = rememberNavigationHaptic()
             ModalBottomSheet(
                 onDismissRequest = { showQueueSheet = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -652,23 +647,107 @@ fun FullScreenPlayer(
                         modifier = Modifier.padding(bottom = 12.dp)
                     )
                     LazyColumn(
+                        state = queueListState,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier.heightIn(max = 420.dp)
                     ) {
                         itemsIndexed(currentPlaylist, key = { index, song -> "$index-${song.id}" }) { index, song ->
                             val isCurrent = song.id == a.id
+                            val dragging = queueDragIndex == index
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .zIndex(if (dragging) 1f else 0f)
+                                    .graphicsLayer {
+                                        if (dragging) {
+                                            translationY = queueDragOffset
+                                            scaleX = 1.02f
+                                            scaleY = 1.02f
+                                        }
+                                    }
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(if (isCurrent) Color.White.copy(alpha = 0.08f) else Color.Transparent)
+                                    .background(
+                                        when {
+                                            dragging -> Color.White.copy(alpha = 0.14f)
+                                            isCurrent -> Color.White.copy(alpha = 0.08f)
+                                            else -> Color.Transparent
+                                        }
+                                    )
                                     .clickable {
                                         onSelectFromQueue?.invoke(song)
                                         showQueueSheet = false
                                     }
-                                    .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                    .padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                if (onQueueChange != null) {
+                                    // Sürükleme tutamacı: basılı tutmadan, doğrudan sürüklenir.
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .pointerInput(song.id, index, currentPlaylist.size) {
+                                                detectDragGestures(
+                                                    onDragStart = {
+                                                        queueDragIndex = index
+                                                        queueDragOffset = 0f
+                                                        queueDragTarget = index
+                                                    },
+                                                    onDrag = { change, amount ->
+                                                        change.consume()
+                                                        queueDragOffset += amount.y
+                                                        val info = queueListState.layoutInfo
+                                                        val dragged = info.visibleItemsInfo
+                                                            .firstOrNull { it.index == queueDragIndex }
+                                                            ?: return@detectDragGestures
+                                                        // Sürüklenen satırın görsel merkezine
+                                                        // denk gelen satır hedef konumdur.
+                                                        val centerY = dragged.offset + dragged.size / 2f +
+                                                            queueDragOffset
+                                                        val target = info.visibleItemsInfo.firstOrNull {
+                                                            centerY.toInt() in it.offset until (it.offset + it.size)
+                                                        }
+                                                        if (target != null && target.index != queueDragTarget) {
+                                                            queueDragTarget = target.index
+                                                            queueHaptic()
+                                                        }
+                                                    },
+                                                    onDragEnd = {
+                                                        val from = queueDragIndex
+                                                        val to = queueDragTarget
+                                                        queueDragIndex = null
+                                                        queueDragOffset = 0f
+                                                        queueDragTarget = -1
+                                                        val applyChange = onQueueChange
+                                                        if (applyChange != null && from != null &&
+                                                            to >= 0 && from != to &&
+                                                            from in currentPlaylist.indices &&
+                                                            to in currentPlaylist.indices
+                                                        ) {
+                                                            val list = currentPlaylist.toMutableList()
+                                                            val item = list.removeAt(from)
+                                                            list.add(to, item)
+                                                            applyChange(list)
+                                                            queueHaptic()
+                                                        }
+                                                    },
+                                                    onDragCancel = {
+                                                        queueDragIndex = null
+                                                        queueDragOffset = 0f
+                                                        queueDragTarget = -1
+                                                    }
+                                                )
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.DragHandle,
+                                            contentDescription = strings.get("queue_drag_handle"),
+                                            tint = Color.White.copy(alpha = 0.55f),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
                                 Column(Modifier.weight(1f)) {
                                     Text(
                                         text = song.title,
@@ -686,60 +765,20 @@ fun FullScreenPlayer(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                if (onQueueChange != null) {
-                                    // Sıradaki şarkıyı yukarı/aşağı taşı veya çıkar.
+                                if (onQueueChange != null && !isCurrent) {
+                                    // Çalan şarkı sıradan çıkarılmaz; diğerleri çıkarılabilir.
                                     IconButton(
                                         onClick = {
-                                            if (index > 0) {
-                                                val list = currentPlaylist.toMutableList()
-                                                val item = list.removeAt(index)
-                                                list.add(index - 1, item)
-                                                onQueueChange(list)
-                                            }
+                                            onQueueChange(currentPlaylist.filterNot { it.id == song.id })
                                         },
-                                        enabled = index > 0,
                                         modifier = Modifier.size(34.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.KeyboardArrowUp,
-                                            contentDescription = strings.get("queue_move_up"),
-                                            tint = Color.White.copy(alpha = if (index > 0) 0.82f else 0.25f),
-                                            modifier = Modifier.size(20.dp)
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = strings.get("queue_remove"),
+                                            tint = Color.White.copy(alpha = 0.7f),
+                                            modifier = Modifier.size(18.dp)
                                         )
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            if (index < currentPlaylist.lastIndex) {
-                                                val list = currentPlaylist.toMutableList()
-                                                val item = list.removeAt(index)
-                                                list.add(index + 1, item)
-                                                onQueueChange(list)
-                                            }
-                                        },
-                                        enabled = index < currentPlaylist.lastIndex,
-                                        modifier = Modifier.size(34.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.KeyboardArrowDown,
-                                            contentDescription = strings.get("queue_move_down"),
-                                            tint = Color.White.copy(alpha = if (index < currentPlaylist.lastIndex) 0.82f else 0.25f),
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                    if (!isCurrent) {
-                                        IconButton(
-                                            onClick = {
-                                                onQueueChange(currentPlaylist.filterNot { it.id == song.id })
-                                            },
-                                            modifier = Modifier.size(34.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Close,
-                                                contentDescription = strings.get("queue_remove"),
-                                                tint = Color.White.copy(alpha = 0.7f),
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
                                     }
                                 }
                             }
@@ -1070,10 +1109,12 @@ private fun PlayerArtwork(
 ) {
     var totalDragX by remember { mutableFloatStateOf(0f) }
     var totalDragY by remember { mutableFloatStateOf(0f) }
-    // Aşağı sürükleme: kapak parmağın yarısı kadar direnir (lastik bant),
-    // hafifçe küçülür ve soluklaşır; bırakınca geri yaylanır.
+    // Aşağı sürükleme: kapak lastik bant gibi direnir, hafifçe küçülür ve
+    // soluklaşır; bırakınca geri yaylanır.
     var dismissDrag by remember { mutableFloatStateOf(0f) }
-    val haptic = LocalHapticFeedback.current
+    var thresholdCrossed by remember { mutableStateOf(false) }
+    // Titreşim ayarlardaki tercihe uyar; kapalıysa cihaz titreşmez.
+    val haptic = rememberNavigationHaptic()
     val scope = rememberCoroutineScope()
     val dismissThreshold = with(LocalDensity.current) { size.toPx() } * 0.22f
     val cancelDismiss: () -> Unit = {
@@ -1090,7 +1131,7 @@ private fun PlayerArtwork(
                 // Durum katman aşamasında okunur; sürükleme recomposition tetiklemez.
                 val progress = (dismissDrag / dismissThreshold).coerceIn(0f, 1f)
                 alpha = alphaProvider() * (1f - 0.18f * progress)
-                translationY = dismissDrag * 0.5f
+                translationY = dismissDrag
                 val dragScale = 1f - 0.06f * progress
                 scaleX = dragScale
                 scaleY = dragScale
@@ -1101,6 +1142,7 @@ private fun PlayerArtwork(
                         totalDragX = 0f
                         totalDragY = 0f
                         dismissDrag = 0f
+                        thresholdCrossed = false
                     },
                     onDragEnd = {
                         val horizontal = abs(totalDragX) > abs(totalDragY)
@@ -1109,22 +1151,35 @@ private fun PlayerArtwork(
                         } else if (!horizontal && totalDragY > dismissThreshold) {
                             // Eşik geçildi: kısa haptik, kapak yerine döner ve
                             // oynatıcı morph ile kapanır.
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            if (!thresholdCrossed) haptic()
                             dismissDrag = 0f
                             onCollapse()
                         } else {
                             cancelDismiss()
                         }
+                        thresholdCrossed = false
                     },
-                    onDragCancel = { cancelDismiss() },
+                    onDragCancel = {
+                        thresholdCrossed = false
+                        cancelDismiss()
+                    },
                     onDrag = { change, dragAmount ->
                         change.consume()
                         totalDragX += dragAmount.x
                         totalDragY += dragAmount.y
-                        dismissDrag = if (abs(totalDragY) >= abs(totalDragX)) {
-                            totalDragY.coerceAtLeast(0f)
+                        val horizontal = abs(totalDragX) >= abs(totalDragY)
+                        dismissDrag = if (!horizontal && totalDragY > 0f) {
+                            rubberBand(totalDragY, dismissThreshold)
                         } else {
                             0f
+                        }
+                        // Parmak eşiği ilk geçtiğinde bir kez titreşim verilir.
+                        val crossed = !horizontal && totalDragY > dismissThreshold
+                        if (crossed && !thresholdCrossed) {
+                            thresholdCrossed = true
+                            haptic()
+                        } else if (!crossed) {
+                            thresholdCrossed = false
                         }
                     }
                 )
@@ -1139,6 +1194,20 @@ private fun PlayerArtwork(
                 .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
         )
     }
+}
+
+/**
+ * Aşağı sürüklemede lastik bant direnci.
+ *
+ * Eşiğe kadar kapak parmağı izler. Eşikten sonra direnç artar; kapak en fazla
+ * eşiğin [MAX_RUBBER_FACTOR] katı kadar aşağı iner. Böylece kullanıcı kapatma
+ * eşiğini geçtiğini hisseder ve kapak ekrandan kopmaz.
+ */
+private fun rubberBand(distance: Float, threshold: Float): Float {
+    if (distance <= 0f) return 0f
+    if (distance <= threshold) return distance
+    val limit = threshold * 1.6f
+    return threshold + (limit - threshold) * (1f - kotlin.math.exp(-(distance - threshold) / threshold))
 }
 
 private val PLAYBACK_SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)

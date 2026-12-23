@@ -1116,6 +1116,9 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
     "queue_move_down" to mapOf(
         "en" to "Move down", "tr" to "Aşağı taşı"
     ),
+    "queue_drag_handle" to mapOf(
+        "en" to "Drag to reorder", "tr" to "Sıralamak için sürükle"
+    ),
     "rate_title" to mapOf(
         "en" to "Rate", "tr" to "Puanla"
     ),

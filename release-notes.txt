@@ -1,6 +1,5 @@
-BeatBox 3.9.40
-• Faz 2 tamamlandı: ana sayfa, kütüphane ve çalma listeleri yenilendi
-• Ana sayfadaki albüm, şarkı ve sanatçı kartlarına renkli gölge eklendi
-• Kütüphane ve çalma listesi kartlarına renkli gölge eklendi
-• Üst çubuğa arama düğmesi eklendi; diğer sekmelerden tek dokunuşla kütüphane aramasına gidin
-
+BeatBox 3.9.41
+• Tam ekran oynatıcıda ilerleme çubuğu artık dalga formu; sürüklerken zaman balonu görünür
+• Kuyruk listesinde şarkıları tutamaçtan sürükleyip bırakarak sıralayın
+• Aşağı sürükleyerek kapatmada lastik bant direnci ve titreşim eklendi
+• Üst çubuktaki arama kısayolu kaldırıldı; arama kütüphane sekmesinde
