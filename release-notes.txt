@@ -1,4 +1,5 @@
-BeatBox 3.9.43
-• Oynatıcı kapağına parallax eklendi: cihazı eğdikçe kapak hafifçe döner
-• Oynatıcı arka planındaki aurora renkleri artık yavaşça hareket eder
-• Hareket azaltma veya performans modu açıkken bu efektler kapalı kalır
+BeatBox 3.9.44
+• Oynatıcı yeni düzene geçti: üst bar, büyük kapak, şarkı bilgisi, dalga formu, yüzen kontrol dock'u ve ikincil aksiyonlar
+• Araçlar artık "⋯" sayfasında: EQ, uyku zamanlayıcı, ses, hız ve diğer araçlar tek yerde
+• EQ ve uyku zamanlayıcı için kompakt kartlar eklendi: canlı spektrum ve hızlı dakika seçimi
+• Şarkı sözlerinde kelimeler yay animasyonuyla yanıyor; satır merkezleme yumuşatıldı, çeviri yumuşak açılıyor

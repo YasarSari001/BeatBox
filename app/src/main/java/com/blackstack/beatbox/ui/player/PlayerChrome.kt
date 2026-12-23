@@ -479,6 +479,119 @@ private fun PlayerTransportButton(
 }
 
 /**
+ * Yüzen kontrol dock'u: karıştır, önceki, büyük oynat/duraklat, sonraki,
+ * tekrar. Cam bir hap içinde ortalanmıştır.
+ */
+@Composable
+internal fun PlayerControlsDock(
+    isPlaying: Boolean,
+    isShuffle: Boolean,
+    repeatMode: Int,
+    strings: Strings,
+    onShuffle: () -> Unit,
+    onPrev: () -> Unit,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onRepeat: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(34.dp),
+        color = Color.White.copy(alpha = 0.08f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+        shadowElevation = 10.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(76.dp)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            PlayerScaleIconButton(
+                icon = Icons.Rounded.Shuffle,
+                contentDescription = strings.get("shuffle"),
+                onClick = onShuffle,
+                size = 48.dp,
+                tint = if (isShuffle) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.82f),
+                containerColor = if (isShuffle) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                } else {
+                    Color.Transparent
+                }
+            )
+            PlayerScaleIconButton(
+                icon = Icons.Rounded.SkipPrevious,
+                contentDescription = strings.get("previous"),
+                onClick = onPrev,
+                size = 48.dp,
+                iconSize = 30.dp,
+                containerColor = Color.Transparent
+            )
+            // Oynat/duraklat: dock'un ortasındaki büyük yuvarlak düğme.
+            val interaction = remember { MutableInteractionSource() }
+            val pressed by interaction.collectIsPressedAsState()
+            val reducedMotion = LocalReducedMotion.current
+            val playScale by animateFloatAsState(
+                targetValue = if (pressed && !reducedMotion) 0.92f else 1f,
+                animationSpec = if (reducedMotion) {
+                    tween(0)
+                } else {
+                    spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = 700f)
+                },
+                label = "player_dock_play_scale"
+            )
+            Box(
+                modifier = Modifier
+                    .size(60.dp)
+                    .graphicsLayer {
+                        scaleX = playScale
+                        scaleY = playScale
+                    }
+                    .shadow(12.dp, CircleShape, spotColor = MaterialTheme.colorScheme.primary)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary)
+                    .clickable(
+                        interactionSource = interaction,
+                        indication = LocalIndication.current,
+                        onClick = onPlayPause
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = if (isPlaying) strings.get("pause") else strings.get("play"),
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+            PlayerScaleIconButton(
+                icon = Icons.Rounded.SkipNext,
+                contentDescription = strings.get("next"),
+                onClick = onNext,
+                size = 48.dp,
+                iconSize = 30.dp,
+                containerColor = Color.Transparent
+            )
+            PlayerScaleIconButton(
+                icon = if (repeatMode == 2) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                contentDescription = strings.get("repeat"),
+                onClick = onRepeat,
+                size = 48.dp,
+                tint = if (repeatMode > 0) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.82f),
+                containerColor = if (repeatMode > 0) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                } else {
+                    Color.Transparent
+                }
+            )
+        }
+    }
+}
+
+/**
  * Metrolist'teki bağlı düğme grubu: karıştır, tekrar, sözler, sıra ve
  * uyku zamanlayıcısı tek bir hap içinde.
  */

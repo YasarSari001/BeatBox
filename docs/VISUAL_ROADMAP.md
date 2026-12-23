@@ -334,13 +334,13 @@ Kurallar:
 
 İşler:
 - [x] Mini → full **kapak morph’u** (shared element veya özel bounds).
-- [ ] Yeni 3 bölgeli player düzeni; araçları “⋯” sayfasına taşı.
+- [x] Yeni 3 bölgeli player düzeni; araçları “⋯” sayfasına taşı. (3.9.44)
 - [x] Waveform seek bar; dokununca genişleme, sürüklerken zaman balonu. (3.9.41)
 - [x] Aşağı sürükle kapat + lastik bant + haptik. (3.9.41)
 - [x] Arka planda aurora, kapakta parallax. (3.9.43)
 - [x] Kuyruk sheet’i: sürükle-bırak, “şimdi çalıyor” vurgusu. (3.9.41)
-- [ ] Şarkı sözleri: kelime spring’i, satır merkezleme yumuşatma, çeviri toggle’ı.
-- [ ] Uyku zamanlayıcı ve EQ için kompakt, görsel araç kartları.
+- [x] Şarkı sözleri: kelime spring’i, satır merkezleme yumuşatma, çeviri toggle’ı. (3.9.44)
+- [x] Uyku zamanlayıcı ve EQ için kompakt, görsel araç kartları. (3.9.44)
 
 > 3.9.41: Waveform seek bar ana oynatıcıya bağlandı, kuyrukta sürükle-bırak
 > sıralama ve aşağı sürüklemede lastik bant + haptik eklendi. Bu üç iş cihazda
@@ -350,6 +350,11 @@ Kurallar:
 > 3.9.43: Oynatıcı arka planındaki aurora ışıkları yavaşça hareket ediyor;
 > kapak, cihaz eğildikçe hafifçe dönüyor (parallax). İki efekt cihazda
 > görülmedi; sensör davranışı ve akıcılık cihazda kontrol edilmeli.
+> 3.9.44: Faz 3 tamamlandı. Oynatıcı 3 bölümlü düzene geçti, araçlar "⋯"
+> sayfasında toplandı, EQ ve uyku zamanlayıcı kartları eklendi, sözlerde
+> kelime yay animasyonu ve yumuşak merkezleme yapıldı. Yeni düzen, araç
+> sayfası ve söz animasyonları cihazda görülmedi; 360×640 ekran ve yazı
+> boyutu 1.3 cihazda kontrol edilmeli.
 
 **Kabul kriterleri:**
 - Morph 60 fps; geri kapanışta kapak doğru konuma dönüyor.

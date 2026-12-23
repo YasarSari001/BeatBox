@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -49,6 +50,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -58,6 +60,7 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
+import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -121,10 +124,9 @@ fun FullScreenPlayer(
     var currentSpeed by remember { mutableFloatStateOf(player.prefs.getFloat("playback_speed", 1.0f)) }
     var showLyrics by remember { mutableStateOf(false) }
     var showQueueSheet by remember { mutableStateOf(false) }
-    var showVolumeControl by remember { mutableStateOf(false) }
+    var showToolsSheet by remember { mutableStateOf(false) }
     var showSongInfoDialog by remember { mutableStateOf(false) }
     var showShareCard by remember { mutableStateOf(false) }
-    var showMoreMenu by remember { mutableStateOf(false) }
     var showSpeedDialog by remember { mutableStateOf(false) }
     var showTagEditDialog by remember { mutableStateOf(false) }
     var showCarMode by remember { mutableStateOf(false) }
@@ -136,14 +138,13 @@ fun FullScreenPlayer(
     LaunchedEffect(
         showLyrics,
         showQueueSheet,
-        showVolumeControl,
+        showToolsSheet,
         showSongInfoDialog,
         showShareCard,
-        showMoreMenu,
         showSpeedDialog
     ) {
-        val anyOpen = showLyrics || showQueueSheet || showVolumeControl ||
-            showSongInfoDialog || showShareCard || showMoreMenu || showSpeedDialog
+        val anyOpen = showLyrics || showQueueSheet || showToolsSheet ||
+            showSongInfoDialog || showShareCard || showSpeedDialog
         if (anyOpen) navHaptic()
     }
 
@@ -256,14 +257,6 @@ fun FullScreenPlayer(
         currentVolume = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: currentVolume
     }
 
-    // Donanım ses tuşlarıyla yapılan değişiklikler panel açıkken yansısın.
-    LaunchedEffect(showVolumeControl) {
-        while (showVolumeControl) {
-            currentVolume = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: currentVolume
-            delay(250)
-        }
-    }
-
     LaunchedEffect(showLyrics) {
         if (showLyrics) {
             player.musicService?.setLyricsPositionCallback { position ->
@@ -317,6 +310,37 @@ fun FullScreenPlayer(
                 .navigationBarsPadding()
                 .padding(horizontal = 18.dp)
         ) {
+            // 1. Üst bar: kapat, "şimdi çalıyor" rozeti ve araç sayfası düğmesi.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .chromeEntrance(1)
+            ) {
+                PlayerScaleIconButton(
+                    icon = Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = strings.get("collapse"),
+                    onClick = closePlayer,
+                    iconSize = 26.dp,
+                    modifier = Modifier.align(Alignment.CenterStart)
+                )
+                Text(
+                    text = strings.get("now_playing_badge"),
+                    color = Color.White.copy(alpha = 0.78f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.sp,
+                    maxLines = 1,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+                PlayerScaleIconButton(
+                    icon = Icons.Rounded.MoreVert,
+                    contentDescription = strings.get("tools_title"),
+                    onClick = { showToolsSheet = true },
+                    modifier = Modifier.align(Alignment.CenterEnd)
+                )
+            }
+
             // Üst alan: Metrolist oynatıcısındaki gibi büyük kapak.
             // Aşağı sürüklemek oynatıcıyı kapatır.
             Box(
@@ -373,129 +397,38 @@ fun FullScreenPlayer(
             }
             Spacer(Modifier.height(4.dp))
 
-            // Şarkı satırı: küçük kapak, ad/sanatçı, büyüt ve menü.
-            Box {
-                PlayerTrackRow(
-                    modifier = Modifier.chromeEntrance(2),
-                    audio = a,
-                    strings = strings,
-                    onExpand = {
-                        lyricsStartFullscreen = true
-                        showLyrics = true
-                    },
-                    onMenu = { showMoreMenu = true }
+            // 2. Kapak altında şarkı adı ve sanatçı, ortada.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .chromeEntrance(2),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = a.title,
+                    color = Color.White,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
                 )
-                DropdownMenu(
-                    expanded = showMoreMenu,
-                    onDismissRequest = { showMoreMenu = false }
-                ) {
-                    // Kart, başlık satırındaki simgeye ek olarak menüde de
-                    // durur; küçük ekranda simge gözden kaçabilir.
-                    DropdownMenuItem(
-                        text = { Text(strings.get("share_card_title")) },
-                        leadingIcon = {
-                            Icon(Icons.Rounded.Image, contentDescription = null)
-                        },
-                        onClick = {
-                            showMoreMenu = false
-                            showShareCard = true
-                        }
-                    )
-                    if (onOpenSleepTimer != null) {
-                        DropdownMenuItem(
-                            text = { Text(strings.get("sleep_timer")) },
-                            leadingIcon = {
-                                Icon(Icons.Rounded.Nightlight, contentDescription = null)
-                            },
-                            onClick = {
-                                showMoreMenu = false
-                                onOpenSleepTimer()
-                            }
-                        )
-                    }
-                    if (onOpenEQ != null) {
-                        DropdownMenuItem(
-                            text = { Text(strings.get("equalizer")) },
-                            leadingIcon = {
-                                Icon(Icons.Rounded.Equalizer, contentDescription = null)
-                            },
-                            onClick = {
-                                showMoreMenu = false
-                                onOpenEQ()
-                            }
-                        )
-                    }
-                    DropdownMenuItem(
-                        text = { Text(strings.get("add_to_playlist")) },
-                        leadingIcon = {
-                            Icon(
-                                Icons.AutoMirrored.Rounded.PlaylistAdd,
-                                contentDescription = null
-                            )
-                        },
-                        onClick = {
-                            showMoreMenu = false
-                            onAdd()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(strings.get("song_info")) },
-                        leadingIcon = {
-                            Icon(Icons.Rounded.Info, contentDescription = null)
-                        },
-                        onClick = {
-                            showMoreMenu = false
-                            showSongInfoDialog = true
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(strings.get("volume")) },
-                        leadingIcon = {
-                            Icon(
-                                if (currentVolume == 0) {
-                                    Icons.AutoMirrored.Rounded.VolumeOff
-                                } else {
-                                    Icons.AutoMirrored.Rounded.VolumeUp
-                                },
-                                contentDescription = null
-                            )
-                        },
-                        onClick = {
-                            showMoreMenu = false
-                            showVolumeControl = !showVolumeControl
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(strings.get("speed")) },
-                        leadingIcon = {
-                            Icon(Icons.Rounded.Speed, contentDescription = null)
-                        },
-                        trailingIcon = {
-                            Text(
-                                text = "${currentSpeed}x",
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold
-                            )
-                        },
-                        onClick = {
-                            showMoreMenu = false
-                            showSpeedDialog = true
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(strings.get("car_mode")) },
-                        leadingIcon = {
-                            Icon(Icons.Rounded.DirectionsCar, contentDescription = null)
-                        },
-                        onClick = {
-                            showMoreMenu = false
-                            showCarMode = true
-                        }
-                    )
-                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = a.artist.takeIf { it.isNotBlank() && it != "<unknown>" }
+                        ?: strings.get("unknown_artist"),
+                    color = Color.White.copy(alpha = 0.78f),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
 
             // Dalga formu biçiminde ilerleme çubuğu ve süreler.
             // Sürüklerken konumun zamanı balon içinde gösterilir.
@@ -519,51 +452,58 @@ fun FullScreenPlayer(
 
             Spacer(Modifier.height(10.dp))
 
-            PlayerPrimaryControls(
+            // 3. Yüzen kontrol dock'u: karıştır, önceki, oynat, sonraki, tekrar.
+            PlayerControlsDock(
                 modifier = Modifier.chromeEntrance(4),
                 isPlaying = isPlaying,
-                strings = strings,
-                onPrev = onPrev,
-                onPlayPause = onPlayPause,
-                onNext = onNext
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            AnimatedVisibility(
-                visible = showVolumeControl,
-                enter = expandVertically(animationSpec = tween(220)) + fadeIn(tween(180)),
-                exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(tween(140))
-            ) {
-                PlayerVolumePanel(
-                    volume = currentVolume,
-                    maxVolume = maxVolume,
-                    strings = strings,
-                    onVolumeChange = { volume ->
-                        currentVolume = volume
-                        audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, volume, 0)
-                    },
-                    modifier = Modifier.padding(bottom = 10.dp)
-                )
-            }
-
-            PlayerBottomBar(
-                modifier = Modifier.chromeEntrance(5),
                 isShuffle = isShuffle,
                 repeatMode = repeatMode,
-                isLyricsActive = hasLyrics,
-                isSleepTimerAvailable = onOpenSleepTimer != null,
                 strings = strings,
-                onQueue = { showQueueSheet = true },
-                onSleepTimer = { onOpenSleepTimer?.invoke() },
                 onShuffle = onShuffle,
-                onLyrics = {
-                    lyricsStartFullscreen = false
-                    showLyrics = true
-                },
-                onRepeat = onRepeat,
-                onMore = { showMoreMenu = true }
+                onPrev = onPrev,
+                onPlayPause = onPlayPause,
+                onNext = onNext,
+                onRepeat = onRepeat
             )
+
+            Spacer(Modifier.height(10.dp))
+
+            // İkincil aksiyonlar: favori, sözler, kuyruk ve araç sayfası.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .chromeEntrance(5),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PlayerSquareButton(
+                    icon = if (isFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    contentDescription = strings.get("favorite"),
+                    onClick = onToggleFav,
+                    active = isFav,
+                    activeContainer = Color(0xFFFF4D8D).copy(alpha = 0.20f),
+                    activeTint = Color(0xFFFF4D8D)
+                )
+                PlayerSquareButton(
+                    icon = Icons.Rounded.Subtitles,
+                    contentDescription = strings.get("lyrics"),
+                    onClick = {
+                        lyricsStartFullscreen = false
+                        showLyrics = true
+                    },
+                    active = hasLyrics
+                )
+                PlayerSquareButton(
+                    icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                    contentDescription = strings.get("queue"),
+                    onClick = { showQueueSheet = true }
+                )
+                PlayerSquareButton(
+                    icon = Icons.Rounded.MoreVert,
+                    contentDescription = strings.get("more_options"),
+                    onClick = { showToolsSheet = true }
+                )
+            }
 
             Spacer(Modifier.height(10.dp))
         }
@@ -622,6 +562,30 @@ fun FullScreenPlayer(
                 initialLineIndex = 0,
                 strings = strings,
                 onDismiss = { showShareCard = false }
+            )
+        }
+
+        if (showToolsSheet) {
+            PlayerToolsSheet(
+                player = player,
+                strings = strings,
+                visualizerState = visualizerState,
+                currentVolume = currentVolume,
+                maxVolume = maxVolume,
+                currentSpeed = currentSpeed,
+                onVolumeChange = { volume ->
+                    currentVolume = volume
+                    audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, volume, 0)
+                },
+                onOpenEQ = onOpenEQ,
+                onOpenSleepTimer = onOpenSleepTimer,
+                onShareCard = { showShareCard = true },
+                onAdd = onAdd,
+                onShare = shareSong,
+                onSongInfo = { showSongInfoDialog = true },
+                onSpeed = { showSpeedDialog = true },
+                onCarMode = { showCarMode = true },
+                onDismiss = { showToolsSheet = false }
             )
         }
 
@@ -979,6 +943,372 @@ fun FullScreenPlayer(
                         Text(strings.get("close"))
                     }
                 }
+            )
+        }
+    }
+}
+
+/**
+ * Araç sayfası: "⋯" düğmesiyle açılır.
+ *
+ * Kompakt EQ ve uyku zamanlayıcı kartlarının yanında ses düzeyi ve diğer
+ * araçlar (hız, paylaşım kartı, paylaş, listeye ekle, şarkı bilgisi, araç modu)
+ * tek sayfada toplanır.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlayerToolsSheet(
+    player: MainActivity,
+    strings: Strings,
+    visualizerState: VisualizerState,
+    currentVolume: Int,
+    maxVolume: Int,
+    currentSpeed: Float,
+    onVolumeChange: (Int) -> Unit,
+    onOpenEQ: (() -> Unit)?,
+    onOpenSleepTimer: (() -> Unit)?,
+    onShareCard: () -> Unit,
+    onAdd: () -> Unit,
+    onShare: () -> Unit,
+    onSongInfo: () -> Unit,
+    onSpeed: () -> Unit,
+    onCarMode: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Color(0xFF141622),
+        dragHandle = {
+            BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.30f))
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 16.dp)
+        ) {
+            Text(
+                text = strings.get("tools_title"),
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp,
+                color = Color.White,
+                modifier = Modifier.padding(bottom = 12.dp)
+            )
+
+            // Kompakt araç kartları: EQ ve uyku zamanlayıcı yan yana.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                EqToolCard(
+                    strings = strings,
+                    visualizerState = visualizerState,
+                    presetLabel = strings.getEQPresetLabel(player.getCurrentEQPreset()),
+                    enabled = onOpenEQ != null,
+                    onClick = {
+                        if (onOpenEQ != null) {
+                            onDismiss()
+                            onOpenEQ()
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                SleepToolCard(
+                    strings = strings,
+                    isRunning = player.isSleepTimerRunning,
+                    minutes = player.sleepTimerMinutes,
+                    seconds = player.sleepTimerSeconds,
+                    onStart = { minutes ->
+                        player.sleepTimerMinutes = minutes
+                        player.sleepTimerSeconds = 0
+                        player.isSleepTimerRunning = true
+                    },
+                    onStop = {
+                        player.isSleepTimerRunning = false
+                        player.sleepTimerMinutes = 0
+                        player.sleepTimerSeconds = 0
+                    },
+                    onCustom = onOpenSleepTimer?.let {
+                        {
+                            onDismiss()
+                            it()
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // Ses düzeyi.
+            PlayerVolumePanel(
+                volume = currentVolume,
+                maxVolume = maxVolume,
+                strings = strings,
+                onVolumeChange = onVolumeChange
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            ToolActionRow(
+                icon = Icons.Rounded.Speed,
+                title = strings.get("speed"),
+                trailing = "${currentSpeed}x",
+                onClick = {
+                    onDismiss()
+                    onSpeed()
+                }
+            )
+            ToolActionRow(
+                icon = Icons.Rounded.Image,
+                title = strings.get("share_card_title"),
+                onClick = {
+                    onDismiss()
+                    onShareCard()
+                }
+            )
+            ToolActionRow(
+                icon = Icons.Rounded.Share,
+                title = strings.get("share"),
+                onClick = {
+                    onDismiss()
+                    onShare()
+                }
+            )
+            ToolActionRow(
+                icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                title = strings.get("add_to_playlist"),
+                onClick = {
+                    onDismiss()
+                    onAdd()
+                }
+            )
+            ToolActionRow(
+                icon = Icons.Rounded.Info,
+                title = strings.get("song_info"),
+                onClick = {
+                    onDismiss()
+                    onSongInfo()
+                }
+            )
+            ToolActionRow(
+                icon = Icons.Rounded.DirectionsCar,
+                title = strings.get("car_mode"),
+                onClick = {
+                    onDismiss()
+                    onCarMode()
+                }
+            )
+        }
+    }
+}
+
+/** Araç sayfasındaki yuvarlatılmış cam kart. */
+@Composable
+private fun ToolCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(Color.White.copy(alpha = 0.07f))
+            .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
+            .then(
+                if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+            )
+            .padding(12.dp),
+        content = content
+    )
+}
+
+/** EQ aracı: geçerli ön ayar ve canlı mini spektrum çubukları. */
+@Composable
+private fun EqToolCard(
+    strings: Strings,
+    visualizerState: VisualizerState,
+    presetLabel: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    ToolCard(
+        modifier = modifier,
+        onClick = if (enabled) onClick else null
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Rounded.Equalizer,
+                contentDescription = null,
+                tint = primary,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = strings.get("equalizer"),
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        // Canlı spektrum: visualizer verisinden 12 çubuk.
+        val waveform = visualizerState.waveform
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(30.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            for (i in 0 until 12) {
+                val value = if (waveform.isNotEmpty()) {
+                    val idx = (i * waveform.size / 12).coerceIn(0, waveform.size - 1)
+                    waveform[idx].coerceIn(0.12f, 1f)
+                } else {
+                    0.2f
+                }
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight(value)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(primary.copy(alpha = 0.85f))
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = presetLabel,
+            color = Color.White.copy(alpha = 0.62f),
+            fontSize = 11.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** Uyku zamanlayıcı aracı: kalan süre veya hızlı dakika seçimi. */
+@Composable
+private fun SleepToolCard(
+    strings: Strings,
+    isRunning: Boolean,
+    minutes: Int,
+    seconds: Int,
+    onStart: (Int) -> Unit,
+    onStop: () -> Unit,
+    onCustom: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    ToolCard(modifier = modifier, onClick = onCustom) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Rounded.Nightlight,
+                contentDescription = null,
+                tint = primary,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = strings.get("sleep_timer"),
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        if (isRunning) {
+            Text(
+                text = String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds),
+                color = primary,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = strings.get("tools_sleep_stop"),
+                color = Color.White.copy(alpha = 0.78f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.10f))
+                    .clickable(onClick = onStop)
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            )
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(15, 30, 60).forEach { m ->
+                    Text(
+                        text = "$m",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(primary.copy(alpha = 0.18f))
+                            .clickable { onStart(m) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = strings.get("tools_sleep_custom"),
+                color = Color.White.copy(alpha = 0.62f),
+                fontSize = 11.sp
+            )
+        }
+    }
+}
+
+/** Araç sayfasındaki tek satırlık eylem. */
+@Composable
+private fun ToolActionRow(
+    icon: ImageVector,
+    title: String,
+    onClick: () -> Unit,
+    trailing: String? = null
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.82f),
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = title,
+            color = Color.White,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f)
+        )
+        if (trailing != null) {
+            Text(
+                text = trailing,
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
             )
         }
     }

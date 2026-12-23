@@ -1119,6 +1119,15 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
     "queue_drag_handle" to mapOf(
         "en" to "Drag to reorder", "tr" to "Sıralamak için sürükle"
     ),
+    "tools_title" to mapOf(
+        "en" to "Tools", "tr" to "Araçlar"
+    ),
+    "tools_sleep_custom" to mapOf(
+        "en" to "Custom time", "tr" to "Süre seç"
+    ),
+    "tools_sleep_stop" to mapOf(
+        "en" to "Stop timer", "tr" to "Zamanlayıcıyı durdur"
+    ),
     "rate_title" to mapOf(
         "en" to "Rate", "tr" to "Puanla"
     ),

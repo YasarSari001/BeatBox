@@ -1,8 +1,9 @@
 package com.blackstack.beatbox.ui.player
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -16,6 +17,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,16 +54,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.blackstack.beatbox.Strings
+import com.blackstack.beatbox.lyrics.LyricsWord
 import com.blackstack.beatbox.lyrics.SyncedLyricsLine
 import kotlinx.coroutines.flow.first
 import kotlin.math.abs
@@ -106,7 +108,17 @@ internal fun MetrolistLyrics(
     }
 
     // Aktif satırı listenin ortasına yumuşakça getir.
-    LaunchedEffect(activeIndex, autoScroll, lines.size) {
+    // Çeviri veya yazı boyutu değişince satır yüksekliği de değişir; bu yüzden
+    // merkezleme yeniden hesaplanır.
+    LaunchedEffect(
+        activeIndex,
+        autoScroll,
+        lines.size,
+        showTranslation,
+        showRomanization,
+        textSizeSp,
+        lineSpacing
+    ) {
         if (!autoScroll) return@LaunchedEffect
         val target = activeIndex.coerceIn(lines.indices)
         val viewport = snapshotFlow {
@@ -128,9 +140,10 @@ internal fun MetrolistLyrics(
             listState.layoutInfo.viewportStartOffset + viewport / 2f
         val delta = (item.offset + item.size / 2f) - viewportCenter
         if (abs(delta) >= 1f) {
+            // Yumuşak yay: hedefe yaklaşırken yavaşlar, zıplamaz.
             listState.animateScrollBy(
                 value = delta,
-                animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing)
+                animationSpec = spring(dampingRatio = 1f, stiffness = 90f)
             )
         }
     }
@@ -200,6 +213,52 @@ internal fun MetrolistLyrics(
     }
 }
 
+/**
+ * Aktif satırı kelime kelime yakar.
+ *
+ * Söylenen kelime kısa bir yay (spring) ile hafifçe büyüyüp parlarken
+ * sıradaki kelimeler soluk kalır. Kelimeler satıra sığmazsa alt satıra
+ * ortalanarak akar.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun KaraokeWords(
+    words: List<LyricsWord>,
+    positionProvider: () -> Long,
+    textStyle: TextStyle
+) {
+    val positionMs = positionProvider()
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.Center
+    ) {
+        words.forEach { word ->
+            val lit = positionMs >= word.startMs
+            val glow by animateFloatAsState(
+                targetValue = if (lit) 1f else 0f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = 500f
+                ),
+                label = "lyrics_word_spring"
+            )
+            Text(
+                text = word.text,
+                style = textStyle.copy(
+                    color = Color.White.copy(alpha = 0.35f + 0.65f * glow.coerceIn(0f, 1f))
+                ),
+                modifier = Modifier.graphicsLayer {
+                    // Yay hafifçe taşabilir: kelime küçük bir pop ile oturur.
+                    val scale = 0.94f + 0.06f * glow
+                    scaleX = scale
+                    scaleY = scale
+                }
+            )
+        }
+    }
+}
+
 /** Bütün söz alanının üstten ve alttan saydamlaşması. */
 private fun Modifier.lyricsFadeEdges(
     top: androidx.compose.ui.unit.Dp,
@@ -258,7 +317,7 @@ private fun MetrolistLyricLine(
     }
     val scale by animateFloatAsState(
         targetValue = targetScale,
-        animationSpec = tween(durationMillis = 700),
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 200f),
         label = "lyrics_line_scale"
     )
 
@@ -316,26 +375,12 @@ private fun MetrolistLyricLine(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (isActive && wordsMatch) {
-                // Kelime zaman damgası varsa Metrolist'teki gibi kelime kelime dolan satır.
-                val positionMs = positionProvider()
-                val annotated = remember(line, positionMs) {
-                    buildAnnotatedString {
-                        for (word in words) {
-                            val lit = positionMs >= word.startMs
-                            withStyle(
-                                SpanStyle(
-                                    color = if (lit) Color.White else Color.White.copy(alpha = 0.35f)
-                                )
-                            ) {
-                                append(word.text)
-                            }
-                        }
-                    }
-                }
-                Text(
-                    text = annotated,
-                    style = textStyle,
-                    modifier = Modifier.fillMaxWidth()
+                // Kelime zaman damgası varsa her kelime kendi yay animasyonuyla
+                // yanar; sıradaki kelimeler soluk kalır.
+                KaraokeWords(
+                    words = words,
+                    positionProvider = positionProvider,
+                    textStyle = textStyle
                 )
             } else {
                 Text(
@@ -346,9 +391,14 @@ private fun MetrolistLyricLine(
                 )
             }
             // Romanizasyon ve çeviri, ana satırın altında küçük yazıyla görünür.
-            if (showRomanization && !line.romanization.isNullOrBlank()) {
+            // Açılıp kapanırken yumuşakça belirir.
+            AnimatedVisibility(
+                visible = showRomanization && !line.romanization.isNullOrBlank(),
+                enter = fadeIn() + slideInVertically { it / 3 },
+                exit = fadeOut()
+            ) {
                 Text(
-                    text = line.romanization,
+                    text = line.romanization.orEmpty(),
                     color = Color.White.copy(alpha = 0.72f),
                     fontSize = (textSizeSp * 0.55f).sp,
                     fontWeight = FontWeight.Medium,
@@ -356,9 +406,13 @@ private fun MetrolistLyricLine(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-            if (showTranslation && !line.translation.isNullOrBlank()) {
+            AnimatedVisibility(
+                visible = showTranslation && !line.translation.isNullOrBlank(),
+                enter = fadeIn() + slideInVertically { it / 3 },
+                exit = fadeOut()
+            ) {
                 Text(
-                    text = line.translation,
+                    text = line.translation.orEmpty(),
                     color = Color.White.copy(alpha = 0.72f),
                     fontSize = (textSizeSp * 0.55f).sp,
                     fontWeight = FontWeight.Medium,

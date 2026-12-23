@@ -1,6 +1,6 @@
 {
-  "versionCode": 55,
-  "versionName": "3.9.43",
+  "versionCode": 56,
+  "versionName": "3.9.44",
   "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox.apk",
-  "changelog": "BeatBox 3.9.43\n• Oynatıcı kapağına parallax eklendi: cihazı eğdikçe kapak hafifçe döner\n• Oynatıcı arka planındaki aurora renkleri artık yavaşça hareket eder\n• Hareket azaltma veya performans modu açıkken bu efektler kapalı kalır"
+  "changelog": "BeatBox 3.9.44\n• Oynatıcı yeni düzene geçti: üst bar, büyük kapak, şarkı bilgisi, dalga formu, yüzen kontrol dock'u ve ikincil aksiyonlar\n• Araçlar artık \"⋯\" sayfasında: EQ, uyku zamanlayıcı, ses, hız ve diğer araçlar tek yerde\n• EQ ve uyku zamanlayıcı için kompakt kartlar eklendi: canlı spektrum ve hızlı dakika seçimi\n• Şarkı sözlerinde kelimeler yay animasyonuyla yanıyor; satır merkezleme yumuşatıldı, çeviri yumuşak açılıyor"
 }
