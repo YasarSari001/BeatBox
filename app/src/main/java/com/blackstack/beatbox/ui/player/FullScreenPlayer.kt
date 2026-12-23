@@ -600,6 +600,7 @@ fun FullScreenPlayer(
                 repeatMode = repeatMode,
                 onShuffle = onShuffle,
                 onRepeat = onRepeat,
+                visualizerState = visualizerState,
                 // Sıra düğmesi oynatıcının sıra listesini açar.
                 onOpenQueue = { showQueueSheet = true }
             )
@@ -620,11 +621,14 @@ fun FullScreenPlayer(
         }
 
         if (showQueueSheet) {
-            // Sıra listesi: tutamaçtan sürükleyip bırakınca şarkı yeni yerine taşınır.
+            // Sıra listesi: tutamaçtan sürüklerken diğer satırlar boşluk açar,
+            // bırakınca şarkı hedef konuma taşınır.
             val queueListState = rememberLazyListState()
             var queueDragIndex by remember { mutableStateOf<Int?>(null) }
             var queueDragOffset by remember { mutableFloatStateOf(0f) }
             var queueDragTarget by remember { mutableIntStateOf(-1) }
+            // Sürüklenen satırın yüksekliği; diğer satırları kaydırma miktarı.
+            var queueDragStep by remember { mutableFloatStateOf(0f) }
             val queueHaptic = rememberNavigationHaptic()
             ModalBottomSheet(
                 onDismissRequest = { showQueueSheet = false },
@@ -659,11 +663,23 @@ fun FullScreenPlayer(
                                     .fillMaxWidth()
                                     .zIndex(if (dragging) 1f else 0f)
                                     .graphicsLayer {
-                                        if (dragging) {
-                                            translationY = queueDragOffset
-                                            scaleX = 1.02f
-                                            scaleY = 1.02f
+                                        // Canlı sıralama önizlemesi: sürüklenen satır parmağı
+                                        // izler, aradaki satırlar hedefe doğru bir satır
+                                        // kayar. Liste ancak bırakınca gerçekten değişir.
+                                        val dragIndex = queueDragIndex
+                                        val target = queueDragTarget
+                                        translationY = when {
+                                            dragIndex == null -> 0f
+                                            dragIndex == index -> queueDragOffset
+                                            dragIndex < target && index in (dragIndex + 1)..target ->
+                                                -queueDragStep
+                                            dragIndex > target && index in target until dragIndex ->
+                                                queueDragStep
+                                            else -> 0f
                                         }
+                                        val dragScale = if (dragging) 1.02f else 1f
+                                        scaleX = dragScale
+                                        scaleY = dragScale
                                     }
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(
@@ -692,6 +708,7 @@ fun FullScreenPlayer(
                                                         queueDragIndex = index
                                                         queueDragOffset = 0f
                                                         queueDragTarget = index
+                                                        queueDragStep = 0f
                                                     },
                                                     onDrag = { change, amount ->
                                                         change.consume()
@@ -700,6 +717,9 @@ fun FullScreenPlayer(
                                                         val dragged = info.visibleItemsInfo
                                                             .firstOrNull { it.index == queueDragIndex }
                                                             ?: return@detectDragGestures
+                                                        if (queueDragStep <= 0f) {
+                                                            queueDragStep = dragged.size.toFloat()
+                                                        }
                                                         // Sürüklenen satırın görsel merkezine
                                                         // denk gelen satır hedef konumdur.
                                                         val centerY = dragged.offset + dragged.size / 2f +
@@ -718,16 +738,15 @@ fun FullScreenPlayer(
                                                         queueDragIndex = null
                                                         queueDragOffset = 0f
                                                         queueDragTarget = -1
-                                                        val applyChange = onQueueChange
-                                                        if (applyChange != null && from != null &&
-                                                            to >= 0 && from != to &&
+                                                        queueDragStep = 0f
+                                                        if (from != null && to >= 0 && from != to &&
                                                             from in currentPlaylist.indices &&
                                                             to in currentPlaylist.indices
                                                         ) {
                                                             val list = currentPlaylist.toMutableList()
                                                             val item = list.removeAt(from)
                                                             list.add(to, item)
-                                                            applyChange(list)
+                                                            onQueueChange(list)
                                                             queueHaptic()
                                                         }
                                                     },
@@ -735,6 +754,7 @@ fun FullScreenPlayer(
                                                         queueDragIndex = null
                                                         queueDragOffset = 0f
                                                         queueDragTarget = -1
+                                                        queueDragStep = 0f
                                                     }
                                                 )
                                             },
@@ -961,64 +981,6 @@ fun FullScreenPlayer(
 
 private fun trackDurationOf(durationMs: Long): Float =
     durationMs.toFloat().takeIf { it > 0f } ?: 1f
-
-/**
- * Waveform ve süre satırı.
- *
- * Oynatma konumu yalnızca burada okunur; saniyede birkaç kez güncellenen
- * konum, oynatıcının tüm ağacını değil yalnızca bu bölümü geçersiz kılar.
- */
-@Composable
-private fun PlayerSeekSection(
-    positionProvider: () -> Float,
-    durationMs: Long,
-    audioKey: Long,
-    isPlaying: Boolean,
-    visualizerState: VisualizerState,
-    contentDescription: String,
-    onScrubStart: () -> Unit,
-    onScrub: (Float) -> Unit,
-    onScrubFinished: (Float) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val pos = positionProvider()
-    val trackDuration = trackDurationOf(durationMs)
-    Column(modifier.fillMaxWidth()) {
-        WaveformSeekBar(
-            progress = (pos / trackDuration).coerceIn(0f, 1f),
-            durationMs = durationMs,
-            audioKey = audioKey,
-            isPlaying = isPlaying,
-            visualizerState = visualizerState,
-            contentDescription = contentDescription,
-            onScrub = { fraction ->
-                onScrubStart()
-                onScrub(fraction)
-            },
-            onScrubFinished = onScrubFinished,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = formatTime(pos.toLong()),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color.White.copy(alpha = 0.72f)
-            )
-            Text(
-                text = formatTime(durationMs),
-                fontSize = 11.sp,
-                color = Color.White.copy(alpha = 0.55f)
-            )
-        }
-    }
-}
 
 /**
  * Oynatıcı açılırken çevre birimlerin sırayla belirmesi için kademeli giriş.

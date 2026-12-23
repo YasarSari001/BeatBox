@@ -1,5 +1,4 @@
-BeatBox 3.9.41
-• Tam ekran oynatıcıda ilerleme çubuğu artık dalga formu; sürüklerken zaman balonu görünür
-• Kuyruk listesinde şarkıları tutamaçtan sürükleyip bırakarak sıralayın
-• Aşağı sürükleyerek kapatmada lastik bant direnci ve titreşim eklendi
-• Üst çubuktaki arama kısayolu kaldırıldı; arama kütüphane sekmesinde
+BeatBox 3.9.42
+• Kuyrukta sürüklerken satırlar canlı yer değiştirir; bırakınca şarkı yeni yerine taşınır
+• Şarkı sözleri ekranındaki mini oynatıcıda da dalga formu ilerleme çubuğu kullanılır
+• Küçük derleme uyarısı ve kullanılmayan ilerleme çubuğu kodu temizlendi

@@ -76,9 +76,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -94,6 +92,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.blackstack.beatbox.ui.components.AlbumArtCache
 import com.blackstack.beatbox.ui.components.AlbumArtImage
+import com.blackstack.beatbox.ui.components.VisualizerState
+import com.blackstack.beatbox.ui.components.formatTime
 import com.blackstack.beatbox.AudioFile
 import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.ui.theme.LocalReducedMotion
@@ -772,16 +772,19 @@ internal fun PlayerBottomBar(
 }
 
 /**
- * İlerleme çubuğu: kalın yuvarlak ray, küçük yuvarlak tutamak ve altta süreler.
- * Konum yalnızca bu satırda okunur; sık güncellenen konum oynatıcının tümünü
- * yeniden compose etmez.
+ * Dalga formu ilerleme çubuğu ve süre satırı.
+ *
+ * Oynatma konumu yalnızca burada okunur; saniyede birkaç kez güncellenen
+ * konum, oynatıcının tüm ağacını değil yalnızca bu bölümü geçersiz kılar.
+ * Tam ekran oynatıcı ve söz ekranı aynı bileşeni kullanır.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PlayerProgressRow(
+internal fun PlayerSeekSection(
     positionProvider: () -> Float,
     durationMs: Long,
     audioKey: Long,
+    isPlaying: Boolean,
+    visualizerState: VisualizerState,
     contentDescription: String,
     onScrubStart: () -> Unit,
     onScrub: (Float) -> Unit,
@@ -789,58 +792,21 @@ internal fun PlayerProgressRow(
     modifier: Modifier = Modifier
 ) {
     val pos = positionProvider()
-    val safeDuration = durationMs.toFloat().takeIf { it > 0f } ?: 1f
-    val primary = MaterialTheme.colorScheme.primary
-    val fraction = (pos / safeDuration).coerceIn(0f, 1f)
+    val trackDuration = durationMs.toFloat().takeIf { it > 0f } ?: 1f
     Column(modifier.fillMaxWidth()) {
-        Slider(
-            value = fraction,
-            onValueChange = { value ->
+        WaveformSeekBar(
+            progress = (pos / trackDuration).coerceIn(0f, 1f),
+            durationMs = durationMs,
+            audioKey = audioKey,
+            isPlaying = isPlaying,
+            visualizerState = visualizerState,
+            contentDescription = contentDescription,
+            onScrub = { fraction ->
                 onScrubStart()
-                onScrub(value.coerceIn(0f, 1f))
+                onScrub(fraction)
             },
-            onValueChangeFinished = {
-                onScrubFinished((pos / safeDuration).coerceIn(0f, 1f))
-            },
-            valueRange = 0f..1f,
-            colors = SliderDefaults.colors(
-                thumbColor = primary,
-                activeTrackColor = primary,
-                inactiveTrackColor = Color.White.copy(alpha = 0.22f)
-            ),
-            thumb = {
-                Box(
-                    Modifier
-                        .size(14.dp)
-                        .clip(CircleShape)
-                        .background(primary)
-                )
-            },
-            track = { sliderState ->
-                val value = sliderState.value.coerceIn(0f, 1f)
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(10.dp)
-                        .drawBehind {
-                            val radius = CornerRadius(size.height / 2f)
-                            drawRoundRect(
-                                color = Color.White.copy(alpha = 0.22f),
-                                cornerRadius = radius
-                            )
-                            if (value > 0f) {
-                                drawRoundRect(
-                                    color = primary,
-                                    size = Size(size.width * value, size.height),
-                                    cornerRadius = radius
-                                )
-                            }
-                        }
-                )
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .semantics { this.contentDescription = contentDescription }
+            onScrubFinished = onScrubFinished,
+            modifier = Modifier.fillMaxWidth()
         )
         Row(
             modifier = Modifier
@@ -850,16 +816,15 @@ internal fun PlayerProgressRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = com.blackstack.beatbox.ui.components.formatTime(pos.toLong()),
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.White.copy(alpha = 0.92f)
+                text = formatTime(pos.toLong()),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                color = Color.White.copy(alpha = 0.72f)
             )
             Text(
-                text = com.blackstack.beatbox.ui.components.formatTime(durationMs),
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.White.copy(alpha = 0.92f)
+                text = formatTime(durationMs),
+                fontSize = 11.sp,
+                color = Color.White.copy(alpha = 0.55f)
             )
         }
     }

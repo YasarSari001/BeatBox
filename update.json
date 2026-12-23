@@ -1,6 +1,6 @@
 {
-  "versionCode": 53,
-  "versionName": "3.9.41",
+  "versionCode": 54,
+  "versionName": "3.9.42",
   "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox.apk",
-  "changelog": "BeatBox 3.9.41\n• Tam ekran oynatıcıda ilerleme çubuğu artık dalga formu; sürüklerken zaman balonu görünür\n• Kuyruk listesinde şarkıları tutamaçtan sürükleyip bırakarak sıralayın\n• Aşağı sürükleyerek kapatmada lastik bant direnci ve titreşim eklendi\n• Üst çubuktaki arama kısayolu kaldırıldı; arama kütüphane sekmesinde"
+  "changelog": "BeatBox 3.9.42\n• Kuyrukta sürüklerken satırlar canlı yer değiştirir; bırakınca şarkı yeni yerine taşınır\n• Şarkı sözleri ekranındaki mini oynatıcıda da dalga formu ilerleme çubuğu kullanılır\n• Küçük derleme uyarısı ve kullanılmayan ilerleme çubuğu kodu temizlendi"
 }

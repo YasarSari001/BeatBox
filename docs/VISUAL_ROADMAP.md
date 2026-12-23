@@ -345,6 +345,8 @@ Kurallar:
 > 3.9.41: Waveform seek bar ana oynatıcıya bağlandı, kuyrukta sürükle-bırak
 > sıralama ve aşağı sürüklemede lastik bant + haptik eklendi. Bu üç iş cihazda
 > denenmedi; cihaz/emülatör olmadığı için sürükleme hissi ve 60 fps doğrulanmadı.
+> 3.9.42: Kuyrukta sürüklerken canlı sıralama önizlemesi eklendi; dalga formu
+> çubuğu söz ekranındaki satır içi oynatıcıda da kullanılıyor.
 
 **Kabul kriterleri:**
 - Morph 60 fps; geri kapanışta kapak doğru konuma dönüyor.

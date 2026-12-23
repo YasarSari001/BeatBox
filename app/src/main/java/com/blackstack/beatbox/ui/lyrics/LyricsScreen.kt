@@ -82,9 +82,10 @@ import com.blackstack.beatbox.ui.player.PlayerBackdrop
 import com.blackstack.beatbox.ui.player.PlayerBottomBar
 import com.blackstack.beatbox.ui.player.MetrolistLyrics
 import com.blackstack.beatbox.ui.player.PlayerPrimaryControls
-import com.blackstack.beatbox.ui.player.PlayerProgressRow
+import com.blackstack.beatbox.ui.player.PlayerSeekSection
 import com.blackstack.beatbox.ui.player.PlayerSquareButton
 import com.blackstack.beatbox.ui.player.PlayerTrackRow
+import com.blackstack.beatbox.ui.components.VisualizerState
 
 /**
  * Aurora Glass şarkı sözleri ekranı.
@@ -118,9 +119,13 @@ fun LyricsScreen(
     repeatMode: Int = 0,
     onShuffle: (() -> Unit)? = null,
     onRepeat: (() -> Unit)? = null,
+    /** Dalga formu çubuğunu canlı genlikle besler; verilmezse boş veri kullanılır. */
+    visualizerState: VisualizerState? = null,
     /** Sıra düğmesi: verilirse sıra listesini açar. */
     onOpenQueue: (() -> Unit)? = null
 ) {
+    val fallbackVisualizer = remember { VisualizerState() }
+    val vizState = visualizerState ?: fallbackVisualizer
     val lyricsState by viewModel.lyricsState.collectAsState()
     val currentLineIndex by viewModel.currentLineIndex.collectAsState()
     // Konum yalnızca aktif satırda okunur; 100 ms'lik güncellemeler tüm
@@ -287,11 +292,13 @@ fun LyricsScreen(
 
                     Spacer(Modifier.height(8.dp))
 
-                    // İlerleme çubuğu ve süreler.
-                    PlayerProgressRow(
+                    // Dalga formu ilerleme çubuğu ve süreler.
+                    PlayerSeekSection(
                         positionProvider = { (scrubMs ?: currentPositionMs).toFloat() },
                         durationMs = durationMs,
                         audioKey = audio.id,
+                        isPlaying = isPlaying,
+                        visualizerState = vizState,
                         contentDescription = strings.get("seek_position"),
                         onScrubStart = {},
                         onScrub = { fraction ->
