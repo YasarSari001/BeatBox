@@ -1,6 +1,6 @@
 {
-  "versionCode": 54,
-  "versionName": "3.9.42",
+  "versionCode": 55,
+  "versionName": "3.9.43",
   "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox.apk",
-  "changelog": "BeatBox 3.9.42\n• Kuyrukta sürüklerken satırlar canlı yer değiştirir; bırakınca şarkı yeni yerine taşınır\n• Şarkı sözleri ekranındaki mini oynatıcıda da dalga formu ilerleme çubuğu kullanılır\n• Küçük derleme uyarısı ve kullanılmayan ilerleme çubuğu kodu temizlendi"
+  "changelog": "BeatBox 3.9.43\n• Oynatıcı kapağına parallax eklendi: cihazı eğdikçe kapak hafifçe döner\n• Oynatıcı arka planındaki aurora renkleri artık yavaşça hareket eder\n• Hareket azaltma veya performans modu açıkken bu efektler kapalı kalır"
 }

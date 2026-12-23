@@ -11,8 +11,13 @@
 package com.blackstack.beatbox.ui.player
 
 import android.os.Build
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -144,22 +149,49 @@ internal fun PlayerBackdrop(audio: AudioFile, modifier: Modifier = Modifier) {
                     .then(if (useBlur) Modifier.blur(90.dp) else Modifier)
             )
         }
+        // Aurora ışıkları çok yavaşça süzülür. Hareket azaltma veya
+        // performans modu açıkken ışıklar sabit kalır.
+        val reducedMotion = LocalReducedMotion.current
+        val animateAurora = !reducedMotion && !performanceMode
+        val auroraPhase = if (animateAurora) {
+            val transition = rememberInfiniteTransition(label = "aurora_drift")
+            transition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 14000, easing = LinearEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "aurora_phase"
+            )
+        } else {
+            remember { mutableStateOf(0f) }
+        }
         Box(
             Modifier
                 .fillMaxSize()
                 .drawBehind {
+                    // Faz yalnızca çizim aşamasında okunur; her karede
+                    // recomposition olmaz, sadece bu katman yeniden çizilir.
+                    val drift = auroraPhase.value
                     drawRect(
                         Brush.radialGradient(
                             colors = listOf(primary.copy(alpha = 0.32f), Color.Transparent),
-                            center = Offset(size.width * 0.5f, size.height * 0.2f),
-                            radius = size.width
+                            center = Offset(
+                                size.width * (0.5f + 0.10f * drift),
+                                size.height * (0.2f + 0.06f * drift)
+                            ),
+                            radius = size.width * (1f - 0.08f * drift)
                         )
                     )
                     drawRect(
                         Brush.radialGradient(
-                            colors = listOf(secondary.copy(alpha = 0.12f), Color.Transparent),
-                            center = Offset(size.width * 0.1f, size.height * 0.8f),
-                            radius = size.width * 0.9f
+                            colors = listOf(secondary.copy(alpha = 0.16f), Color.Transparent),
+                            center = Offset(
+                                size.width * (0.1f + 0.14f * (1f - drift)),
+                                size.height * (0.8f - 0.08f * drift)
+                            ),
+                            radius = size.width * (0.9f + 0.1f * drift)
                         )
                     )
                     drawRect(

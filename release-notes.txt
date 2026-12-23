@@ -1,4 +1,4 @@
-BeatBox 3.9.42
-• Kuyrukta sürüklerken satırlar canlı yer değiştirir; bırakınca şarkı yeni yerine taşınır
-• Şarkı sözleri ekranındaki mini oynatıcıda da dalga formu ilerleme çubuğu kullanılır
-• Küçük derleme uyarısı ve kullanılmayan ilerleme çubuğu kodu temizlendi
+BeatBox 3.9.43
+• Oynatıcı kapağına parallax eklendi: cihazı eğdikçe kapak hafifçe döner
+• Oynatıcı arka planındaki aurora renkleri artık yavaşça hareket eder
+• Hareket azaltma veya performans modu açıkken bu efektler kapalı kalır

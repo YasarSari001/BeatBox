@@ -337,7 +337,7 @@ Kurallar:
 - [ ] Yeni 3 bölgeli player düzeni; araçları “⋯” sayfasına taşı.
 - [x] Waveform seek bar; dokununca genişleme, sürüklerken zaman balonu. (3.9.41)
 - [x] Aşağı sürükle kapat + lastik bant + haptik. (3.9.41)
-- [ ] Arka planda aurora, kapakta parallax.
+- [x] Arka planda aurora, kapakta parallax. (3.9.43)
 - [x] Kuyruk sheet’i: sürükle-bırak, “şimdi çalıyor” vurgusu. (3.9.41)
 - [ ] Şarkı sözleri: kelime spring’i, satır merkezleme yumuşatma, çeviri toggle’ı.
 - [ ] Uyku zamanlayıcı ve EQ için kompakt, görsel araç kartları.
@@ -347,6 +347,9 @@ Kurallar:
 > denenmedi; cihaz/emülatör olmadığı için sürükleme hissi ve 60 fps doğrulanmadı.
 > 3.9.42: Kuyrukta sürüklerken canlı sıralama önizlemesi eklendi; dalga formu
 > çubuğu söz ekranındaki satır içi oynatıcıda da kullanılıyor.
+> 3.9.43: Oynatıcı arka planındaki aurora ışıkları yavaşça hareket ediyor;
+> kapak, cihaz eğildikçe hafifçe dönüyor (parallax). İki efekt cihazda
+> görülmedi; sensör davranışı ve akıcılık cihazda kontrol edilmeli.
 
 **Kabul kriterleri:**
 - Morph 60 fps; geri kapanışta kapak doğru konuma dönüyor.

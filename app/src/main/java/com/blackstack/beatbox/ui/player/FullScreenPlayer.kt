@@ -12,7 +12,12 @@ package com.blackstack.beatbox.ui.player
 import com.blackstack.beatbox.*
 import android.content.Context
 import android.content.Intent
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.media.AudioManager
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
@@ -1084,6 +1089,61 @@ private fun PlayerArtwork(
             animate(dismissDrag, 0f) { value, _ -> dismissDrag = value }
         }
     }
+
+    // ── Kapak parallax'ı ──────────────────────────────────────────────────
+    // Cihaz eğildikçe kapak az miktarda döner; kapağa derinlik hissi verir.
+    // Değerler yalnızca çizim aşamasında okunur, recomposition olmaz.
+    // Hareket azaltma veya performans modu açıkken kapak sabit kalır.
+    val context = LocalContext.current
+    val reducedMotion = LocalReducedMotion.current
+    val performanceMode = rememberPerformanceMode()
+    val sensorManager = remember(context) {
+        context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+    }
+    var coverTiltX by remember { mutableFloatStateOf(0f) }
+    var coverTiltY by remember { mutableFloatStateOf(0f) }
+    DisposableEffect(sensorManager, reducedMotion, performanceMode) {
+        val sensor = if (sensorManager != null && !reducedMotion && !performanceMode) {
+            sensorManager.getDefaultSensor(Sensor.TYPE_GRAVITY)
+                ?: sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        } else {
+            null
+        }
+        if (sensor == null || sensorManager == null) {
+            coverTiltX = 0f
+            coverTiltY = 0f
+            onDispose { }
+        } else {
+            // Yumuşatılmış eğim: ani sıçramalar kapakta titremeye yol açmasın.
+            var smoothX = coverTiltX
+            var smoothY = coverTiltY
+            var lastUpdate = 0L
+            val listener = object : SensorEventListener {
+                override fun onSensorChanged(event: SensorEvent) {
+                    val gx = event.values[0] / SensorManager.GRAVITY_EARTH
+                    val gy = event.values[1] / SensorManager.GRAVITY_EARTH
+                    smoothX = smoothX * 0.82f + (gy / 0.7f).coerceIn(-1f, 1f) * 0.18f
+                    smoothY = smoothY * 0.82f + (gx / 0.7f).coerceIn(-1f, 1f) * 0.18f
+                    val now = SystemClock.uptimeMillis()
+                    if (now - lastUpdate >= 80L) {
+                        lastUpdate = now
+                        // Küçük değişimleri yok say: cihaz sabitken çizim durur.
+                        if (abs(smoothX - coverTiltX) > 0.02f) coverTiltX = smoothX
+                        if (abs(smoothY - coverTiltY) > 0.02f) coverTiltY = smoothY
+                    }
+                }
+
+                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+            }
+            sensorManager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+            onDispose {
+                sensorManager.unregisterListener(listener)
+                coverTiltX = 0f
+                coverTiltY = 0f
+            }
+        }
+    }
+
     val shape = RoundedCornerShape(26.dp)
     Box(
         modifier = modifier
@@ -1097,6 +1157,11 @@ private fun PlayerArtwork(
                 val dragScale = 1f - 0.06f * progress
                 scaleX = dragScale
                 scaleY = dragScale
+                // Parallax: en fazla 5-6 derece dönüş, hafif kayma.
+                rotationX = -coverTiltX * 5f
+                rotationY = coverTiltY * 6f
+                translationX = coverTiltY * 6.dp.toPx()
+                cameraDistance = 16f * density
             }
             .pointerInput(audio.id) {
                 detectDragGestures(
