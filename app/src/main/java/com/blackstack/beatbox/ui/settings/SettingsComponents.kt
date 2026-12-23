@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.blackstack.beatbox.Strings
+import com.blackstack.beatbox.ui.components.rememberNavigationHaptic
 import com.blackstack.beatbox.ui.theme.ThemeMode
 
 /** Metrolist tarzı, yuvarlatılmış ayar grubu kartı. */
@@ -94,10 +95,14 @@ fun SettingsActionRow(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
+    val tapHaptic = rememberNavigationHaptic()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled) {
+                tapHaptic()
+                onClick()
+            }
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -157,10 +162,14 @@ fun SettingsToggleRow(
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val tapHaptic = rememberNavigationHaptic()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .clickable(enabled = enabled) {
+                tapHaptic()
+                onCheckedChange(!checked)
+            }
             .padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -230,10 +239,14 @@ fun SettingsSelectRow(
     switchChecked: Boolean? = null,
     onSwitchChange: ((Boolean) -> Unit)? = null,
 ) {
+    val tapHaptic = rememberNavigationHaptic()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable {
+                tapHaptic()
+                onClick()
+            }
             .padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -286,6 +299,7 @@ fun SettingsChoiceDialog(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val tapHaptic = rememberNavigationHaptic()
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
@@ -302,7 +316,10 @@ fun SettingsChoiceDialog(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onSelect(choice.id) },
+                            .clickable {
+                                tapHaptic()
+                                onSelect(choice.id)
+                            },
                         shape = RoundedCornerShape(16.dp),
                         color = if (selected) {
                             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)

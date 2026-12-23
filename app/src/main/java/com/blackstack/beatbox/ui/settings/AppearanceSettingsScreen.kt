@@ -7,10 +7,12 @@
 
 package com.blackstack.beatbox.ui.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +59,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalFocusManager
@@ -64,7 +68,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.blackstack.beatbox.Strings
+import com.blackstack.beatbox.ui.components.pressSpring
+import com.blackstack.beatbox.ui.components.rememberNavigationHaptic
+import com.blackstack.beatbox.ui.theme.DefaultThemeSeedColor
 import com.blackstack.beatbox.ui.theme.HapticLevel
 import com.blackstack.beatbox.ui.theme.MotionBlurLevel
 import com.blackstack.beatbox.ui.theme.ThemeConfig
@@ -72,6 +80,7 @@ import com.blackstack.beatbox.ui.theme.ThemeMode
 import com.blackstack.beatbox.ui.theme.ThemePaletteStyle
 import com.blackstack.beatbox.ui.theme.ThemeSeedPresets
 import com.blackstack.beatbox.ui.theme.generateColorScheme
+import com.blackstack.beatbox.ui.theme.pureBlack
 
 /**
  * Metrolist tarzı "Görünüm" alt ekranı.
@@ -183,6 +192,14 @@ fun AppearanceSettingsScreen(
                             onClick = { showPaletteDialog = true },
                         )
                     }
+                }
+
+                item {
+                    ThemeStudioCard(
+                        strings = strings,
+                        themeConfig = themeConfig,
+                        onThemeConfigChange = onThemeConfigChange,
+                    )
                 }
 
                 if (!themeConfig.materialYou) {
@@ -593,6 +610,209 @@ private fun motionBlurLabel(strings: Strings, level: MotionBlurLevel): String = 
 private fun hapticLabel(strings: Strings, level: HapticLevel): String = when (level) {
     HapticLevel.LIGHT -> strings.get("haptic_light")
     HapticLevel.STRONG -> strings.get("haptic_strong")
+}
+
+/** Tema stüdyosundaki hazır görünümler. */
+private data class ThemeStudioPreset(
+    val key: String,
+    val config: ThemeConfig,
+    val previewSeed: Color,
+    val previewStyle: ThemePaletteStyle,
+    val labelKey: String,
+)
+
+private val ThemeStudioPresets = listOf(
+    ThemeStudioPreset(
+        key = "aurora",
+        config = ThemeConfig(),
+        previewSeed = DefaultThemeSeedColor,
+        previewStyle = ThemePaletteStyle.TONAL_SPOT,
+        labelKey = "theme_preset_aurora",
+    ),
+    ThemeStudioPreset(
+        key = "amoled",
+        config = ThemeConfig(
+            mode = ThemeMode.PURE_BLACK,
+            materialYou = false,
+            dynamicTheme = false,
+            selectedThemeColor = Color(0xFF6750A4),
+        ),
+        previewSeed = Color(0xFF6750A4),
+        previewStyle = ThemePaletteStyle.TONAL_SPOT,
+        labelKey = "theme_preset_amoled",
+    ),
+    ThemeStudioPreset(
+        key = "neon",
+        config = ThemeConfig(
+            mode = ThemeMode.DARK,
+            materialYou = false,
+            dynamicTheme = false,
+            selectedThemeColor = Color(0xFF00F5D4),
+            paletteStyle = ThemePaletteStyle.VIBRANT,
+        ),
+        previewSeed = Color(0xFF00F5D4),
+        previewStyle = ThemePaletteStyle.VIBRANT,
+        labelKey = "theme_preset_neon",
+    ),
+    ThemeStudioPreset(
+        key = "rose",
+        config = ThemeConfig(
+            mode = ThemeMode.DARK,
+            materialYou = false,
+            dynamicTheme = false,
+            selectedThemeColor = Color(0xFFF2CC8F),
+            paletteStyle = ThemePaletteStyle.EXPRESSIVE,
+        ),
+        previewSeed = Color(0xFFF2CC8F),
+        previewStyle = ThemePaletteStyle.EXPRESSIVE,
+        labelKey = "theme_preset_rose",
+    ),
+)
+
+private fun isThemePresetSelected(preset: ThemeStudioPreset, config: ThemeConfig): Boolean = when (preset.key) {
+    "aurora" -> config.materialYou && config.dynamicTheme
+    "amoled" -> config.mode == ThemeMode.PURE_BLACK && !config.materialYou &&
+        config.selectedThemeColor.toHexRgb() == "6750A4"
+    "neon" -> !config.materialYou && config.selectedThemeColor.toHexRgb() == "00F5D4"
+    "rose" -> !config.materialYou && config.selectedThemeColor.toHexRgb() == "F2CC8F"
+    else -> false
+}
+
+/** Canlı mini önizlemeli tema seçim kartları. */
+@Composable
+private fun ThemeStudioCard(
+    strings: Strings,
+    themeConfig: ThemeConfig,
+    onThemeConfigChange: (ThemeConfig) -> Unit,
+) {
+    SettingsGroupCard(title = strings.get("theme_studio")) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Text(
+                text = strings.get("theme_studio_desc"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(14.dp))
+            ThemeStudioPresets.chunked(2).forEach { rowPresets ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    rowPresets.forEach { preset ->
+                        ThemeStudioPresetCard(
+                            preset = preset,
+                            selected = isThemePresetSelected(preset, themeConfig),
+                            label = strings.get(preset.labelKey),
+                            onSelect = { onThemeConfigChange(preset.config) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeStudioPresetCard(
+    preset: ThemeStudioPreset,
+    selected: Boolean,
+    label: String,
+    onSelect: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val tapHaptic = rememberNavigationHaptic()
+    val scheme = remember(preset) {
+        val base = generateColorScheme(preset.previewSeed, darkTheme = true, paletteStyle = preset.previewStyle)
+        if (preset.key == "amoled") base.pureBlack() else base
+    }
+    val shape = RoundedCornerShape(18.dp)
+    Surface(
+        modifier = modifier
+            .pressSpring(interaction, 0.96f)
+            .clip(shape)
+            .clickable(interactionSource = interaction, indication = null) {
+                tapHaptic()
+                onSelect()
+            },
+        shape = shape,
+        color = scheme.surfaceContainer,
+        border = BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+            },
+        ),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(8.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(62.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(scheme.background, scheme.surfaceContainerHigh)
+                        )
+                    ),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 10.dp)
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.linearGradient(listOf(scheme.primary, scheme.secondary))
+                        ),
+                )
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 10.dp),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    listOf(14, 25, 18, 31).forEachIndexed { index, barHeight ->
+                        Box(
+                            modifier = Modifier
+                                .width(4.dp)
+                                .height(barHeight.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(if (index % 2 == 0) scheme.primary else scheme.tertiary),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = label,
+                    modifier = Modifier.weight(1f),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+                if (selected) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+    }
 }
 
 private fun Color.toHexRgb(): String {

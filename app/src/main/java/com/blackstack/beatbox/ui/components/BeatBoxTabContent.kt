@@ -13,6 +13,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.blackstack.beatbox.ui.theme.BeatBoxMotion
@@ -180,7 +183,16 @@ fun BeatBoxTabContent(
                     currentAudioId = currentAudio?.id,
                     isPlaying = isPlaying,
                     favoriteIds = favoriteIds,
-                    onFavClick = { a -> player.toggleFavorite(a.id); onFavoriteIdsChange(player.getFavorites()) },
+                    onFavClick = { a ->
+                        player.toggleFavorite(a.id)
+                        val favorites = player.getFavorites()
+                        onFavoriteIdsChange(favorites)
+                        val nowFavorite = favorites.contains(a.id.toString())
+                        overlays.showToast(
+                            strings.get(if (nowFavorite) "add_to_favorites" else "remove_from_favorites"),
+                            if (nowFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder
+                        )
+                    },
                     onAddFavorites = { songs ->
                         val current = player.getFavorites()
                         songs

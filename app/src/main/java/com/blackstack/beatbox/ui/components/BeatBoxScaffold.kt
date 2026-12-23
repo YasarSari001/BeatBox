@@ -358,6 +358,7 @@ fun BeatBoxScaffold(
                                 player.isSleepTimerRunning = false
                                 player.sleepTimerMinutes = 0
                                 player.sleepTimerSeconds = 0
+                                player.sleepTimerTotalSeconds = 0
                             },
                             modifier = Modifier
                                 .size(32.dp)

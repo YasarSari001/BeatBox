@@ -88,6 +88,7 @@ import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.ui.components.EmptyArtKind
 import com.blackstack.beatbox.ui.components.EmptyStateArt
 import com.blackstack.beatbox.ui.components.formatTime
+import com.blackstack.beatbox.ui.components.rememberNavigationHaptic
 import com.blackstack.beatbox.ui.theme.BeatBoxMotion
 import com.blackstack.beatbox.ui.theme.LocalReducedMotion
 import com.blackstack.beatbox.ui.theme.rememberPerformanceMode
@@ -327,6 +328,7 @@ private fun HomeTopSongCard(
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val tapHaptic = rememberNavigationHaptic()
     val pressed by interaction.collectIsPressedAsState()
     val reducedMotion = LocalReducedMotion.current
     val scale by animateFloatAsState(
@@ -356,7 +358,10 @@ private fun HomeTopSongCard(
             .clickable(
                 interactionSource = interaction,
                 indication = null,
-                onClick = onClick
+                onClick = {
+                    tapHaptic()
+                    onClick()
+                }
             )
             .padding(8.dp)
     ) {
@@ -463,6 +468,7 @@ private fun HomeAlbumCard(
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val tapHaptic = rememberNavigationHaptic()
     val pressed by interaction.collectIsPressedAsState()
     val reducedMotion = LocalReducedMotion.current
     val scale by animateFloatAsState(
@@ -491,7 +497,10 @@ private fun HomeAlbumCard(
             .clickable(
                 interactionSource = interaction,
                 indication = null,
-                onClick = onClick
+                onClick = {
+                    tapHaptic()
+                    onClick()
+                }
             )
     ) {
         Box(
@@ -578,6 +587,7 @@ internal fun HomeResumeCard(
 ) {
     val song = point.song
     val interaction = remember { MutableInteractionSource() }
+    val tapHaptic = rememberNavigationHaptic()
     val pressed by interaction.collectIsPressedAsState()
     val reducedMotion = LocalReducedMotion.current
     val performanceMode = rememberPerformanceMode()
@@ -793,6 +803,7 @@ private fun HomeWideSongCard(
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val tapHaptic = rememberNavigationHaptic()
     val pressed by interaction.collectIsPressedAsState()
     val reducedMotion = LocalReducedMotion.current
     val scale by animateFloatAsState(
@@ -824,7 +835,10 @@ private fun HomeWideSongCard(
             .clickable(
                 interactionSource = interaction,
                 indication = null,
-                onClick = onClick
+                onClick = {
+                    tapHaptic()
+                    onClick()
+                }
             )
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -910,6 +924,7 @@ private fun HomeAddedCard(
     modifier: Modifier = Modifier
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val tapHaptic = rememberNavigationHaptic()
     val pressed by interaction.collectIsPressedAsState()
     val reducedMotion = LocalReducedMotion.current
     val scale by animateFloatAsState(
@@ -940,7 +955,10 @@ private fun HomeAddedCard(
             .clickable(
                 interactionSource = interaction,
                 indication = null,
-                onClick = onClick
+                onClick = {
+                    tapHaptic()
+                    onClick()
+                }
             )
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1018,6 +1036,7 @@ private fun HomeArtistBubble(
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val tapHaptic = rememberNavigationHaptic()
     val pressed by interaction.collectIsPressedAsState()
     val reducedMotion = LocalReducedMotion.current
     val scale by animateFloatAsState(
@@ -1041,7 +1060,10 @@ private fun HomeArtistBubble(
             .clickable(
                 interactionSource = interaction,
                 indication = null,
-                onClick = onClick
+                onClick = {
+                    tapHaptic()
+                    onClick()
+                }
             )
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally

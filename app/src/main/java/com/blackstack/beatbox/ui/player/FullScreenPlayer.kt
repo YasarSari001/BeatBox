@@ -40,8 +40,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -75,6 +81,7 @@ import com.blackstack.beatbox.ui.lyrics.ShareCardLine
 import com.blackstack.beatbox.lyrics.LyricsViewModel
 import com.blackstack.beatbox.ui.components.VisualizerState
 import com.blackstack.beatbox.ui.components.formatTime
+import com.blackstack.beatbox.ui.components.pressSpring
 import com.blackstack.beatbox.ui.components.rememberNavigationHaptic
 import com.blackstack.beatbox.ui.theme.BeatBoxMotion
 import com.blackstack.beatbox.ui.theme.LocalReducedMotion
@@ -1021,15 +1028,18 @@ private fun PlayerToolsSheet(
                     isRunning = player.isSleepTimerRunning,
                     minutes = player.sleepTimerMinutes,
                     seconds = player.sleepTimerSeconds,
+                    totalSeconds = player.sleepTimerTotalSeconds,
                     onStart = { minutes ->
                         player.sleepTimerMinutes = minutes
                         player.sleepTimerSeconds = 0
+                        player.sleepTimerTotalSeconds = minutes * 60
                         player.isSleepTimerRunning = true
                     },
                     onStop = {
                         player.isSleepTimerRunning = false
                         player.sleepTimerMinutes = 0
                         player.sleepTimerSeconds = 0
+                        player.sleepTimerTotalSeconds = 0
                     },
                     onCustom = onOpenSleepTimer?.let {
                         {
@@ -1114,13 +1124,23 @@ private fun ToolCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(20.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val tapHaptic = rememberNavigationHaptic()
     Column(
         modifier = modifier
+            .then(if (onClick != null) Modifier.pressSpring(interaction, 0.97f) else Modifier)
             .clip(shape)
             .background(Color.White.copy(alpha = 0.07f))
             .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
             .then(
-                if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+                if (onClick != null) {
+                    Modifier.clickable(interactionSource = interaction, indication = null) {
+                        tapHaptic()
+                        onClick()
+                    }
+                } else {
+                    Modifier
+                }
             )
             .padding(12.dp),
         content = content
@@ -1160,28 +1180,35 @@ private fun EqToolCard(
             )
         }
         Spacer(Modifier.height(8.dp))
-        // Canlı spektrum: visualizer verisinden 12 çubuk.
+        // Canlı spektrum: visualizer verisinden yuvarlatılmış 16 çubuk.
         val waveform = visualizerState.waveform
-        Row(
+        val secondary = MaterialTheme.colorScheme.secondary
+        Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(30.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.Bottom
+                .height(34.dp)
         ) {
-            for (i in 0 until 12) {
+            val barCount = 16
+            val gap = 2.dp.toPx()
+            val barWidth = ((size.width - gap * (barCount - 1)) / barCount).coerceAtLeast(1f)
+            for (i in 0 until barCount) {
                 val value = if (waveform.isNotEmpty()) {
-                    val idx = (i * waveform.size / 12).coerceIn(0, waveform.size - 1)
+                    val idx = (i * waveform.size / barCount).coerceIn(0, waveform.size - 1)
                     waveform[idx].coerceIn(0.12f, 1f)
                 } else {
-                    0.2f
+                    0.22f
                 }
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight(value)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(primary.copy(alpha = 0.85f))
+                val barHeight = (size.height * value).coerceAtLeast(barWidth)
+                val left = i * (barWidth + gap)
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(primary, secondary.copy(alpha = 0.75f)),
+                        startY = size.height - barHeight,
+                        endY = size.height
+                    ),
+                    topLeft = Offset(left, size.height - barHeight),
+                    size = Size(barWidth, barHeight),
+                    cornerRadius = CornerRadius(barWidth / 2f)
                 )
             }
         }
@@ -1203,6 +1230,7 @@ private fun SleepToolCard(
     isRunning: Boolean,
     minutes: Int,
     seconds: Int,
+    totalSeconds: Int,
     onStart: (Int) -> Unit,
     onStop: () -> Unit,
     onCustom: (() -> Unit)?,
@@ -1229,19 +1257,67 @@ private fun SleepToolCard(
         }
         Spacer(Modifier.height(8.dp))
         if (isRunning) {
-            Text(
-                text = String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds),
-                color = primary,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(4.dp))
+            val remaining = minutes * 60 + seconds
+            val total = totalSeconds.coerceAtLeast(remaining).coerceAtLeast(1)
+            val fraction = (remaining.toFloat() / total).coerceIn(0f, 1f)
+            val secondary = MaterialTheme.colorScheme.secondary
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .size(88.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val stroke = 5.dp.toPx()
+                    val inset = stroke / 2f
+                    val arcSize = Size(size.width - stroke, size.height - stroke)
+                    drawArc(
+                        color = Color.White.copy(alpha = 0.12f),
+                        startAngle = -90f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = Offset(inset, inset),
+                        size = arcSize,
+                        style = Stroke(width = stroke, cap = StrokeCap.Round)
+                    )
+                    drawArc(
+                        brush = Brush.sweepGradient(
+                            colors = listOf(primary, secondary, primary)
+                        ),
+                        startAngle = -90f,
+                        sweepAngle = 360f * fraction,
+                        useCenter = false,
+                        topLeft = Offset(inset, inset),
+                        size = arcSize,
+                        style = Stroke(width = stroke, cap = StrokeCap.Round)
+                    )
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds),
+                        color = Color.White,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = strings.get("sleep_timer"),
+                        color = Color.White.copy(alpha = 0.55f),
+                        fontSize = 9.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
             Text(
                 text = strings.get("tools_sleep_stop"),
                 color = Color.White.copy(alpha = 0.78f),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color.White.copy(alpha = 0.10f))
                     .clickable(onClick = onStop)
@@ -1281,11 +1357,17 @@ private fun ToolActionRow(
     onClick: () -> Unit,
     trailing: String? = null
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val tapHaptic = rememberNavigationHaptic()
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .pressSpring(interaction, 0.98f)
             .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null) {
+                tapHaptic()
+                onClick()
+            }
             .padding(horizontal = 10.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

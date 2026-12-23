@@ -2,8 +2,10 @@ package com.blackstack.beatbox.ui.components
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.blackstack.beatbox.AudioFile
 import com.blackstack.beatbox.Playlist
 
@@ -30,6 +32,18 @@ class BeatBoxOverlayState {
     var showHistory by mutableStateOf(false)
     var showAuth by mutableStateOf(false)
     var showProfile by mutableStateOf(false)
+
+    /** Alt tarafta kısa süre görünen mikro bildirim. */
+    var toastMessage by mutableStateOf<String?>(null)
+    var toastIcon by mutableStateOf<ImageVector?>(null)
+    var toastId by mutableIntStateOf(0)
+
+    /** Küçük bir işlem sonrası mikro bildirim gösterir. */
+    fun showToast(message: String, icon: ImageVector? = null) {
+        toastMessage = message
+        toastIcon = icon
+        toastId++
+    }
 
     /**
      * Açık katmanları tek bir metinde toplar.

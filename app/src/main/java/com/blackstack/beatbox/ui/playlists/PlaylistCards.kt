@@ -53,6 +53,7 @@ import com.blackstack.beatbox.ui.components.EmptyArtKind
 import com.blackstack.beatbox.ui.components.EmptyStateArt
 import com.blackstack.beatbox.ui.components.PlaylistArtistCover
 import com.blackstack.beatbox.ui.components.PlaylistMosaicCover
+import com.blackstack.beatbox.ui.components.rememberNavigationHaptic
 import com.blackstack.beatbox.ui.theme.BeatBoxMotion
 import com.blackstack.beatbox.ui.theme.LocalReducedMotion
 
@@ -226,6 +227,7 @@ internal fun SmartFavoritesCard(
     val primary = MaterialTheme.colorScheme.primary
     val shape = RoundedCornerShape(24.dp)
     val interaction = remember { MutableInteractionSource() }
+    val tapHaptic = rememberNavigationHaptic()
     val pressed by interaction.collectIsPressedAsState()
     val reducedMotion = LocalReducedMotion.current
     val scale by animateFloatAsState(
@@ -262,7 +264,10 @@ internal fun SmartFavoritesCard(
             .clickable(
                 interactionSource = interaction,
                 indication = null,
-                onClick = onClick
+                onClick = {
+                    tapHaptic()
+                    onClick()
+                }
             )
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -341,6 +346,7 @@ internal fun SmartTopRatedCard(
     val primary = MaterialTheme.colorScheme.primary
     val shape = RoundedCornerShape(24.dp)
     val interaction = remember { MutableInteractionSource() }
+    val tapHaptic = rememberNavigationHaptic()
     val pressed by interaction.collectIsPressedAsState()
     val reducedMotion = LocalReducedMotion.current
     val scale by animateFloatAsState(
@@ -378,7 +384,10 @@ internal fun SmartTopRatedCard(
             .clickable(
                 interactionSource = interaction,
                 indication = null,
-                onClick = onClick
+                onClick = {
+                    tapHaptic()
+                    onClick()
+                }
             )
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -435,6 +444,7 @@ internal fun ArtistPlaylistCard(
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val tapHaptic = rememberNavigationHaptic()
     val pressed by interaction.collectIsPressedAsState()
     val reducedMotion = LocalReducedMotion.current
     val scale by animateFloatAsState(
@@ -455,7 +465,10 @@ internal fun ArtistPlaylistCard(
             .clickable(
                 interactionSource = interaction,
                 indication = null,
-                onClick = onClick
+                onClick = {
+                    tapHaptic()
+                    onClick()
+                }
             )
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -562,6 +575,7 @@ internal fun PlaylistCard(
     val shape = RoundedCornerShape(22.dp)
     val primary = MaterialTheme.colorScheme.primary
     val interaction = remember { MutableInteractionSource() }
+    val tapHaptic = rememberNavigationHaptic()
     val pressed by interaction.collectIsPressedAsState()
     val reducedMotion = LocalReducedMotion.current
     val scale by animateFloatAsState(
@@ -594,7 +608,10 @@ internal fun PlaylistCard(
             .clickable(
                 interactionSource = interaction,
                 indication = null,
-                onClick = onClick
+                onClick = {
+                    tapHaptic()
+                    onClick()
+                }
             )
             .padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically

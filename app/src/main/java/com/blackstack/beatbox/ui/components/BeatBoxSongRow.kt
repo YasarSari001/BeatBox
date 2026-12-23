@@ -98,6 +98,7 @@ fun BeatBoxSongRow(
     } ?: strings.get("unknown_artist")
     val shape = RoundedCornerShape(if (compact) 16.dp else 20.dp)
     val interaction = remember { MutableInteractionSource() }
+    val tapHaptic = rememberNavigationHaptic()
     val pressed by interaction.collectIsPressedAsState()
     val reducedMotion = LocalReducedMotion.current
     val scale by animateFloatAsState(
@@ -110,7 +111,10 @@ fun BeatBoxSongRow(
         confirmValueChange = { value ->
             when (value) {
                 SwipeToDismissBoxValue.StartToEnd -> if (!selectionMode) onDelete()
-                SwipeToDismissBoxValue.EndToStart -> if (!selectionMode) onFavClick()
+                SwipeToDismissBoxValue.EndToStart -> if (!selectionMode) {
+                    tapHaptic()
+                    onFavClick()
+                }
                 SwipeToDismissBoxValue.Settled -> Unit
             }
             // Satır yerinde kalsın; eylem diyalog veya durum güncellemesiyle yürür.
@@ -227,6 +231,7 @@ fun BeatBoxSongRow(
                         if (isSelected) stateDescription = strings.get("selected")
                     }
                     onClick {
+                        tapHaptic()
                         onRowClick()
                         true
                     }
@@ -238,7 +243,10 @@ fun BeatBoxSongRow(
                 .combinedClickable(
                     interactionSource = interaction,
                     indication = null,
-                    onClick = onRowClick,
+                    onClick = {
+                        tapHaptic()
+                        onRowClick()
+                    },
                     onLongClick = onRowLongClick
                 )
                 .padding(

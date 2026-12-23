@@ -236,20 +236,20 @@ private fun BeatBoxNavItemView(
     modifier: Modifier = Modifier,
     onBoundsChange: (Rect) -> Unit = {}
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberNavigationHaptic()
     // Sistem hareketi kapaliyken ikon pop'u ve etiket acilisi animasyonsuz
     // uygulanir; durum degisimi aninda gorunur olur.
     val reducedMotion = LocalReducedMotion.current
     // Secim hem dokunmayla hem de TalkBack eylemiyle ayni yoldan gecer.
     val select = {
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        haptic()
         if (!selected) onSelect()
     }
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
         targetValue = if (pressed) 0.92f else 1f,
-        animationSpec = tween(durationMillis = 120),
+        animationSpec = if (reducedMotion) snap() else BeatBoxMotion.Snappy,
         label = "nav_press_scale"
     )
     // Seçili ikonun arkasındaki rozet: 0 → 1 arasında yumuşakça açılır.

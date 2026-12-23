@@ -1642,5 +1642,61 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
         "pt" to "min", "ru" to "мин",
         "ja" to "分", "zh" to "分",
         "ar" to "د", "ko" to "분"
+    ),
+    "theme_studio" to mapOf(
+        "en" to "Theme studio", "tr" to "Tema stüdyosu",
+        "es" to "Estudio de temas", "fr" to "Studio de thèmes",
+        "de" to "Design-Studio", "it" to "Studio temi",
+        "pt" to "Estúdio de temas", "ru" to "Студия тем",
+        "ja" to "テーマスタジオ", "zh" to "主题工作室",
+        "ar" to "استوديو السمات", "ko" to "테마 스튜디오"
+    ),
+    "theme_studio_desc" to mapOf(
+        "en" to "Pick a look; the preview updates live.", "tr" to "Bir görünüm seç; önizleme anında güncellenir.",
+        "es" to "Elige un estilo; la vista previa cambia al instante.", "fr" to "Choisissez un style ; l'aperçu change aussitôt.",
+        "de" to "Wähle einen Look; die Vorschau aktualisiert sofort.", "it" to "Scegli uno stile; l'anteprima si aggiorna subito.",
+        "pt" to "Escolha um estilo; a pré-visualização muda na hora.", "ru" to "Выберите стиль; предпросмотр меняется сразу.",
+        "ja" to "見た目を選択。プレビューはすぐに更新されます。", "zh" to "选择外观，预览会立即更新。",
+        "ar" to "اختر مظهرًا؛ تتحدث المعاينة فورًا.", "ko" to "스타일을 선택하면 미리보기가 바로 바뀝니다."
+    ),
+    "theme_preset_aurora" to mapOf(
+        "en" to "Aurora", "tr" to "Aurora",
+        "es" to "Aurora", "fr" to "Aurora",
+        "de" to "Aurora", "it" to "Aurora",
+        "pt" to "Aurora", "ru" to "Aurora",
+        "ja" to "Aurora", "zh" to "Aurora",
+        "ar" to "Aurora", "ko" to "Aurora"
+    ),
+    "theme_preset_amoled" to mapOf(
+        "en" to "AMOLED", "tr" to "AMOLED",
+        "es" to "AMOLED", "fr" to "AMOLED",
+        "de" to "AMOLED", "it" to "AMOLED",
+        "pt" to "AMOLED", "ru" to "AMOLED",
+        "ja" to "AMOLED", "zh" to "AMOLED",
+        "ar" to "AMOLED", "ko" to "AMOLED"
+    ),
+    "theme_preset_neon" to mapOf(
+        "en" to "Neon Cyber", "tr" to "Neon Cyber",
+        "es" to "Neon Cyber", "fr" to "Neon Cyber",
+        "de" to "Neon Cyber", "it" to "Neon Cyber",
+        "pt" to "Neon Cyber", "ru" to "Neon Cyber",
+        "ja" to "Neon Cyber", "zh" to "Neon Cyber",
+        "ar" to "Neon Cyber", "ko" to "Neon Cyber"
+    ),
+    "theme_preset_rose" to mapOf(
+        "en" to "Rose Gold", "tr" to "Rose Gold",
+        "es" to "Rose Gold", "fr" to "Rose Gold",
+        "de" to "Rose Gold", "it" to "Rose Gold",
+        "pt" to "Rose Gold", "ru" to "Rose Gold",
+        "ja" to "Rose Gold", "zh" to "Rose Gold",
+        "ar" to "Rose Gold", "ko" to "Rose Gold"
+    ),
+    "added_to_playlist" to mapOf(
+        "en" to "Added to playlist", "tr" to "Listeye eklendi",
+        "es" to "Añadido a la lista", "fr" to "Ajouté à la liste",
+        "de" to "Zur Wiedergabeliste hinzugefügt", "it" to "Aggiunto alla playlist",
+        "pt" to "Adicionado à playlist", "ru" to "Добавлено в плейлист",
+        "ja" to "プレイリストに追加しました", "zh" to "已添加到播放列表",
+        "ar" to "أضيفت إلى قائمة التشغيل", "ko" to "재생목록에 추가됨"
     )
 )

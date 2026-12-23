@@ -242,6 +242,7 @@ fun BeatBoxOverlays(
                 onStart = { minutes ->
                     player.sleepTimerMinutes = minutes
                     player.sleepTimerSeconds = 0
+                    player.sleepTimerTotalSeconds = minutes * 60
                     player.isSleepTimerRunning = true
                 },
                 onDismiss = { overlays.showSleepTimer = false }

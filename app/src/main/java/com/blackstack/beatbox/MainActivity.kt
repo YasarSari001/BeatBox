@@ -100,6 +100,8 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     }
     var sleepTimerMinutes by mutableIntStateOf(0)
     var sleepTimerSeconds by mutableIntStateOf(0)
+    /** Uyku zamanlayıcısı başladığındaki toplam saniye; halka ilerlemesi için. */
+    var sleepTimerTotalSeconds by mutableIntStateOf(0)
     @Volatile var isSleepTimerRunning = false
     private var fadeJob: Job? = null
     private var sleepTimerJob: Job? = null
@@ -374,6 +376,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                                 pauseAudio(null)
                                 musicService?.setVolume(1f)
                                 isSleepTimerRunning = false
+                                sleepTimerTotalSeconds = 0
                             }
                         }
                     }

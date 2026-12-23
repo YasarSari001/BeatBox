@@ -1,5 +1,6 @@
-BeatBox 3.9.44
-• Oynatıcı yeni düzene geçti: üst bar, büyük kapak, şarkı bilgisi, dalga formu, yüzen kontrol dock'u ve ikincil aksiyonlar
-• Araçlar artık "⋯" sayfasında: EQ, uyku zamanlayıcı, ses, hız ve diğer araçlar tek yerde
-• EQ ve uyku zamanlayıcı için kompakt kartlar eklendi: canlı spektrum ve hızlı dakika seçimi
-• Şarkı sözlerinde kelimeler yay animasyonuyla yanıyor; satır merkezleme yumuşatıldı, çeviri yumuşak açılıyor
+BeatBox 3.9.45
+• Basış yayı ve haptik: şarkı satırları, kartlar, oynatıcı düğmeleri ve ayar satırları dokununca yayla tepki verir
+• Tema stüdyosu: Aurora, AMOLED, Neon Cyber ve Rose Gold için canlı mini önizlemeler
+• Mikro bildirimler: favori, listeye ekleme ve EQ seçimlerinde kısa yüzen geri bildirim
+• Uyku zamanlayıcısı halkası ve EQ kartında canlı spektrum
+• Launcher için monochrome (tema uyumlu) ikon katmanı

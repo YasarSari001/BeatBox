@@ -367,13 +367,22 @@ Kurallar:
 ### Faz 4 — Delight ve Detaylar (2–3 gün)
 
 İşler:
-- [ ] Tüm dokunulabilir yüzeylerde basış spring’i + haptik.
-- [ ] Tema stüdyosu: 4 tema + dinamik, canlı mini önizleme kartları.
+- [x] Tüm dokunulabilir yüzeylerde basış spring’i + haptik.
+- [x] Tema stüdyosu: 4 tema + dinamik, canlı mini önizleme kartları.
 - [ ] Etkileşimli onboarding: kaydırma, karaoke, tema demosu.
-- [ ] Favori, indirme, ekleme için micro-toast ve ikon morph.
-- [ ] Uyku zamanlayıcı halkası; EQ için canlı spektrum.
+- [x] Favori, indirme, ekleme için micro-toast ve ikon morph.
+- [x] Uyku zamanlayıcı halkası; EQ için canlı spektrum.
 - [ ] “Paylaş” kartı: albüm kapağı + şarkı bilgisi ile görsel üretimi (stretch).
-- [ ] Launcher monochrome katman.
+- [x] Launcher monochrome katman.
+
+> 3.9.45: Ortak `pressSpring` ve dokunuş haptiği eklendi; şarkı satırları, ana
+> sayfa kartları, çalma listesi kartları, oynatıcı düğmeleri, araç kartları ve
+> ayar satırları bu geri bildirimi kullanıyor. Görünüm ayarlarına canlı mini
+> önizlemeli tema stüdyosu (Aurora, AMOLED, Neon Cyber, Rose Gold) eklendi.
+> Favori, listeye ekleme ve EQ seçimlerinde yüzen mikro bildirim görünür.
+> Uyku zamanlayıcı kartında kalan süre halkası, EQ kartında Canvas tabanlı
+> canlı spektrum var; launcher’a monochrome katman eklendi. Bu değişiklikler
+> cihazda görülmedi; küçük ekran ve titreşim hissi cihazda kontrol edilmeli.
 
 **Kabul kriterleri:**
 - Onboarding’i tamamlayan kullanıcı oranı ölçülebilir (analytics varsa).

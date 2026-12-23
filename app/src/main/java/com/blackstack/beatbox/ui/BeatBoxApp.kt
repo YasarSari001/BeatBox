@@ -31,6 +31,7 @@ import com.blackstack.beatbox.ui.components.BeatBoxOverlays
 import com.blackstack.beatbox.ui.components.BeatBoxScaffold
 import com.blackstack.beatbox.ui.components.BeatBoxSkeleton
 import com.blackstack.beatbox.ui.components.BeatBoxTabContent
+import com.blackstack.beatbox.ui.components.MicroToastHost
 import com.blackstack.beatbox.ui.components.rememberNavigationHaptic
 import com.blackstack.beatbox.ui.components.VisualizerState
 import com.blackstack.beatbox.ui.components.SplashScreen
@@ -391,7 +392,10 @@ fun BeatBoxApp(
             animationDirection = animationDirection,
             favoriteIds = favoriteIds,
             currentEQPreset = currentEQPreset,
-            onEQPresetChange = { currentEQPreset = it },
+            onEQPresetChange = { preset ->
+                currentEQPreset = preset
+                overlays.showToast(strings.getEQPresetLabel(preset), Icons.Rounded.Equalizer)
+            },
             visualizerState = visualizerState,
             heroSourceBounds = heroSourceBounds,
             onPlayPause = togglePlayPause,
@@ -417,11 +421,21 @@ fun BeatBoxApp(
                 player.playAudio(song)
                 updateSongStats(prefs, song)
             },
-            onToggleFavorite = { a -> player.toggleFavorite(a.id); favoriteIds = player.getFavorites() },
+            onToggleFavorite = { a ->
+                player.toggleFavorite(a.id)
+                val favorites = player.getFavorites()
+                favoriteIds = favorites
+                val nowFavorite = favorites.contains(a.id.toString())
+                overlays.showToast(
+                    strings.get(if (nowFavorite) "add_to_favorites" else "remove_from_favorites"),
+                    if (nowFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder
+                )
+            },
             onPlaylistsChange = { list -> playlists = list; player.savePlaylists(list) },
             onAddToPlaylist = { playlist, song ->
                 playlist.songIds.add(song.id)
                 player.savePlaylists(playlists)
+                overlays.showToast(strings.get("added_to_playlist"), Icons.AutoMirrored.Rounded.PlaylistAdd)
             },
             onSelectedFoldersChange = { folders ->
                 selectedFolders = folders
@@ -460,6 +474,14 @@ fun BeatBoxApp(
                 Toast.makeText(ctx, strings.get("stats_add_queue"), Toast.LENGTH_SHORT).show()
             },
             onUpdateSongStats = { updateSongStats(prefs, it) }
+        )
+
+        // Mikro bildirim tüm katmanların üstünde görünür.
+        MicroToastHost(
+            state = overlays,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 24.dp, vertical = 104.dp)
         )
     }
 }

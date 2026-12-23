@@ -98,6 +98,7 @@ import androidx.compose.ui.unit.sp
 import com.blackstack.beatbox.ui.components.AlbumArtCache
 import com.blackstack.beatbox.ui.components.AlbumArtImage
 import com.blackstack.beatbox.ui.components.VisualizerState
+import com.blackstack.beatbox.ui.components.rememberNavigationHaptic
 import com.blackstack.beatbox.ui.components.formatTime
 import com.blackstack.beatbox.AudioFile
 import com.blackstack.beatbox.Strings
@@ -234,6 +235,7 @@ internal fun PlayerScaleIconButton(
         },
         label = "player_icon_scale"
     )
+    val tapHaptic = rememberNavigationHaptic()
     Box(
         modifier = modifier
             .size(size)
@@ -247,7 +249,10 @@ internal fun PlayerScaleIconButton(
                 enabled = enabled,
                 interactionSource = interaction,
                 indication = LocalIndication.current,
-                onClick = onClick
+                onClick = {
+                    tapHaptic()
+                    onClick()
+                }
             ),
         contentAlignment = Alignment.Center
     ) {
@@ -432,6 +437,7 @@ private fun PlayerTransportButton(
         },
         label = "player_transport_scale"
     )
+    val tapHaptic = rememberNavigationHaptic()
     val shape = RoundedCornerShape(28.dp)
     Surface(
         modifier = modifier
@@ -449,7 +455,10 @@ private fun PlayerTransportButton(
                 .clickable(
                     interactionSource = interaction,
                     indication = LocalIndication.current,
-                    onClick = onClick
+                    onClick = {
+                        tapHaptic()
+                        onClick()
+                    }
                 ),
             contentAlignment = Alignment.Center
         ) {
@@ -533,6 +542,7 @@ internal fun PlayerControlsDock(
             // Oynat/duraklat: dock'un ortasındaki büyük yuvarlak düğme.
             val interaction = remember { MutableInteractionSource() }
             val pressed by interaction.collectIsPressedAsState()
+            val tapHaptic = rememberNavigationHaptic()
             val reducedMotion = LocalReducedMotion.current
             val playScale by animateFloatAsState(
                 targetValue = if (pressed && !reducedMotion) 0.92f else 1f,
@@ -556,7 +566,10 @@ internal fun PlayerControlsDock(
                     .clickable(
                         interactionSource = interaction,
                         indication = LocalIndication.current,
-                        onClick = onPlayPause
+                        onClick = {
+                            tapHaptic()
+                            onPlayPause()
+                        }
                     ),
                 contentAlignment = Alignment.Center
             ) {
@@ -684,6 +697,7 @@ private fun ConnectedAction(
         },
         label = "player_connected_scale"
     )
+    val tapHaptic = rememberNavigationHaptic()
     val tint = if (active) {
         MaterialTheme.colorScheme.primary
     } else {
@@ -695,7 +709,10 @@ private fun ConnectedAction(
             .clickable(
                 interactionSource = interaction,
                 indication = LocalIndication.current,
-                onClick = onClick
+                onClick = {
+                    tapHaptic()
+                    onClick()
+                }
             ),
         contentAlignment = Alignment.Center
     ) {
@@ -827,6 +844,7 @@ internal fun PlayerSquareButton(
         },
         label = "player_square_scale"
     )
+    val tapHaptic = rememberNavigationHaptic()
     val bg = if (active) activeContainer ?: MaterialTheme.colorScheme.primary else containerColor
     val fg = if (active) activeTint ?: MaterialTheme.colorScheme.onPrimary else tint
     Box(
@@ -842,7 +860,10 @@ internal fun PlayerSquareButton(
                 enabled = enabled,
                 interactionSource = interaction,
                 indication = LocalIndication.current,
-                onClick = onClick
+                onClick = {
+                    tapHaptic()
+                    onClick()
+                }
             ),
         contentAlignment = Alignment.Center
     ) {

@@ -47,6 +47,7 @@ import com.blackstack.beatbox.ui.components.EmptyArtKind
 import com.blackstack.beatbox.ui.components.EmptyStateArt
 import com.blackstack.beatbox.AudioFile
 import com.blackstack.beatbox.Strings
+import com.blackstack.beatbox.ui.components.rememberNavigationHaptic
 import com.blackstack.beatbox.ui.theme.BeatBoxMotion
 import com.blackstack.beatbox.ui.theme.LocalReducedMotion
 
@@ -154,6 +155,7 @@ private fun LibraryGroupCard(
     leading: @Composable () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val tapHaptic = rememberNavigationHaptic()
     val pressed by interaction.collectIsPressedAsState()
     val reducedMotion = LocalReducedMotion.current
     val scale by animateFloatAsState(
@@ -185,7 +187,10 @@ private fun LibraryGroupCard(
             .clickable(
                 interactionSource = interaction,
                 indication = null,
-                onClick = onClick
+                onClick = {
+                    tapHaptic()
+                    onClick()
+                }
             )
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically
