@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -272,7 +273,7 @@ fun MiniPlayerBar(
                 IconButton(
                     onClick = onPrev,
                     enabled = enabled,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.minimumInteractiveComponentSize().size(36.dp)
                 ) {
                     Icon(
                         Icons.Rounded.SkipPrevious,
@@ -338,7 +339,7 @@ fun MiniPlayerBar(
                 IconButton(
                     onClick = onNext,
                     enabled = enabled,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.minimumInteractiveComponentSize().size(36.dp)
                 ) {
                     Icon(
                         Icons.Rounded.SkipNext,

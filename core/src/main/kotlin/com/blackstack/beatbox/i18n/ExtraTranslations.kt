@@ -1698,5 +1698,69 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
         "pt" to "Adicionado à playlist", "ru" to "Добавлено в плейлист",
         "ja" to "プレイリストに追加しました", "zh" to "已添加到播放列表",
         "ar" to "أضيفت إلى قائمة التشغيل", "ko" to "재생목록에 추가됨"
+    ),
+    "share_song_card_title" to mapOf(
+        "en" to "Song card", "tr" to "Şarkı kartı",
+        "es" to "Tarjeta de canción", "fr" to "Carte de chanson",
+        "de" to "Songkarte", "it" to "Scheda brano",
+        "pt" to "Cartão da música", "ru" to "Карточка песни",
+        "ja" to "曲カード", "zh" to "歌曲卡片",
+        "ar" to "بطاقة الأغنية", "ko" to "노래 카드"
+    ),
+    "onboard_swipe_hint" to mapOf(
+        "en" to "Drag the card left or right", "tr" to "Kartı sağa ya da sola kaydır",
+        "es" to "Arrastra la tarjeta a la izquierda o a la derecha",
+        "fr" to "Faites glisser la carte à gauche ou à droite",
+        "de" to "Ziehe die Karte nach links oder rechts",
+        "it" to "Trascina la scheda a sinistra o a destra",
+        "pt" to "Arraste o cartão para a esquerda ou para a direita",
+        "ru" to "Сдвиньте карточку влево или вправо",
+        "ja" to "カードを左右にスワイプ", "zh" to "左右滑动卡片",
+        "ar" to "اسحب البطاقة لليسار أو لليمين", "ko" to "카드를 왼쪽이나 오른쪽으로 밀어 보세요"
+    ),
+    "onboard_karaoke_hint" to mapOf(
+        "en" to "Tap to pause or resume", "tr" to "Dokun: duraklat ya da devam ettir",
+        "es" to "Toca para pausar o reanudar",
+        "fr" to "Touchez pour mettre en pause ou reprendre",
+        "de" to "Tippe zum Pausieren oder Fortsetzen",
+        "it" to "Tocca per mettere in pausa o riprendere",
+        "pt" to "Toque para pausar ou continuar",
+        "ru" to "Коснитесь, чтобы поставить паузу или продолжить",
+        "ja" to "タップで一時停止／再開", "zh" to "点按暂停或继续",
+        "ar" to "انقر للإيقاف المؤقت أو المتابعة", "ko" to "탭하여 일시정지하거나 계속하기"
+    ),
+    "onboard_theme_hint" to mapOf(
+        "en" to "Pick a color; the player updates live",
+        "tr" to "Bir renk seç; çalar anında değişir",
+        "es" to "Elige un color; el reproductor cambia al instante",
+        "fr" to "Choisissez une couleur ; le lecteur change aussitôt",
+        "de" to "Wähle eine Farbe; der Player ändert sich sofort",
+        "it" to "Scegli un colore; il lettore cambia subito",
+        "pt" to "Escolha uma cor; o player muda na hora",
+        "ru" to "Выберите цвет — плеер изменится сразу",
+        "ja" to "色を選ぶとプレーヤーがすぐに変わります", "zh" to "选择颜色，播放器立即变化",
+        "ar" to "اختر لونًا؛ يتغير المشغل فورًا", "ko" to "색을 고르면 플레이어가 바로 바뀝니다"
+    ),
+    "onboard_demo_lyric_1" to mapOf(
+        "en" to "Lights go down, the song begins", "tr" to "Işıklar söner, şarkı başlar",
+        "es" to "Se apagan las luces, empieza la canción",
+        "fr" to "Les lumières baissent, la chanson commence",
+        "de" to "Die Lichter gehen aus, das Lied beginnt",
+        "it" to "Si spengono le luci, inizia la canzone",
+        "pt" to "As luzes se apagam, a música começa",
+        "ru" to "Гаснет свет, начинается песня",
+        "ja" to "灯りが落ちて 歌が始まる", "zh" to "灯光暗下，歌曲响起",
+        "ar" to "تنطفئ الأضواء وتبدأ الأغنية", "ko" to "불이 꺼지고 노래가 시작돼"
+    ),
+    "onboard_demo_lyric_2" to mapOf(
+        "en" to "Every word dances with you", "tr" to "Her kelime seninle dans eder",
+        "es" to "Cada palabra baila contigo",
+        "fr" to "Chaque mot danse avec toi",
+        "de" to "Jedes Wort tanzt mit dir",
+        "it" to "Ogni parola balla con te",
+        "pt" to "Cada palavra dança com você",
+        "ru" to "Каждое слово танцует с тобой",
+        "ja" to "ひとつひとつの言葉が君と踊る", "zh" to "每个字都随你起舞",
+        "ar" to "كل كلمة ترقص معك", "ko" to "모든 단어가 너와 함께 춤을 춰"
     )
 )

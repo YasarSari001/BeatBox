@@ -134,6 +134,7 @@ fun FullScreenPlayer(
     var showToolsSheet by remember { mutableStateOf(false) }
     var showSongInfoDialog by remember { mutableStateOf(false) }
     var showShareCard by remember { mutableStateOf(false) }
+    var showSongCard by remember { mutableStateOf(false) }
     var showSpeedDialog by remember { mutableStateOf(false) }
     var showTagEditDialog by remember { mutableStateOf(false) }
     var showCarMode by remember { mutableStateOf(false) }
@@ -148,10 +149,11 @@ fun FullScreenPlayer(
         showToolsSheet,
         showSongInfoDialog,
         showShareCard,
+        showSongCard,
         showSpeedDialog
     ) {
         val anyOpen = showLyrics || showQueueSheet || showToolsSheet ||
-            showSongInfoDialog || showShareCard || showSpeedDialog
+            showSongInfoDialog || showShareCard || showSongCard || showSpeedDialog
         if (anyOpen) navHaptic()
     }
 
@@ -572,6 +574,14 @@ fun FullScreenPlayer(
             )
         }
 
+        if (showSongCard) {
+            SongShareCardSheet(
+                audio = a,
+                strings = strings,
+                onDismiss = { showSongCard = false },
+            )
+        }
+
         if (showToolsSheet) {
             PlayerToolsSheet(
                 player = player,
@@ -587,6 +597,7 @@ fun FullScreenPlayer(
                 onOpenEQ = onOpenEQ,
                 onOpenSleepTimer = onOpenSleepTimer,
                 onShareCard = { showShareCard = true },
+                onSongCard = { showSongCard = true },
                 onAdd = onAdd,
                 onShare = shareSong,
                 onSongInfo = { showSongInfoDialog = true },
@@ -975,6 +986,7 @@ private fun PlayerToolsSheet(
     onOpenEQ: (() -> Unit)?,
     onOpenSleepTimer: (() -> Unit)?,
     onShareCard: () -> Unit,
+    onSongCard: () -> Unit,
     onAdd: () -> Unit,
     onShare: () -> Unit,
     onSongInfo: () -> Unit,
@@ -1078,6 +1090,14 @@ private fun PlayerToolsSheet(
                 onClick = {
                     onDismiss()
                     onShareCard()
+                }
+            )
+            ToolActionRow(
+                icon = Icons.Rounded.Album,
+                title = strings.get("share_song_card_title"),
+                onClick = {
+                    onDismiss()
+                    onSongCard()
                 }
             )
             ToolActionRow(

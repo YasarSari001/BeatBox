@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.blackstack.beatbox.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.delay
 
 /**
@@ -49,6 +50,7 @@ fun MicroToastHost(
     val message = state.toastMessage
     val icon = state.toastIcon
     val toastId = state.toastId
+    val reducedMotion = LocalReducedMotion.current
 
     // Kapanırken yazı ve ikon bir anda boşalmasın; son değerler korunur.
     var lastMessage by remember { mutableStateOf("") }
@@ -67,12 +69,20 @@ fun MicroToastHost(
 
     AnimatedVisibility(
         visible = message != null,
-        enter = fadeIn(tween(160)) +
-            slideInVertically(tween(220)) { it / 2 } +
-            scaleIn(tween(200), initialScale = 0.9f),
-        exit = fadeOut(tween(160)) +
-            slideOutVertically(tween(180)) { it / 2 } +
-            scaleOut(tween(180), targetScale = 0.92f),
+        enter = if (reducedMotion) {
+            fadeIn(tween(0))
+        } else {
+            fadeIn(tween(160)) +
+                slideInVertically(tween(220)) { it / 2 } +
+                scaleIn(tween(200), initialScale = 0.9f)
+        },
+        exit = if (reducedMotion) {
+            fadeOut(tween(0))
+        } else {
+            fadeOut(tween(160)) +
+                slideOutVertically(tween(180)) { it / 2 } +
+                scaleOut(tween(180), targetScale = 0.92f)
+        },
         modifier = modifier
     ) {
         val shape = RoundedCornerShape(24.dp)
@@ -95,8 +105,12 @@ fun MicroToastHost(
                     AnimatedContent(
                         targetState = lastIcon,
                         transitionSpec = {
-                            (fadeIn(tween(160)) + scaleIn(tween(180), initialScale = 0.6f)) togetherWith
-                                (fadeOut(tween(120)) + scaleOut(tween(140), targetScale = 0.7f))
+                            if (reducedMotion) {
+                                fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                            } else {
+                                (fadeIn(tween(160)) + scaleIn(tween(180), initialScale = 0.6f)) togetherWith
+                                    (fadeOut(tween(120)) + scaleOut(tween(140), targetScale = 0.7f))
+                            }
                         },
                         label = "micro_toast_icon"
                     ) { vector ->

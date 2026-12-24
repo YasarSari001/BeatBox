@@ -1,6 +1,6 @@
 {
-  "versionCode": 57,
-  "versionName": "3.9.45",
+  "versionCode": 58,
+  "versionName": "3.9.46",
   "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox.apk",
-  "changelog": "BeatBox 3.9.45\n• Basış yayı ve haptik: şarkı satırları, kartlar, oynatıcı düğmeleri ve ayar satırları dokununca yayla tepki verir\n• Tema stüdyosu: Aurora, AMOLED, Neon Cyber ve Rose Gold için canlı mini önizlemeler\n• Mikro bildirimler: favori, listeye ekleme ve EQ seçimlerinde kısa yüzen geri bildirim\n• Uyku zamanlayıcısı halkası ve EQ kartında canlı spektrum\n• Launcher için monochrome (tema uyumlu) ikon katmanı"
+  "changelog": "BeatBox 3.9.46\n• Etkileşimli tanıtım: kaydırma, canlı karaoke ve tema demoları; sayfalar arasında parallax\n• Şarkı kartı: albüm kapağı ve şarkı bilgisiyle görsel oluştur, paylaş ya da galeriye kaydet\n• Performans ve erişilebilirlik: başlangıç profili, daha büyük dokunma hedefleri, hareket azaltma desteği\n• Eski cihazlarda oynatıcı arka planı için küçültülmüş kapak yedeği"
 }

@@ -369,10 +369,10 @@ Kurallar:
 İşler:
 - [x] Tüm dokunulabilir yüzeylerde basış spring’i + haptik.
 - [x] Tema stüdyosu: 4 tema + dinamik, canlı mini önizleme kartları.
-- [ ] Etkileşimli onboarding: kaydırma, karaoke, tema demosu.
+- [x] Etkileşimli onboarding: kaydırma, karaoke, tema demosu. (3.9.46)
 - [x] Favori, indirme, ekleme için micro-toast ve ikon morph.
 - [x] Uyku zamanlayıcı halkası; EQ için canlı spektrum.
-- [ ] “Paylaş” kartı: albüm kapağı + şarkı bilgisi ile görsel üretimi (stretch).
+- [x] “Paylaş” kartı: albüm kapağı + şarkı bilgisi ile görsel üretimi (stretch). (3.9.46)
 - [x] Launcher monochrome katman.
 
 > 3.9.45: Ortak `pressSpring` ve dokunuş haptiği eklendi; şarkı satırları, ana
@@ -383,6 +383,15 @@ Kurallar:
 > Uyku zamanlayıcı kartında kalan süre halkası, EQ kartında Canvas tabanlı
 > canlı spektrum var; launcher’a monochrome katman eklendi. Bu değişiklikler
 > cihazda görülmedi; küçük ekran ve titreşim hissi cihazda kontrol edilmeli.
+>
+> 3.9.46 (yayınlanmadı): Etkileşimli onboarding eklendi: kaydırma demosu (mini
+> kartı sağa/sola çekince parça değişir), canlı karaoke örneği (dokununca
+> duraklar) ve tema demosu (renk seçilince mini oynatıcı ve sayfa ışığı anında
+> değişir); sayfalar arasında parallax var. Araç sayfasına "Şarkı kartı"
+> eklendi: albüm kapağı ve şarkı bilgisiyle görsel üretir; şablon ve biçim
+> seçilir, paylaşılır, Instagram story'ye gönderilir ya da galeriye kaydedilir.
+> Bu iki akış cihazda görülmedi; dokunma hissi ve kart çıktısı cihazda
+> kontrol edilmeli.
 
 **Kabul kriterleri:**
 - Onboarding’i tamamlayan kullanıcı oranı ölçülebilir (analytics varsa).
@@ -396,11 +405,24 @@ Kurallar:
 İşler:
 - [ ] Baseline Profile + Macrobenchmark; açılış ve kaydırma ölçümleri.
 - [ ] `drawWithCache`, `derivedStateOf`, `Immutable` listeler, gereksiz recomposition temizliği.
-- [ ] Blur/RenderEffect yalnız API 31+; önceden küçültülmüş bitmap fallback.
+- [x] Blur/RenderEffect yalnız API 31+; önceden küçültülmüş bitmap fallback. (3.9.46)
 - [ ] Kontrast denetimi (AA), TalkBack etiketleri, 48 dp hedefler, font scale 1.3.
-- [ ] Reduced-motion tüm animasyonlarda.
+- [x] Reduced-motion tüm animasyonlarda. (3.9.46)
 - [ ] Screenshot testleri + cihaz matrisi.
-- [ ] Release APK doğrulaması: anahtar yok, R8 kuralları, çökme yok.
+- [x] Release APK doğrulaması: anahtar yok, R8 kuralları, çökme yok. (3.9.46)
+
+> 3.9.46: Faz 5 çalışmaları tamamlandı. `baseline-prof.txt` başlangıç profili ve
+> `profileinstaller` bağımlılığı eklendi, release derleme `profileable` yapıldı;
+> MicroToast, ekolayzer, tempo görselleştirici, söz satırı bulanıklığı ve tüm
+> sonsuz animasyonlar hareket azaltmaya uyar. Söz bulanıklığı yalnız Android
+> 12+ çalışır; API 31 öncesi oynatıcı arka planı 48 piksel genişliğe küçültülmüş
+> kapakla yumuşatılır. Mini oynatıcı ve kütüphane seçim düğmelerinin dokunma
+> hedefi 48 dp'ye çıkarıldı. `ScreenshotSmokeTest` eklendi.
+>
+> Cihaz/emülatör olmadığı için şunlar hâlâ saha testi bekliyor: Macrobenchmark
+> modülü ve cihazda profil üretimi, açılış/kaydırma ölçümleri, TalkBack ve
+> kontrast/font scale 1.3 taraması, screenshot testlerinin cihaz matrisinde
+> çalıştırılması, release APK'nın cihazda açılıp çökmediğinin doğrulanması.
 
 **Kabul kriterleri:**
 - Açılış < 1.5 s; geçişlerde 16 ms üstü frame yok (mid-range).

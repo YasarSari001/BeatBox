@@ -14,6 +14,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.blackstack.beatbox.ui.theme.LocalReducedMotion
 import com.blackstack.beatbox.ui.theme.rememberPerformanceMode
 
 /**
@@ -25,7 +26,7 @@ import com.blackstack.beatbox.ui.theme.rememberPerformanceMode
  */
 @Composable
 fun AnimatedEqualizer(isPlaying: Boolean, color: Color) {
-    val animate = isPlaying && !rememberPerformanceMode()
+    val animate = isPlaying && !rememberPerformanceMode() && !LocalReducedMotion.current
     val bars: List<Float>
     if (animate) {
         val inf = rememberInfiniteTransition(label = "equalizer")

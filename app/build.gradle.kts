@@ -126,6 +126,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
+    // Başlangıç profili (baseline profile) kurulumu.
+    implementation(libs.androidx.profileinstaller)
 
     // Compose BOM
     implementation(platform(libs.androidx.compose.bom))

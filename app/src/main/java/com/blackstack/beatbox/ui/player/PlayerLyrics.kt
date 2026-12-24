@@ -58,6 +58,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
+import android.os.Build
+import com.blackstack.beatbox.ui.theme.LocalReducedMotion
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.blackstack.beatbox.Strings
@@ -322,7 +324,10 @@ private fun MetrolistLyricLine(
     )
 
     // Kademeli bulanıklaştırma: aktif satırdan uzaklaşan satırlar bulanıklaşır.
-    val blurRadius = if (progressiveBlur && !isActive) {
+    // Bulanıklık yalnız Android 12+ ve hareket azaltma kapalıyken uygulanır.
+    val reducedMotion = LocalReducedMotion.current
+    val blurAllowed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !reducedMotion
+    val blurRadius = if (progressiveBlur && !isActive && blurAllowed) {
         ((distance - 1).coerceAtLeast(0) * 1.1f).coerceAtMost(4f).dp
     } else {
         0.dp
@@ -355,7 +360,7 @@ private fun MetrolistLyricLine(
                 scaleX = scale
                 scaleY = scale
             }
-            .blur(blurRadius)
+            .then(if (blurRadius >= 1.dp) Modifier.blur(blurRadius) else Modifier)
             .combinedClickable(
                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                 indication = null,

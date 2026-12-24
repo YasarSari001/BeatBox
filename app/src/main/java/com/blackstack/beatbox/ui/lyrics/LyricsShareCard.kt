@@ -534,7 +534,7 @@ private fun withAlpha(color: Int, alpha: Float): Int =
  * Kart için albüm kapağını yükler: önce bellek önbelleği, sonra MediaStore
  * kapak URI'si, sonra diskteki kapak dosyası, en son gömülü kapak.
  */
-private suspend fun loadCardArtwork(context: Context, audio: AudioFile): Bitmap? =
+internal suspend fun loadCardArtwork(context: Context, audio: AudioFile): Bitmap? =
     withContext(Dispatchers.IO) {
         bitmapCache.get(audio.id)?.let { return@withContext it }
 

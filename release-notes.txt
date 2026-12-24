@@ -1,6 +1,5 @@
-BeatBox 3.9.45
-• Basış yayı ve haptik: şarkı satırları, kartlar, oynatıcı düğmeleri ve ayar satırları dokununca yayla tepki verir
-• Tema stüdyosu: Aurora, AMOLED, Neon Cyber ve Rose Gold için canlı mini önizlemeler
-• Mikro bildirimler: favori, listeye ekleme ve EQ seçimlerinde kısa yüzen geri bildirim
-• Uyku zamanlayıcısı halkası ve EQ kartında canlı spektrum
-• Launcher için monochrome (tema uyumlu) ikon katmanı
+BeatBox 3.9.46
+• Etkileşimli tanıtım: kaydırma, canlı karaoke ve tema demoları; sayfalar arasında parallax
+• Şarkı kartı: albüm kapağı ve şarkı bilgisiyle görsel oluştur, paylaş ya da galeriye kaydet
+• Performans ve erişilebilirlik: başlangıç profili, daha büyük dokunma hedefleri, hareket azaltma desteği
+• Eski cihazlarda oynatıcı arka planı için küçültülmüş kapak yedeği

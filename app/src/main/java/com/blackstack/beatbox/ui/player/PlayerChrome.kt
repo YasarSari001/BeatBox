@@ -10,6 +10,7 @@
  */
 package com.blackstack.beatbox.ui.player
 
+import android.graphics.Bitmap
 import android.os.Build
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -104,7 +105,9 @@ import com.blackstack.beatbox.AudioFile
 import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.ui.theme.LocalReducedMotion
 import com.blackstack.beatbox.ui.theme.rememberPerformanceMode
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /**
  * Metrolist oynatıcısındaki gibi tam ekran bulanık albüm kapağı.
@@ -133,19 +136,35 @@ internal fun PlayerBackdrop(audio: AudioFile, modifier: Modifier = Modifier) {
         }
     }
 
+    // API 31 öncesi gerçek bulanıklık yok. Bunun yerine kapak önceden küçültülür;
+    // küçük görüntü büyütülünce yumuşak bir arka plan elde edilir.
+    var smallArt by remember(audio.id) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(bitmap, useBlur) {
+        val art = bitmap
+        smallArt = if (art != null && !useBlur && art.width > 48) {
+            withContext(Dispatchers.Default) {
+                val height = (48f * art.height / art.width).toInt().coerceAtLeast(1)
+                Bitmap.createScaledBitmap(art, 48, height, true)
+            }
+        } else {
+            null
+        }
+    }
+
     Box(modifier.fillMaxSize().background(Color(0xFF07080D))) {
         bitmap?.let { art ->
+            val shown = if (useBlur) art else (smallArt ?: art)
             Image(
-                bitmap = art.asImageBitmap(),
+                bitmap = shown.asImageBitmap(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        scaleX = if (useBlur) 1.2f else 1f
-                        scaleY = if (useBlur) 1.2f else 1f
+                        scaleX = if (useBlur) 1.2f else 1.05f
+                        scaleY = if (useBlur) 1.2f else 1.05f
                         // Kapak daha görünür olsun diye saydamlık yükseltildi.
-                        alpha = if (useBlur) 0.78f else 0.26f
+                        alpha = if (useBlur) 0.78f else 0.30f
                     }
                     .then(if (useBlur) Modifier.blur(90.dp) else Modifier)
             )

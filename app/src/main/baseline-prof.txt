@@ -1,0 +1,16 @@
+# BeatBox başlangıç profili.
+#
+# Soğuk açılışta hemen kullanılan sınıf ve yöntemler. Gerçek profil cihazda
+# Macrobenchmark ile üretilir; bu dosya o çalışana kadar açılış yolunu kapsar.
+Lcom/blackstack/beatbox/MainActivity;
+Lcom/blackstack/beatbox/ui/BeatBoxAppKt;
+Lcom/blackstack/beatbox/ui/components/SplashScreenKt;
+Lcom/blackstack/beatbox/ui/components/BeatBoxSplashKt;
+Lcom/blackstack/beatbox/ui/theme/ThemeKt;
+Lcom/blackstack/beatbox/ui/theme/MotionKt;
+Lcom/blackstack/beatbox/Strings;
+HSPLcom/blackstack/beatbox/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/blackstack/beatbox/MainActivity;->onStart()V
+HSPLcom/blackstack/beatbox/MainActivity;->onResume()V
+HSPLcom/blackstack/beatbox/ui/BeatBoxAppKt;->BeatBoxApp(Lcom/blackstack/beatbox/MainActivity;Lcom/blackstack/beatbox/ui/theme/ThemeConfig;Lcom/blackstack/beatbox/Strings;Lcom/blackstack/beatbox/AppLanguage;Lcom/blackstack/beatbox/ui/components/VisualizerState;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)V
+HSPLcom/blackstack/beatbox/ui/theme/ThemeKt;->BeatBoxTheme(Lcom/blackstack/beatbox/ui/theme/ThemeConfig;ZLkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V

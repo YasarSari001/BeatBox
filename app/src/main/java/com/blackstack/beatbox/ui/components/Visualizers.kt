@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.blackstack.beatbox.ui.theme.LocalReducedMotion
 import com.blackstack.beatbox.ui.theme.rememberPerformanceMode
 import kotlin.math.abs
 import kotlin.math.sin
@@ -29,7 +30,8 @@ fun EnhancedRealTimeVisualizer(
     // Düşük donanım veya performans modunda sürekli animasyon çalıştırılmaz;
     // duraklatılmışken de hiçbir sonsuz animasyon kalmaz.
     val performanceMode = rememberPerformanceMode()
-    val animated = tempoVizEnabled && !performanceMode && isPlaying
+    val reducedMotion = LocalReducedMotion.current
+    val animated = tempoVizEnabled && !performanceMode && !reducedMotion && isPlaying
 
     if (!animated) {
         Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {

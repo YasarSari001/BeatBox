@@ -41,6 +41,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.palette.graphics.Palette
 import com.blackstack.beatbox.ui.theme.BeatBoxTheme
+import com.blackstack.beatbox.ui.theme.LocalReducedMotion
+import kotlin.math.abs
 import kotlinx.coroutines.*
 import java.io.File
 import java.util.*
@@ -55,19 +57,22 @@ fun OnboardingScreen(strings: Strings, onFinish: () -> Unit) {
             title = strings.get("onboarding_title_1"),
             description = strings.get("onboarding_desc_1"),
             icon = Icons.Rounded.GraphicEq,
-            accentColor = Color(0xFF9C27B0)
+            accentColor = Color(0xFF9C27B0),
+            demo = OnboardingDemo.SWIPE
         ),
         OnboardingPage(
             title = strings.get("onboarding_title_2"),
             description = strings.get("onboarding_desc_2"),
             icon = Icons.Rounded.Subtitles,
-            accentColor = Color(0xFF00E5FF)
+            accentColor = Color(0xFF00E5FF),
+            demo = OnboardingDemo.KARAOKE
         ),
         OnboardingPage(
             title = strings.get("onboarding_title_3"),
             description = strings.get("onboarding_desc_3"),
             icon = Icons.Rounded.Palette,
-            accentColor = Color(0xFFFF2E93)
+            accentColor = Color(0xFFFF2E93),
+            demo = OnboardingDemo.THEME
         ),
         OnboardingPage(
             title = strings.get("onboarding_title_4"),
@@ -85,29 +90,41 @@ fun OnboardingScreen(strings: Strings, onFinish: () -> Unit) {
 
     val pagerState = rememberPagerState { pages.size }
     val coroutineScope = rememberCoroutineScope()
+    val reducedMotion = LocalReducedMotion.current
 
-    // Ambient pulsing glow
-    val infiniteTransition = rememberInfiniteTransition(label = "onboarding_glow")
-    val glowScale by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.15f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "glow_scale"
-    )
-    val glowAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 0.55f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "glow_alpha"
-    )
+    // Tema demosunda seçilen renk sayfanın ışığını da günceller.
+    var demoAccent by remember { mutableStateOf(Color(0xFF9C27B0)) }
+
+    // Arkadaki yumuşak ışık nabzı. Hareket azaltmada sabit kalır.
+    val glowScale: Float
+    val glowAlpha: Float
+    if (reducedMotion) {
+        glowScale = 1f
+        glowAlpha = 0.35f
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "onboarding_glow")
+        glowScale = infiniteTransition.animateFloat(
+            initialValue = 1f,
+            targetValue = 1.15f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2000, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "glow_scale"
+        ).value
+        glowAlpha = infiniteTransition.animateFloat(
+            initialValue = 0.25f,
+            targetValue = 0.55f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2000, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "glow_alpha"
+        ).value
+    }
 
     val currentPage = pages[pagerState.currentPage]
+    val currentAccent = if (currentPage.demo == OnboardingDemo.THEME) demoAccent else currentPage.accentColor
 
     Box(
         modifier = Modifier
@@ -121,7 +138,7 @@ fun OnboardingScreen(strings: Strings, onFinish: () -> Unit) {
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            currentPage.accentColor.copy(alpha = 0.35f),
+                            currentAccent.copy(alpha = 0.35f),
                             Color(0xFF121420),
                             Color(0xFF0B0C10)
                         )
@@ -138,7 +155,7 @@ fun OnboardingScreen(strings: Strings, onFinish: () -> Unit) {
                 .background(
                     Brush.radialGradient(
                         colors = listOf(
-                            currentPage.accentColor.copy(alpha = glowAlpha),
+                            currentAccent.copy(alpha = glowAlpha),
                             Color.Transparent
                         )
                     ),
@@ -151,51 +168,79 @@ fun OnboardingScreen(strings: Strings, onFinish: () -> Unit) {
             modifier = Modifier.fillMaxSize()
         ) { pageIndex ->
             val page = pages[pageIndex]
+            val accent = if (page.demo == OnboardingDemo.THEME) demoAccent else page.accentColor
+            // Sayfa kayarken içerik biraz daha yavaş kayar (parallax).
+            val offset = (pagerState.currentPage - pageIndex) + pagerState.currentPageOffsetFraction
 
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 32.dp, vertical = 60.dp),
+                    .padding(horizontal = 32.dp, vertical = 60.dp)
+                    .graphicsLayer {
+                        if (!reducedMotion) {
+                            translationX = -offset * 56.dp.toPx()
+                            alpha = (1f - abs(offset) * 0.45f).coerceIn(0.2f, 1f)
+                        }
+                    },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                // Glassmorphic Icon Card
-                Surface(
-                    shape = RoundedCornerShape(36.dp),
-                    color = Color.Black.copy(alpha = 0.35f),
-                    border = BorderStroke(1.5.dp, page.accentColor.copy(alpha = 0.6f)),
-                    shadowElevation = 20.dp,
-                    modifier = Modifier
-                        .size(160.dp)
-                        .cardShadow()
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        Box(
+                when (page.demo) {
+                    OnboardingDemo.SWIPE -> SwipeDemo(
+                        accent = accent,
+                        hint = strings.get("onboard_swipe_hint"),
+                    )
+                    OnboardingDemo.KARAOKE -> KaraokeDemo(
+                        accent = accent,
+                        lyric1 = strings.get("onboard_demo_lyric_1"),
+                        lyric2 = strings.get("onboard_demo_lyric_2"),
+                        hint = strings.get("onboard_karaoke_hint"),
+                    )
+                    OnboardingDemo.THEME -> ThemeDemo(
+                        strings = strings,
+                        hint = strings.get("onboard_theme_hint"),
+                        onAccentChange = { demoAccent = it },
+                    )
+                    OnboardingDemo.NONE -> {
+                        // Glassmorphic Icon Card
+                        Surface(
+                            shape = RoundedCornerShape(36.dp),
+                            color = Color.Black.copy(alpha = 0.35f),
+                            border = BorderStroke(1.5.dp, accent.copy(alpha = 0.6f)),
+                            shadowElevation = 20.dp,
                             modifier = Modifier
-                                .size(110.dp)
-                                .background(
-                                    Brush.radialGradient(
-                                        listOf(
-                                            page.accentColor.copy(alpha = 0.3f),
-                                            Color.Transparent
+                                .size(160.dp)
+                                .cardShadow()
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(110.dp)
+                                        .background(
+                                            Brush.radialGradient(
+                                                listOf(
+                                                    accent.copy(alpha = 0.3f),
+                                                    Color.Transparent
+                                                )
+                                            ),
+                                            CircleShape
                                         )
-                                    ),
-                                    CircleShape
                                 )
-                        )
-                        Icon(
-                            imageVector = page.icon,
-                            contentDescription = null,
-                            tint = page.accentColor,
-                            modifier = Modifier.size(72.dp)
-                        )
+                                Icon(
+                                    imageVector = page.icon,
+                                    contentDescription = null,
+                                    tint = accent,
+                                    modifier = Modifier.size(72.dp)
+                                )
+                            }
+                        }
                     }
                 }
 
-                Spacer(Modifier.height(48.dp))
+                Spacer(Modifier.height(if (page.demo == OnboardingDemo.NONE) 48.dp else 32.dp))
 
                 Text(
                     text = page.title,
@@ -245,7 +290,7 @@ fun OnboardingScreen(strings: Strings, onFinish: () -> Unit) {
                             .clip(RoundedCornerShape(4.dp))
                             .background(
                                 if (active)
-                                    currentPage.accentColor
+                                    currentAccent
                                 else
                                     Color.White.copy(alpha = 0.25f)
                             )
@@ -285,7 +330,7 @@ fun OnboardingScreen(strings: Strings, onFinish: () -> Unit) {
                         }
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = currentPage.accentColor
+                        containerColor = currentAccent
                     ),
                     shape = RoundedCornerShape(18.dp),
                     elevation = ButtonDefaults.buttonElevation(defaultElevation = 8.dp),
@@ -322,8 +367,12 @@ data class OnboardingPage(
     val title: String,
     val description: String,
     val icon: ImageVector,
-    val accentColor: Color
+    val accentColor: Color,
+    val demo: OnboardingDemo = OnboardingDemo.NONE
 )
+
+/** Onboarding sayfasındaki içerik türü. */
+enum class OnboardingDemo { NONE, SWIPE, KARAOKE, THEME }
 
 @Composable
 fun UserAgreementDialog(strings: Strings, onDismiss: () -> Unit) {
