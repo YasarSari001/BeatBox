@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.ui.theme.BeatBoxMotion
-import com.blackstack.beatbox.ui.theme.LocalReducedMotion
+import com.blackstack.beatbox.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -71,7 +71,9 @@ fun SplashScreen(
     strings: Strings,
     onFinish: () -> Unit
 ) {
-    val reducedMotion = LocalReducedMotion.current
+    // Sistem hareket azaltma ayarı açıksa animasyon atlanır; performans modu
+    // açıkken de kısa açılış animasyonu çalışır.
+    val reducedMotion = rememberReducedMotion()
     val logoScale = remember { Animatable(if (reducedMotion) 1f else 0.78f) }
     val contentAlpha = remember { Animatable(if (reducedMotion) 1f else 0f) }
     val bloom = remember { Animatable(if (reducedMotion) 1f else 0f) }
@@ -147,13 +149,13 @@ fun SplashScreen(
             launch {
                 progress.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(1_320, easing = BeatBoxMotion.ExpressiveEasing)
+                    animationSpec = tween(1_800, easing = BeatBoxMotion.ExpressiveEasing)
                 )
             }
         }
         // Animasyonsuz modda splash statik bir görüntüdür; uzun bekletmenin
         // bir faydası yok. Zayıf cihazlarda açılış algısı kısalır.
-        delay(if (reducedMotion) 500 else 1_500)
+        delay(if (reducedMotion) 500 else 2_100)
         onFinish()
     }
 
@@ -246,9 +248,9 @@ fun SplashScreen(
                             // Giriş ekranındaki simge artık uygulamanın kendi simgesi;
                             // dört yönden gelen çizgiler ortada birleşir.
                             AnimatedBeatBoxIcon(
-                                modifier = Modifier.size(106.dp),
+                                modifier = Modifier.size(112.dp),
                                 animate = !reducedMotion,
-                                corner = 28.dp
+                                corner = 30.dp
                             )
                         }
                     }

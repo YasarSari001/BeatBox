@@ -1,6 +1,6 @@
 {
-  "versionCode": 59,
-  "versionName": "3.9.47",
+  "versionCode": 60,
+  "versionName": "3.9.48",
   "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox.apk",
-  "changelog": "BeatBox 3.9.47\n• Açılış ve giriş ekranındaki simge artık uygulamanın kendi simgesi\n• Simge animasyonu: sol, sağ, üst ve alttan rastgele gelen çizgiler ortada birleşir\n• Hareket azaltma açıksa simge statik kalır"
+  "changelog": "BeatBox 3.9.48\n• Simge animasyonu artık performans modu açıkken de görünür\n• Çizgiler daha kalın ve parlak; ortada birleşirken simge hafifçe nabız atar\n• Açılış ekranı animasyonu görebilmek için biraz uzatıldı"
 }

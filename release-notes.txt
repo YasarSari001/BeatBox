@@ -1,4 +1,4 @@
-BeatBox 3.9.47
-• Açılış ve giriş ekranındaki simge artık uygulamanın kendi simgesi
-• Simge animasyonu: sol, sağ, üst ve alttan rastgele gelen çizgiler ortada birleşir
-• Hareket azaltma açıksa simge statik kalır
+BeatBox 3.9.48
+• Simge animasyonu artık performans modu açıkken de görünür
+• Çizgiler daha kalın ve parlak; ortada birleşirken simge hafifçe nabız atar
+• Açılış ekranı animasyonu görebilmek için biraz uzatıldı

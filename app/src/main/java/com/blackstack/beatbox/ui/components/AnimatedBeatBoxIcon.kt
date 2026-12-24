@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -26,7 +27,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.blackstack.beatbox.R
-import com.blackstack.beatbox.ui.theme.LocalReducedMotion
+import com.blackstack.beatbox.ui.theme.rememberReducedMotion
 import java.util.Random
 import kotlin.math.PI
 import kotlin.math.hypot
@@ -59,14 +60,14 @@ private data class IconBeam(
 
 private fun buildBeams(): List<IconBeam> {
     val random = Random(4609L)
-    return List(20) {
+    return List(26) {
         IconBeam(
             side = random.nextInt(4),
             lane = (random.nextFloat() - 0.5f) * 0.66f,
             phase = random.nextFloat(),
             speed = 0.85f + random.nextFloat() * 0.4f,
             color = BeamPalette[random.nextInt(BeamPalette.size)],
-            width = 0.012f + random.nextFloat() * 0.010f
+            width = 0.022f + random.nextFloat() * 0.016f
         )
     }
 }
@@ -83,7 +84,10 @@ fun AnimatedBeatBoxIcon(
     animate: Boolean = true,
     corner: Dp = 24.dp
 ) {
-    val reducedMotion = LocalReducedMotion.current
+    // Yalnızca sistemin "animasyonları kaldır" ayarına bakılır. Performans
+    // modu bu kısa simge animasyonunu kapatmaz; aksi hâlde zayıf ve orta
+    // seviye cihazlarda çizgiler hiç görünmüyordu.
+    val reducedMotion = rememberReducedMotion()
     val active = animate && !reducedMotion
 
     val progress: State<Float> = if (active) {
@@ -92,7 +96,7 @@ fun AnimatedBeatBoxIcon(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(1_500, easing = LinearEasing)
+                animation = tween(1_800, easing = LinearEasing)
             ),
             label = "beatbox_icon_progress"
         )
@@ -112,7 +116,16 @@ fun AnimatedBeatBoxIcon(
         Image(
             painter = painterResource(id = R.mipmap.ic_launcher_foreground),
             contentDescription = "BeatBox",
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    if (active) {
+                        // Çizgiler ortada buluşurken simge hafifçe nabız atar.
+                        val pulse = 1f + 0.035f * sin(progress.value * 2f * PI.toFloat())
+                        scaleX = pulse
+                        scaleY = pulse
+                    }
+                },
             contentScale = ContentScale.Crop
         )
 
@@ -173,8 +186,10 @@ fun AnimatedBeatBoxIcon(
                     val uy = dy / length
 
                     // Kuyruk, çizginin arkasında kalır; çizgi merkeze yaklaştıkça kısalır.
-                    val tail = minDim * (0.16f + 0.10f * (1f - p))
-                    val alpha = (sin(PI * p).toFloat().coerceIn(0f, 1f)) * 0.9f
+                    val tail = minDim * (0.20f + 0.14f * (1f - p))
+                    val rawAlpha = sin(PI * p).toFloat().coerceIn(0f, 1f)
+                    // İlk yarıda hızla parlar, merkeze varınca söner.
+                    val alpha = rawAlpha.coerceIn(0f, 1f)
 
                     drawLine(
                         color = beam.color.copy(alpha = alpha),
@@ -182,6 +197,12 @@ fun AnimatedBeatBoxIcon(
                         end = Offset(x, y),
                         strokeWidth = beam.width * minDim,
                         cap = StrokeCap.Round
+                    )
+                    // Parlak uç: çizginin nereye gittiği net görünsün.
+                    drawCircle(
+                        color = Color.White.copy(alpha = alpha * 0.85f),
+                        radius = beam.width * minDim * 0.62f,
+                        center = Offset(x, y)
                     )
                 }
 
