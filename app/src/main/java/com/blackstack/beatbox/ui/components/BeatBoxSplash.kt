@@ -10,7 +10,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -40,14 +39,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.blackstack.beatbox.R
 import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.ui.theme.BeatBoxMotion
 import com.blackstack.beatbox.ui.theme.LocalReducedMotion
@@ -247,13 +243,12 @@ fun SplashScreen(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center
                         ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.beatbox_logo),
-                                contentDescription = "BeatBox",
-                                modifier = Modifier
-                                    .size(88.dp)
-                                    .clip(RoundedCornerShape(26.dp)),
-                                contentScale = ContentScale.Crop
+                            // Giriş ekranındaki simge artık uygulamanın kendi simgesi;
+                            // dört yönden gelen çizgiler ortada birleşir.
+                            AnimatedBeatBoxIcon(
+                                modifier = Modifier.size(106.dp),
+                                animate = !reducedMotion,
+                                corner = 28.dp
                             )
                         }
                     }

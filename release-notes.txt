@@ -1,5 +1,4 @@
-BeatBox 3.9.46
-• Etkileşimli tanıtım: kaydırma, canlı karaoke ve tema demoları; sayfalar arasında parallax
-• Şarkı kartı: albüm kapağı ve şarkı bilgisiyle görsel oluştur, paylaş ya da galeriye kaydet
-• Performans ve erişilebilirlik: başlangıç profili, daha büyük dokunma hedefleri, hareket azaltma desteği
-• Eski cihazlarda oynatıcı arka planı için küçültülmüş kapak yedeği
+BeatBox 3.9.47
+• Açılış ve giriş ekranındaki simge artık uygulamanın kendi simgesi
+• Simge animasyonu: sol, sağ, üst ve alttan rastgele gelen çizgiler ortada birleşir
+• Hareket azaltma açıksa simge statik kalır

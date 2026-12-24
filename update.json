@@ -1,6 +1,6 @@
 {
-  "versionCode": 58,
-  "versionName": "3.9.46",
+  "versionCode": 59,
+  "versionName": "3.9.47",
   "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox.apk",
-  "changelog": "BeatBox 3.9.46\n• Etkileşimli tanıtım: kaydırma, canlı karaoke ve tema demoları; sayfalar arasında parallax\n• Şarkı kartı: albüm kapağı ve şarkı bilgisiyle görsel oluştur, paylaş ya da galeriye kaydet\n• Performans ve erişilebilirlik: başlangıç profili, daha büyük dokunma hedefleri, hareket azaltma desteği\n• Eski cihazlarda oynatıcı arka planı için küçültülmüş kapak yedeği"
+  "changelog": "BeatBox 3.9.47\n• Açılış ve giriş ekranındaki simge artık uygulamanın kendi simgesi\n• Simge animasyonu: sol, sağ, üst ve alttan rastgele gelen çizgiler ortada birleşir\n• Hareket azaltma açıksa simge statik kalır"
 }

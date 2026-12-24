@@ -2,7 +2,6 @@ package com.blackstack.beatbox.auth
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -56,10 +55,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -69,10 +66,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.blackstack.beatbox.R
 import com.blackstack.beatbox.auth.AuthController
 import com.blackstack.beatbox.auth.FirebaseAuthRepository
 import com.blackstack.beatbox.auth.GoogleSignInClient
+import com.blackstack.beatbox.ui.components.AnimatedBeatBoxIcon
 import com.blackstack.beatbox.auth.GoogleSignInResult
 import com.blackstack.beatbox.auth.findActivity
 import kotlinx.coroutines.launch
@@ -419,13 +416,9 @@ private fun AuthHeader(
                     modifier = Modifier.size(66.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.beatbox_logo),
-                        contentDescription = "BeatBox",
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(14.dp)),
-                        contentScale = ContentScale.Crop
+                    AnimatedBeatBoxIcon(
+                        modifier = Modifier.size(56.dp),
+                        corner = 16.dp
                     )
                 }
             }
