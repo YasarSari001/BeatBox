@@ -1,4 +1,4 @@
-BeatBox 3.9.48
-• Simge animasyonu artık performans modu açıkken de görünür
-• Çizgiler daha kalın ve parlak; ortada birleşirken simge hafifçe nabız atar
-• Açılış ekranı animasyonu görebilmek için biraz uzatıldı
+BeatBox 3.9.49
+• Açılış ekranı baştan yazıldı
+• Artık ekranın dışından gelen çizgiler ortada birleşiyor ve BeatBox simgesini oluşturuyor
+• Simge belirdikten sonra BeatBox adı ve slogan görünüyor
