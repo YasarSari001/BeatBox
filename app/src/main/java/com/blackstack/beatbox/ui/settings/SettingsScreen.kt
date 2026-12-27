@@ -84,6 +84,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
@@ -219,6 +220,8 @@ private fun MainSettingsPage(
 ) {
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
+    var showDailyGoalDialog by remember { mutableStateOf(false) }
+    var dailyGoal by remember { mutableStateOf(prefs.getInt("daily_goal_plays", 10)) }
     var storageAccessGranted by remember { mutableStateOf(hasManageExternalStoragePermission(ctx)) }
     val cacheScope = rememberCoroutineScope()
 
@@ -435,6 +438,16 @@ private fun MainSettingsPage(
                 item {
                     SettingsGroupCard(title = strings.get("personalization")) {
                         SettingsActionRow(
+                            icon = Icons.Rounded.Tune,
+                            title = strings.get("daily_goal"),
+                            subtitle = if (dailyGoal <= 0) strings.get("daily_goal_off")
+                            else "$dailyGoal ${strings.get("stats_plays_word")}",
+                            value = if (dailyGoal <= 0) strings.get("daily_goal_off") else "$dailyGoal",
+                            showChevron = true,
+                            onClick = { showDailyGoalDialog = true },
+                        )
+                        SettingsDivider()
+                        SettingsActionRow(
                             icon = Icons.Rounded.Analytics,
                             title = strings.get("wrapped_title"),
                             subtitle = strings.get("wrapped_desc"),
@@ -516,6 +529,63 @@ private fun MainSettingsPage(
                 }
             }
         }
+    }
+
+    if (showDailyGoalDialog) {
+        val options = listOf(0, 5, 10, 20, 40)
+        AlertDialog(
+            onDismissRequest = { showDailyGoalDialog = false },
+            title = { Text(strings.get("daily_goal"), fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text(
+                        text = strings.get("daily_goal_desc"),
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    options.forEach { option ->
+                        val selected = dailyGoal == option
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    dailyGoal = option
+                                    prefs.edit { putInt("daily_goal_plays", option) }
+                                    showDailyGoalDialog = false
+                                }
+                                .padding(horizontal = 8.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = if (option <= 0) strings.get("daily_goal_off")
+                                else "$option ${strings.get("stats_plays_word")}",
+                                fontSize = 15.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                color = if (selected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (selected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showDailyGoalDialog = false }) {
+                    Text(strings.get("cancel"))
+                }
+            },
+            shape = RoundedCornerShape(28.dp),
+        )
     }
 
     if (showLanguageDialog) {

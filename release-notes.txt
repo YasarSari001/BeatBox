@@ -1,4 +1,6 @@
-BeatBox 3.9.49
-• Açılış ekranı baştan yazıldı
-• Artık ekranın dışından gelen çizgiler ortada birleşiyor ve BeatBox simgesini oluşturuyor
-• Simge belirdikten sonra BeatBox adı ve slogan görünüyor
+BeatBox 3.9.50
+• Faz 6 başladı: Ayarlar > Kişiselleştirme'de günlük hedef seçilebilir (Kapalı, 5, 10, 20, 40 çalma)
+• Dinleme özetinin Genel sekmesinde bugünkü hedef ilerlemesi ve kalan çalma sayısı görünür
+• Simge çizgilerinin çizimi önbelleğe alındı; her karede daha az hesap yapılır
+• Kullanılmayan eski logo dosyası kaldırıldı
+• Yol haritasına Faz 6 taslağı eklendi: yeni özellikler, cihaz testi, yayın sonrası izleme

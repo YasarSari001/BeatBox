@@ -1643,6 +1643,47 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
         "ja" to "分", "zh" to "分",
         "ar" to "د", "ko" to "분"
     ),
+    // Günlük dinleme hedefi
+    "daily_goal" to mapOf(
+        "en" to "Daily goal", "tr" to "Günlük hedef",
+        "es" to "Meta diaria", "fr" to "Objectif quotidien",
+        "de" to "Tagesziel", "it" to "Obiettivo giornaliero",
+        "pt" to "Meta diária", "ru" to "Цель на день",
+        "ja" to "1日の目標", "zh" to "每日目标",
+        "ar" to "الهدف اليومي", "ko" to "일일 목표"
+    ),
+    "daily_goal_desc" to mapOf(
+        "en" to "How many songs to play each day", "tr" to "Her gün kaç şarkı çalacağını seç",
+        "es" to "Cuántas canciones escuchar cada día", "fr" to "Combien de chansons écouter chaque jour",
+        "de" to "Wie viele Titel du pro Tag hörst", "it" to "Quanti brani ascoltare ogni giorno",
+        "pt" to "Quantas músicas ouvir por dia", "ru" to "Сколько песен слушать каждый день",
+        "ja" to "1日に再生する曲数", "zh" to "每天播放多少首歌",
+        "ar" to "عدد الأغاني التي تستمع إليها يوميًا", "ko" to "하루에 몇 곡을 들을지 선택"
+    ),
+    "daily_goal_off" to mapOf(
+        "en" to "Off", "tr" to "Kapalı",
+        "es" to "Desactivado", "fr" to "Désactivé",
+        "de" to "Aus", "it" to "Disattivato",
+        "pt" to "Desligado", "ru" to "Выкл.",
+        "ja" to "オフ", "zh" to "关闭",
+        "ar" to "إيقاف", "ko" to "끄기"
+    ),
+    "daily_goal_done" to mapOf(
+        "en" to "Today's goal is done", "tr" to "Bugünkü hedef tamam",
+        "es" to "Meta de hoy cumplida", "fr" to "Objectif du jour atteint",
+        "de" to "Tagesziel erreicht", "it" to "Obiettivo di oggi raggiunto",
+        "pt" to "Meta de hoje concluída", "ru" to "Цель на сегодня выполнена",
+        "ja" to "今日の目標を達成", "zh" to "今日目标已完成",
+        "ar" to "تم إنجاز هدف اليوم", "ko" to "오늘 목표 달성"
+    ),
+    "daily_goal_remaining" to mapOf(
+        "en" to "%s plays left today", "tr" to "Bugün %s çalma kaldı",
+        "es" to "Faltan %s reproducciones hoy", "fr" to "Encore %s écoutes aujourd'hui",
+        "de" to "Heute noch %s Wiedergaben", "it" to "Mancano %s riproduzioni oggi",
+        "pt" to "Faltam %s reproduções hoje", "ru" to "Осталось %s прослушиваний",
+        "ja" to "今日はあと %s 回", "zh" to "今天还剩 %s 次播放",
+        "ar" to "بقي %s تشغيل اليوم", "ko" to "오늘 %s회 남음"
+    ),
     "theme_studio" to mapOf(
         "en" to "Theme studio", "tr" to "Tema stüdyosu",
         "es" to "Estudio de temas", "fr" to "Studio de thèmes",

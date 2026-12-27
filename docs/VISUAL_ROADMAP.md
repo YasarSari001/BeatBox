@@ -404,7 +404,7 @@ Kurallar:
 
 İşler:
 - [ ] Baseline Profile + Macrobenchmark; açılış ve kaydırma ölçümleri.
-- [ ] `drawWithCache`, `derivedStateOf`, `Immutable` listeler, gereksiz recomposition temizliği.
+- [x] `drawWithCache` (simge çizgileri), `derivedStateOf`, `Immutable` listeler, gereksiz recomposition temizliği. Kalan: diğer Canvas bileşenlerinde `drawWithCache`.
 - [x] Blur/RenderEffect yalnız API 31+; önceden küçültülmüş bitmap fallback. (3.9.46)
 - [ ] Kontrast denetimi (AA), TalkBack etiketleri, 48 dp hedefler, font scale 1.3.
 - [x] Reduced-motion tüm animasyonlarda. (3.9.46)
@@ -429,6 +429,42 @@ Kurallar:
 - TalkBack ile tüm ana akış tamamlanabiliyor.
 - 0 yeni çökme; 20/20 test; lint temiz.
 - APK boyutu artışı < 1.5 MB.
+
+---
+
+### Faz 6 — Yeni Özellikler, Saha Testi ve İzleme (taslak)
+
+**Amaç:** Faz 5 sonrası ürünü büyütmek, gerçek cihazda doğrulamak ve yayın sonrası kaliteyi izlemek.
+
+#### 6.1 Yeni özellikler
+- [x] Günlük dinleme hedefi: Ayarlar > Kişiselleştirme'den seçilir (Kapalı, 5, 10, 20, 40 çalma). Dinleme özeti ekranının Genel sekmesinde ilerleme çubuğu ve kalan çalma sayısı görünür. (3.9.50)
+- [ ] Çalma listesi dışa/içe aktarma: M3U dosyası ile paylaşma ve geri yükleme.
+- [ ] Ekolayzer için kullanıcı ayarı kaydetme: hazır ayarlara "Özel" seçeneği ekle.
+- [ ] Uyku zamanlayıcısında "şarkı bitince dur" seçeneği.
+- [ ] Şarkı sözlerinde çevrimdışı önbellek yönetimi: ayarlardan tek tek silme.
+- [ ] Ana ekran için küçük bir "son çalınanlar kısayolu" widget'ı.
+
+#### 6.2 Cihaz testi
+- [ ] En az iki cihazda (bir düşük/orta, bir yüksek seviye) soğuk açılış süresini ölç; hedef < 1,5 sn.
+- [ ] 360×640, 411×891 ve 800×1280 ekranlarda tüm ekranları kontrol et.
+- [ ] Yazı boyutu 1.3 ve en büyük ölçekte taşma olup olmadığını kontrol et.
+- [ ] TalkBack ile ana akışı tamamla: açılış, kütüphane, oynatıcı, sözler, ayarlar.
+- [ ] Kontrast denetimi (AA): özellikle koyu temada düğme ve ipucu metinleri.
+- [ ] 1.000 şarkılı kütüphanede kaydırma ve arama akıcılığını ölç.
+- [ ] Release APK'da açılış ekranı animasyonunu, güncelleme akışını ve çökme olmadığını doğrula.
+- [ ] ScreenshotSmokeTest'i emülatör matrisinde çalıştır; altın görüntüleri güncelle.
+
+#### 6.3 Yayın sonrası izleme
+- [ ] Sürüm başına çökme oranını izle (cihaz + Android sürümü kırılımıyla).
+- [ ] Kullanıcı geri bildirimlerini topla: yeni açılış ekranı, günlük hedef, oynatıcı düzeni.
+- [ ] Açılış süresi ve APK boyutu değişimini her sürümde karşılaştır.
+- [ ] Güncelleme kurulum başarı oranını ve indirme hatalarını takip et.
+- [ ] Her sürümden sonra bu yol haritasındaki kutuları ve notları güncelle.
+
+**Kabul kriterleri:**
+- En az bir yeni özellik gerçek cihazda doğrulanmış ve kullanıcı geri bildirimiyle iyileştirilmiş olur.
+- Cihaz testi listesindeki maddelerin tamamı işaretlenir; bulunan hatalar için sürüm çıkarılır.
+- Yayın sonrası ilk 7 günde yeni çökme bildirilmez veya bildirilenler düzeltilir.
 
 ---
 

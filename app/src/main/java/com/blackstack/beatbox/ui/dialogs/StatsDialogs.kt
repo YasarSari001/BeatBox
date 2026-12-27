@@ -95,6 +95,8 @@ fun WrappedDialog(
     var version by remember { mutableStateOf(0) }
     var showResetConfirm by remember { mutableStateOf(false) }
     val stats = remember(prefs, allAudioList, version) { ListeningStats.from(prefs, allAudioList) }
+    // Günlük çalma hedefi; 0 ise kapalı. Varsayılan günde 10 çalma.
+    val dailyGoal = remember(prefs) { prefs.getInt("daily_goal_plays", 10) }
 
     BackHandler(onBack = onDismiss)
 
@@ -204,6 +206,7 @@ fun WrappedDialog(
                     strings = strings,
                     stats = stats,
                     locale = locale,
+                    dailyGoal = dailyGoal,
                     onPlaySong = onPlaySong
                 )
                 1 -> StatsTopTab(
@@ -254,6 +257,7 @@ private fun StatsOverviewTab(
     strings: Strings,
     stats: ListeningStats,
     locale: Locale,
+    dailyGoal: Int,
     onPlaySong: (AudioFile, List<AudioFile>) -> Unit
 ) {
     LazyColumn(
@@ -261,6 +265,15 @@ private fun StatsOverviewTab(
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        if (dailyGoal > 0) {
+            item {
+                DailyGoalCard(
+                    strings = strings,
+                    todayPlays = stats.weekDays.lastOrNull()?.second ?: 0,
+                    goal = dailyGoal
+                )
+            }
+        }
         if (stats.totalPlays == 0) {
             item { EmptyStatsCard(strings) }
         } else {
@@ -454,6 +467,73 @@ private fun StatsOverviewTab(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Günlük hedef kartı: bugünkü çalma sayısı ve hedefe kalan miktar. */
+@Composable
+private fun DailyGoalCard(
+    strings: Strings,
+    todayPlays: Int,
+    goal: Int
+) {
+    val reached = todayPlays >= goal
+    val ratio = (todayPlays.toFloat() / goal.toFloat()).coerceIn(0f, 1f)
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Rounded.Analytics,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    strings.get("daily_goal"),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    "$todayPlays / $goal",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(ratio)
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            if (reached) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                        )
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                if (reached) strings.get("daily_goal_done")
+                else strings.get("daily_goal_remaining").replace("%s", (goal - todayPlays).toString()),
+                fontSize = 12.sp,
+                fontWeight = if (reached) FontWeight.Bold else FontWeight.Normal,
+                color = if (reached) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+            )
         }
     }
 }

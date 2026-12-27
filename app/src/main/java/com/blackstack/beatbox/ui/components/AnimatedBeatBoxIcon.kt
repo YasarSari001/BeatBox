@@ -5,7 +5,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -18,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -71,6 +71,17 @@ private fun buildBeams(): List<IconBeam> {
         )
     }
 }
+
+/** Önbelleğe alınmış çizgi geometrisi; kare başına yalnızca ilerleme uygulanır. */
+private class CachedIconBeam(
+    val beam: IconBeam,
+    val startX: Float,
+    val startY: Float,
+    val endX: Float,
+    val endY: Float,
+    val ux: Float,
+    val uy: Float
+)
 
 /**
  * Uygulama simgesi: koyu yuvarlatılmış zemin üzerinde gerçek başlatıcı
@@ -130,90 +141,102 @@ fun AnimatedBeatBoxIcon(
         )
 
         if (active) {
-            Canvas(modifier = Modifier.matchParentSize()) {
-                val w = size.width
-                val h = size.height
-                val cx = w / 2f
-                val cy = h / 2f
-                val minDim = size.minDimension
-                val value = progress.value
+            // Çizgi geometrisi yalnızca boyut değişince bir kez hesaplanır;
+            // her karede yalnızca konum, kuyruk ve saydamlık güncellenir.
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .drawWithCache {
+                        val w = size.width
+                        val h = size.height
+                        val cx = w / 2f
+                        val cy = h / 2f
+                        val minDim = size.minDimension
+                        val cached = beams.mapNotNull { beam ->
+                            val lane = beam.lane
+                            val startX: Float
+                            val startY: Float
+                            val endX: Float
+                            val endY: Float
+                            when (beam.side) {
+                                0 -> { // sol
+                                    startX = -0.08f * w
+                                    startY = cy + lane * 0.55f * h
+                                    endX = cx + lane * 0.08f * w
+                                    endY = cy + lane * 0.08f * h
+                                }
+                                1 -> { // sağ
+                                    startX = 1.08f * w
+                                    startY = cy + lane * 0.55f * h
+                                    endX = cx + lane * 0.08f * w
+                                    endY = cy + lane * 0.08f * h
+                                }
+                                2 -> { // üst
+                                    startX = cx + lane * 0.55f * w
+                                    startY = -0.08f * h
+                                    endX = cx + lane * 0.08f * w
+                                    endY = cy + lane * 0.08f * h
+                                }
+                                else -> { // alt
+                                    startX = cx + lane * 0.55f * w
+                                    startY = 1.08f * h
+                                    endX = cx + lane * 0.08f * w
+                                    endY = cy + lane * 0.08f * h
+                                }
+                            }
+                            val dx = endX - startX
+                            val dy = endY - startY
+                            val length = hypot(dx, dy)
+                            if (length <= 0f) null
+                            else CachedIconBeam(
+                                beam = beam,
+                                startX = startX,
+                                startY = startY,
+                                endX = endX,
+                                endY = endY,
+                                ux = dx / length,
+                                uy = dy / length
+                            )
+                        }
+                        onDrawBehind {
+                            val value = progress.value
+                            cached.forEach { item ->
+                                val beam = item.beam
+                                val p = (value * beam.speed + beam.phase) % 1f
+                                // Hızlı çıkış, yumuşak varış.
+                                val eased = 1f - (1f - p) * (1f - p)
+                                val x = item.startX + (item.endX - item.startX) * eased
+                                val y = item.startY + (item.endY - item.startY) * eased
 
-                beams.forEach { beam ->
-                    val p = (value * beam.speed + beam.phase) % 1f
-                    // Hızlı çıkış, yumuşak varış.
-                    val eased = 1f - (1f - p) * (1f - p)
-                    val lane = beam.lane
+                                // Kuyruk, çizginin arkasında kalır; çizgi merkeze yaklaştıkça kısalır.
+                                val tail = minDim * (0.20f + 0.14f * (1f - p))
+                                val alpha = sin(PI * p).toFloat().coerceIn(0f, 1f)
 
-                    // Başlangıç kenarın dışında, bitiş merkezin yakınında.
-                    val startX: Float
-                    val startY: Float
-                    val endX: Float
-                    val endY: Float
-                    when (beam.side) {
-                        0 -> { // sol
-                            startX = -0.08f * w
-                            startY = cy + lane * 0.55f * h
-                            endX = cx + lane * 0.08f * w
-                            endY = cy + lane * 0.08f * h
-                        }
-                        1 -> { // sağ
-                            startX = 1.08f * w
-                            startY = cy + lane * 0.55f * h
-                            endX = cx + lane * 0.08f * w
-                            endY = cy + lane * 0.08f * h
-                        }
-                        2 -> { // üst
-                            startX = cx + lane * 0.55f * w
-                            startY = -0.08f * h
-                            endX = cx + lane * 0.08f * w
-                            endY = cy + lane * 0.08f * h
-                        }
-                        else -> { // alt
-                            startX = cx + lane * 0.55f * w
-                            startY = 1.08f * h
-                            endX = cx + lane * 0.08f * w
-                            endY = cy + lane * 0.08f * h
+                                drawLine(
+                                    color = beam.color.copy(alpha = alpha),
+                                    start = Offset(x - item.ux * tail, y - item.uy * tail),
+                                    end = Offset(x, y),
+                                    strokeWidth = beam.width * minDim,
+                                    cap = StrokeCap.Round
+                                )
+                                // Parlak uç: çizginin nereye gittiği net görünsün.
+                                drawCircle(
+                                    color = Color.White.copy(alpha = alpha * 0.85f),
+                                    radius = beam.width * minDim * 0.62f,
+                                    center = Offset(x, y)
+                                )
+                            }
+
+                            // Çizgiler ortada buluştuğunda oluşan yumuşak ışıma.
+                            val glow = 0.18f + 0.14f * sin(value * 2f * PI.toFloat())
+                            drawCircle(
+                                color = Color(0xFF67E8F9).copy(alpha = glow.coerceIn(0f, 1f)),
+                                radius = minDim * 0.13f,
+                                center = Offset(cx, cy)
+                            )
                         }
                     }
-
-                    val x = startX + (endX - startX) * eased
-                    val y = startY + (endY - startY) * eased
-                    val dx = endX - startX
-                    val dy = endY - startY
-                    val length = hypot(dx, dy)
-                    if (length <= 0f) return@forEach
-                    val ux = dx / length
-                    val uy = dy / length
-
-                    // Kuyruk, çizginin arkasında kalır; çizgi merkeze yaklaştıkça kısalır.
-                    val tail = minDim * (0.20f + 0.14f * (1f - p))
-                    val rawAlpha = sin(PI * p).toFloat().coerceIn(0f, 1f)
-                    // İlk yarıda hızla parlar, merkeze varınca söner.
-                    val alpha = rawAlpha.coerceIn(0f, 1f)
-
-                    drawLine(
-                        color = beam.color.copy(alpha = alpha),
-                        start = Offset(x - ux * tail, y - uy * tail),
-                        end = Offset(x, y),
-                        strokeWidth = beam.width * minDim,
-                        cap = StrokeCap.Round
-                    )
-                    // Parlak uç: çizginin nereye gittiği net görünsün.
-                    drawCircle(
-                        color = Color.White.copy(alpha = alpha * 0.85f),
-                        radius = beam.width * minDim * 0.62f,
-                        center = Offset(x, y)
-                    )
-                }
-
-                // Çizgiler ortada buluştuğunda oluşan yumuşak ışıma.
-                val glow = 0.18f + 0.14f * sin(value * 2f * PI.toFloat())
-                drawCircle(
-                    color = Color(0xFF67E8F9).copy(alpha = glow.coerceIn(0f, 1f)),
-                    radius = minDim * 0.13f,
-                    center = Offset(cx, cy)
-                )
-            }
+            )
         }
     }
 }
