@@ -109,8 +109,6 @@ import com.blackstack.beatbox.AppLanguage
 import com.blackstack.beatbox.AudioFile
 import com.blackstack.beatbox.BuildConfig
 import com.blackstack.beatbox.audio.VisualizerStyle
-import com.blackstack.beatbox.ui.components.PREF_AMBIENT_EDGE_AURA
-import com.blackstack.beatbox.ui.components.PREF_VINYL_MODE
 import com.blackstack.beatbox.ui.components.PREF_VISUALIZER_STYLE
 import com.blackstack.beatbox.ui.components.loadVisualizerStyle
 import com.blackstack.beatbox.metadata.ArtistImageProvider
@@ -132,11 +130,22 @@ import com.blackstack.beatbox.ui.theme.BeatBoxMotion
 import com.blackstack.beatbox.ui.theme.DeviceProfile
 import com.blackstack.beatbox.ui.theme.LocalReducedMotion
 import com.blackstack.beatbox.ui.theme.ThemeConfig
+import com.blackstack.beatbox.ui.player.KeepScreenOnMode
+import com.blackstack.beatbox.ui.player.PlayerStylePreferences
+import com.blackstack.beatbox.ui.player.rememberPlayerStyleConfig
 
 private enum class SettingsPage {
     MAIN,
     APPEARANCE,
+    PLAYER_STYLE,
     INTEGRATIONS,
+}
+
+private fun keepScreenOnModeLabel(strings: Strings, mode: KeepScreenOnMode): String = when (mode) {
+    KeepScreenOnMode.NEVER -> strings.get("keep_screen_never")
+    KeepScreenOnMode.PLAYER -> strings.get("appearance_player")
+    KeepScreenOnMode.LYRICS -> strings.get("lyrics")
+    KeepScreenOnMode.PLAYER_AND_LYRICS -> strings.get("keep_screen_both")
 }
 
 private fun visualizerStyleLabel(strings: Strings, style: VisualizerStyle): String = when (style) {
@@ -175,12 +184,15 @@ fun SettingsScreen(
     allSongs: List<AudioFile> = emptyList(),
 ) {
     var page by remember { mutableStateOf(SettingsPage.MAIN) }
+    var playerStyleReturnPage by remember { mutableStateOf(SettingsPage.MAIN) }
+    val styleConfig = rememberPlayerStyleConfig(prefs)
+    val playerStyleSummary = "${playerTypeLabel(strings, styleConfig.playerType)} · ${playerBackgroundLabel(strings, styleConfig.backgroundStyle)}"
     val navHaptic = rememberNavigationHaptic()
 
     // Ayar alt ekranlarına girerken ve çıkarken kısa titreşim.
     BackHandler(enabled = page != SettingsPage.MAIN) {
         navHaptic()
-        page = SettingsPage.MAIN
+        page = if (page == SettingsPage.PLAYER_STYLE) playerStyleReturnPage else SettingsPage.MAIN
     }
 
     val reducedMotion = LocalReducedMotion.current
@@ -206,7 +218,23 @@ fun SettingsScreen(
                 strings = strings,
                 themeConfig = themeConfig,
                 onThemeConfigChange = onThemeConfigChange,
+                onOpenPlayerStyle = {
+                    navHaptic()
+                    playerStyleReturnPage = SettingsPage.APPEARANCE
+                    page = SettingsPage.PLAYER_STYLE
+                },
+                playerStyleSummary = playerStyleSummary,
                 onBack = { page = SettingsPage.MAIN },
+            )
+
+            SettingsPage.PLAYER_STYLE -> PlayerStyleSettingsScreen(
+                strings = strings,
+                prefs = prefs,
+                ctx = ctx,
+                tempoViz = tempoViz,
+                onTempoVizChange = onTempoVizChange,
+                micLauncher = micLauncher,
+                onBack = { page = playerStyleReturnPage },
             )
 
             SettingsPage.INTEGRATIONS -> IntegrationsScreen(
@@ -233,6 +261,12 @@ fun SettingsScreen(
                 onOpenWrappedDialog = onOpenWrappedDialog,
                 onOpenHistoryDialog = onOpenHistoryDialog,
                 onOpenAppearance = { navHaptic(); page = SettingsPage.APPEARANCE },
+                onOpenPlayerStyle = {
+                    navHaptic()
+                    playerStyleReturnPage = SettingsPage.MAIN
+                    page = SettingsPage.PLAYER_STYLE
+                },
+                playerStyleSummary = playerStyleSummary,
                 onOpenIntegrations = { navHaptic(); page = SettingsPage.INTEGRATIONS },
                 onClose = onClose,
                 allSongs = allSongs,
@@ -261,6 +295,8 @@ private fun MainSettingsPage(
     onOpenWrappedDialog: () -> Unit,
     onOpenHistoryDialog: () -> Unit,
     onOpenAppearance: () -> Unit,
+    onOpenPlayerStyle: () -> Unit,
+    playerStyleSummary: String,
     onOpenIntegrations: () -> Unit,
     onClose: () -> Unit,
     allSongs: List<AudioFile> = emptyList(),
@@ -271,9 +307,9 @@ private fun MainSettingsPage(
     var showConnectSheet by remember { mutableStateOf(false) }
     var showBulkMetadataDialog by remember { mutableStateOf(false) }
     var showVisualizerStyleDialog by remember { mutableStateOf(false) }
+    var showKeepScreenOnDialog by remember { mutableStateOf(false) }
     var visualizerStyle by remember { mutableStateOf(loadVisualizerStyle(prefs)) }
-    var vinylMode by remember { mutableStateOf(prefs.getBoolean(PREF_VINYL_MODE, false)) }
-    var edgeAuraEnabled by remember { mutableStateOf(prefs.getBoolean(PREF_AMBIENT_EDGE_AURA, true)) }
+    val playerStyleConfig = rememberPlayerStyleConfig(prefs)
     var dailyGoal by remember { mutableStateOf(prefs.getInt("daily_goal_plays", 10)) }
     var storageAccessGranted by remember { mutableStateOf(hasManageExternalStoragePermission(ctx)) }
     val cacheScope = rememberCoroutineScope()
@@ -403,6 +439,14 @@ private fun MainSettingsPage(
                 }
                 item {
                     SettingsGroupCard(title = strings.get("playback")) {
+                        SettingsActionRow(
+                            icon = Icons.Rounded.Tune,
+                            title = strings.get("appearance_player_style"),
+                            subtitle = playerStyleSummary,
+                            showChevron = true,
+                            onClick = onOpenPlayerStyle,
+                        )
+                        SettingsDivider()
                         SettingsToggleRow(
                             icon = Icons.Rounded.Tune,
                             title = strings.get("tempo_visualization"),
@@ -431,27 +475,6 @@ private fun MainSettingsPage(
                             value = visualizerStyleLabel(strings, visualizerStyle),
                             showChevron = true,
                             onClick = { showVisualizerStyleDialog = true },
-                        )
-                        SettingsDivider()
-                        SettingsToggleRow(
-                            icon = Icons.Rounded.Palette,
-                            title = strings.get("vinyl_mode"),
-                            checked = vinylMode,
-                            onCheckedChange = {
-                                vinylMode = it
-                                prefs.edit { putBoolean(PREF_VINYL_MODE, it) }
-                            },
-                        )
-                        SettingsDivider()
-                        SettingsToggleRow(
-                            icon = Icons.Rounded.AutoAwesome,
-                            title = strings.get("ambient_edge_aura"),
-                            subtitle = strings.get("ambient_edge_aura_desc"),
-                            checked = edgeAuraEnabled,
-                            onCheckedChange = {
-                                edgeAuraEnabled = it
-                                prefs.edit { putBoolean(PREF_AMBIENT_EDGE_AURA, it) }
-                            },
                         )
                         SettingsDivider()
                         // Etkin değer cihaz sınıfını da kapsar: zayıf cihazda
@@ -525,17 +548,12 @@ private fun MainSettingsPage(
                             },
                         )
                         SettingsDivider()
-                        var keepScreenOn by remember {
-                            mutableStateOf(prefs.getBoolean("keep_screen_on", false))
-                        }
-                        SettingsToggleRow(
+                        SettingsActionRow(
                             icon = Icons.Rounded.ScreenLockLandscape,
                             title = strings.get("keep_screen_on"),
-                            checked = keepScreenOn,
-                            onCheckedChange = { enabled ->
-                                keepScreenOn = enabled
-                                player.setKeepScreenOn(enabled)
-                            },
+                            value = keepScreenOnModeLabel(strings, playerStyleConfig.keepScreenOnMode),
+                            showChevron = true,
+                            onClick = { showKeepScreenOnDialog = true },
                         )
                     }
                 }
@@ -674,6 +692,24 @@ private fun MainSettingsPage(
                 showVisualizerStyleDialog = false
             },
             onDismiss = { showVisualizerStyleDialog = false },
+        )
+    }
+
+    if (showKeepScreenOnDialog) {
+        SettingsChoiceDialog(
+            title = strings.get("keep_screen_on"),
+            choices = KeepScreenOnMode.entries.map { mode ->
+                SettingsChoice(mode.name, keepScreenOnModeLabel(strings, mode))
+            },
+            selectedId = playerStyleConfig.keepScreenOnMode.name,
+            strings = strings,
+            onSelect = { id ->
+                val chosen = KeepScreenOnMode.valueOf(id)
+                PlayerStylePreferences.update(prefs) { it.copy(keepScreenOnMode = chosen) }
+                player.setKeepScreenOn(chosen != KeepScreenOnMode.NEVER)
+                showKeepScreenOnDialog = false
+            },
+            onDismiss = { showKeepScreenOnDialog = false },
         )
     }
 

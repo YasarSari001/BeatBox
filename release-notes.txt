@@ -1,6 +1,6 @@
-BeatBox 3.9.54
+BeatBox 3.9.55
 
-- Gerçek FFT Spektrumu ve Tempo Görselleştirici: BeatSpectrumAnalyzer (logaritmik FFT bantları, AGC, tepe tutma başlıkları, spectral-flux bas vuruşu ve BPM tahmini) ile Android ve masaüstünde 4 yeni stil (Spektrum, Aurora Dalgası, Dairesel Hale, Minimal Çizgi).
-- Tam Ekran Oynatıcı ve Atmosfer: Dokunarak geçişli Plak/CD modu (oluklu vinil, pikap kolu, dönen kapak), vuruşa duyarlı hale/ölçeklendirme, Ambient Edge Aura, 3 katmanlı mesh gradient zemin ve 12 dilde yeni ayarlar.
-- Arka Plan ve Sıra Dayanıklılığı: Android 14-16 için ACTION_KEEP_ALIVE ön plan servisi koruması, yapışkan kulaklık bağlantısı koruması, Yeniden Dinle kartlarında albüm/kütüphane devamı ve aynı şarkıda crossfade/tekrar devamı düzeltmeleri.
-- Uygulama Genelinde Akıcı Animasyonlar: MiniPlayer, tam ekran ve yer paylaşımları, ayarlar alt sayfaları, Ana Ekran rafları ile Kütüphane ve çalma listesi satırlarında 60 FPS geçişler ve liste animasyonları.
+- Metrolist Tam Ekran Oynatıcı Yapısı: Modern (şekli dönüşen oynat/duraklat hapı ve esnek yan düğmeler), Vintage ve Classic oynatıcı türleri; bağlantılı eylem grupları, alt sıra çekmece tutamacı ve iki bölmeli yatay ekran desteği.
+- 5 Arka Plan ve Tam Ekran Kapak Akışı: Bulanık Kapak, Düz Renk, Gradyan, Animasyonlu Gradyan, Akışkan (Liquid — API 33+ AGSL gölgelendirici ve CPU yedekli) arka plan stilleri ile Tam Ekran Kapak Akışı (FullscreenArtworkBleed).
+- 5 İlerleme Çubuğu ve Zengin Jestler: Wavy, Squiggly, İnce Çizgi, Ses Dalgası ve Varsayılan ilerleme çubukları (kalınlık ayarlı); hassasiyet ayarlı komşu kapak kaydırma önizlemesi, çift dokunuşla ±sarma, oynatıcı içinde satır içi senkron şarkı sözleri ve aktif söz satırı.
+- Oynatıcı Stili Ayarları ve Yedekleme: Ayarlar → Görünüm/Oynatma ve tam ekran oynatıcı araç menüsünden anında özelleştirilebilen Oynatıcı Stili ekranı, Tek Renkli Kontroller, Eylemleri Alta Taşıma, Sürükleyici Mod, KeepScreenOnMode ve 12 dil çevirisi.

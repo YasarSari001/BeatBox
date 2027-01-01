@@ -363,6 +363,87 @@ fun SettingsChoiceDialog(
     )
 }
 
+/** Metrolist'teki satır içi kaydırıcı ayar bileşeni (`SettingsInlineSlider`). */
+@Composable
+fun SettingsSliderRow(
+    icon: ImageVector,
+    title: String,
+    valueLabel: String,
+    value: Float,
+    defaultValue: Float,
+    range: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    resetLabel: String,
+    subtitle: String? = null,
+    enabled: Boolean = true,
+    onValueChange: (Float) -> Unit,
+) {
+    val tapHaptic = rememberNavigationHaptic()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SettingsRowIcon(icon, enabled)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = if (enabled) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                    },
+                )
+                if (subtitle != null) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.5f),
+                    )
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 0.14f else 0.06f),
+            ) {
+                Text(
+                    text = valueLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.45f),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+            if (enabled && kotlin.math.abs(value - defaultValue) > 0.01f) {
+                Spacer(Modifier.width(6.dp))
+                TextButton(
+                    onClick = {
+                        tapHaptic()
+                        onValueChange(defaultValue)
+                    },
+                ) {
+                    Text(resetLabel, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        androidx.compose.material3.Slider(
+            value = value.coerceIn(range.start, range.endInclusive),
+            onValueChange = onValueChange,
+            valueRange = range,
+            steps = steps,
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth().padding(start = 48.dp),
+        )
+    }
+}
+
 /** Tema modunun yerelleştirilmiş adı. */
 fun themeModeLabel(strings: Strings, mode: ThemeMode): String = when (mode) {
     ThemeMode.AUTO -> strings.get("theme_mode_auto")

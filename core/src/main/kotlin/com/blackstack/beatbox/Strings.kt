@@ -1,6 +1,7 @@
 package com.blackstack.beatbox
 
 import com.blackstack.beatbox.i18n.extraTranslations
+import com.blackstack.beatbox.i18n.playerStyleTranslations
 
 class Strings(val lang: AppLanguage) {
     // Multi-language support: EN, TR, ES, FR, DE, IT, PT, RU, JA, ZH, AR, KO
@@ -991,7 +992,7 @@ class Strings(val lang: AppLanguage) {
             "ja" to "最大化された音量と豊かな響き", "zh" to "最大音量与饱满丰沛音质",
             "ar" to "أقصى مستوى صوت وامتلاء غني", "ko" to "최대화된 음량과 풍부한 공간감"
         ),
-    ) + extraTranslations
+    ) + extraTranslations + playerStyleTranslations
 
     fun get(key: String): String {
         val keyMap = translations[key] ?: return key

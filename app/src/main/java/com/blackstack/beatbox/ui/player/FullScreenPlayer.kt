@@ -2,44 +2,122 @@
  * BeatBox
  *
  * Bu dosya, GPL-3.0 lisansı altında yayımlanan Metrolist projesinden
- * (https://github.com/MetrolistGroup/Metrolist) uyarlanmıştır.
+ * (https://github.com/MetrolistGroup/Metrolist) uyarlanmıştır:
+ * PlayerScreen.kt, PlayerLayout.kt
  * Uyarlanmış bu dosya da GPL-3.0 koşulları altında dağıtılır.
- *
- * This file is adapted from the Metrolist project, licensed under GPL-3.0.
- * This adapted file is distributed under the terms of GPL-3.0.
  */
 package com.blackstack.beatbox.ui.player
-import com.blackstack.beatbox.*
+
 import android.content.Context
 import android.content.Intent
 import android.database.ContentObserver
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.*
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.*
-import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Nightlight
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,13 +130,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,45 +145,54 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
-import java.util.Locale
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlin.math.abs
-import kotlin.math.roundToInt
-import com.blackstack.beatbox.ui.components.AlbumArtImage
-import com.blackstack.beatbox.ui.components.PREF_AMBIENT_EDGE_AURA
-import com.blackstack.beatbox.ui.components.PREF_VINYL_MODE
+import com.blackstack.beatbox.AudioFile
+import com.blackstack.beatbox.MainActivity
+import com.blackstack.beatbox.Strings
+import com.blackstack.beatbox.auth.findActivity
 import com.blackstack.beatbox.lyrics.LyricsDatabase
 import com.blackstack.beatbox.lyrics.LyricsPreferences
 import com.blackstack.beatbox.lyrics.LyricsProvider
 import com.blackstack.beatbox.lyrics.LyricsState
+import com.blackstack.beatbox.lyrics.LyricsViewModel
+import com.blackstack.beatbox.ui.components.AlbumArtImage
+import com.blackstack.beatbox.ui.components.VisualizerState
+import com.blackstack.beatbox.ui.components.formatTime
+import com.blackstack.beatbox.ui.components.nextSongInQueue
+import com.blackstack.beatbox.ui.components.pressSpring
+import com.blackstack.beatbox.ui.components.previousSongInQueue
+import com.blackstack.beatbox.ui.components.rememberNavigationHaptic
 import com.blackstack.beatbox.ui.lyrics.LyricsScreen
 import com.blackstack.beatbox.ui.lyrics.LyricsShareCardSheet
 import com.blackstack.beatbox.ui.lyrics.ShareCardLine
 import com.blackstack.beatbox.ui.lyrics.findLyricsLineIndex
 import com.blackstack.beatbox.ui.lyrics.shiftLyrics
-import com.blackstack.beatbox.lyrics.LyricsViewModel
-import com.blackstack.beatbox.ui.components.VisualizerState
-import com.blackstack.beatbox.ui.components.formatTime
-import com.blackstack.beatbox.ui.components.pressSpring
-import com.blackstack.beatbox.ui.components.rememberNavigationHaptic
+import com.blackstack.beatbox.ui.settings.PlayerStyleSettingsScreen
+import com.blackstack.beatbox.ui.settings.playerBackgroundLabel
+import com.blackstack.beatbox.ui.settings.playerTypeLabel
 import com.blackstack.beatbox.ui.theme.BeatBoxMotion
 import com.blackstack.beatbox.ui.theme.LocalReducedMotion
 import com.blackstack.beatbox.ui.theme.rememberPerformanceMode
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
- * Metrolist düzenindeki tam ekran oynatıcı.
- *
- * Görsel yapı Metrolist'in modern telefon oynatıcısından uyarlanmıştır:
- * bulanık kapak arka planı, büyük yuvarlak kapak, başlık/sanatçı satırı,
- * ilerleme çubuğu, geniş hap biçimli taşıma kontrolleri ve bağlı eylem
- * çubuğu. BeatBox'a özgü visualizer, hız seçimi, ses düzeyi, ekolayzer,
- * uyku zamanlayıcısı ve sıra çekmecesi korunmuştur.
+ * Metrolist (`MetrolistGroup/Metrolist`) tam ekran oynatıcı yapısı:
+ * - Tüm 5 arka plan stili (`Blurred Artwork`, `Solid`, `Gradient`, `Animated Gradient`, `Liquid`)
+ * - 2 kapak modu (`Compact` yuvarlak / Plak modu veya `Full screen bleed`)
+ * - 3 oynatıcı türü (`Modern`, `Vintage`, `Classic`) ve `Actions at bottom` / `Monochrome controls`
+ * - 5 ilerleme çubuğu stili (`Wavy`, `Squiggly`, `Slim`, `Waveform`, `Default`)
+ * - Oynatıcı içinde canlı satır içi senkronize söz görünümü + tam ekran `LyricsScreen` büyütme
+ * - Kapak üzerinde komşu önizlemeli yatay kaydırma, çift dokunuşla ±sarma ve alt sıra tutamacı
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun FullScreenPlayer(
     player: MainActivity,
@@ -126,78 +213,105 @@ fun FullScreenPlayer(
     onAdd: () -> Unit,
     currentPlaylist: List<AudioFile> = emptyList(),
     onSelectFromQueue: ((AudioFile) -> Unit)? = null,
-    /** Sıra düzenleme (taşıma, çıkarma) üst katmana bildirilir. */
     onQueueChange: ((List<AudioFile>) -> Unit)? = null,
     onOpenEQ: (() -> Unit)? = null,
     onOpenSleepTimer: (() -> Unit)? = null,
     visualizerState: VisualizerState,
-    /** Mini oynatıcı kapağının açılış anındaki konumu; hero morph başlangıcı. */
-    heroSourceBounds: Rect? = null
+    heroSourceBounds: Rect? = null,
 ) {
     val context = LocalContext.current
+    val styleConfig = rememberPlayerStyleConfig(player.prefs)
+    val resolvedArtwork = rememberResolvedArtwork(a)
+
     var pos by remember { mutableFloatStateOf(0f) }
     var drag by remember { mutableStateOf(false) }
     var currentSpeed by remember { mutableFloatStateOf(player.prefs.getFloat("playback_speed", 1.0f)) }
-    var showLyrics by remember { mutableStateOf(false) }
+
+    var inlineLyricsVisible by remember { mutableStateOf(false) }
+    var showFullscreenLyrics by remember { mutableStateOf(false) }
+    var showLyricsOptionsSheet by remember { mutableStateOf(false) }
     var showQueueSheet by remember { mutableStateOf(false) }
     var showToolsSheet by remember { mutableStateOf(false) }
+    var showPlayerStyleSettings by remember { mutableStateOf(false) }
     var showSongInfoDialog by remember { mutableStateOf(false) }
     var showShareCard by remember { mutableStateOf(false) }
     var showSongCard by remember { mutableStateOf(false) }
     var showSpeedDialog by remember { mutableStateOf(false) }
     var showTagEditDialog by remember { mutableStateOf(false) }
     var showCarMode by remember { mutableStateOf(false) }
-    var vinylMode by remember {
-        mutableStateOf(player.prefs.getBoolean(PREF_VINYL_MODE, false))
-    }
-    var edgeAuraEnabled by remember {
-        mutableStateOf(player.prefs.getBoolean(PREF_AMBIENT_EDGE_AURA, true))
-    }
-    DisposableEffect(player.prefs) {
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
-            if (key == PREF_AMBIENT_EDGE_AURA) {
-                edgeAuraEnabled = sp.getBoolean(PREF_AMBIENT_EDGE_AURA, true)
-            } else if (key == PREF_VINYL_MODE) {
-                vinylMode = sp.getBoolean(PREF_VINYL_MODE, false)
-            }
-        }
-        player.prefs.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { player.prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
-    // A–B döngüsü: şarkı değiştiğinde sıfırlanır.
+
     var loopStartMs by remember(a.id) { mutableStateOf<Long?>(null) }
     var loopEndMs by remember(a.id) { mutableStateOf<Long?>(null) }
-    // Büyüt düğmesi söz sayfasını doğrudan tam ekran açar.
     var lyricsStartFullscreen by remember { mutableStateOf(false) }
 
-    // Oynatıcı içindeki menü ve ekran geçişlerinde kısa titreşim.
     val navHaptic = rememberNavigationHaptic()
     LaunchedEffect(
-        showLyrics,
+        showFullscreenLyrics,
         showQueueSheet,
         showToolsSheet,
+        showPlayerStyleSettings,
         showSongInfoDialog,
         showShareCard,
         showSongCard,
-        showSpeedDialog
+        showSpeedDialog,
     ) {
-        val anyOpen = showLyrics || showQueueSheet || showToolsSheet ||
+        if (showFullscreenLyrics || showQueueSheet || showToolsSheet || showPlayerStyleSettings ||
             showSongInfoDialog || showShareCard || showSongCard || showSpeedDialog
-        if (anyOpen) navHaptic()
+        ) {
+            navHaptic()
+        }
     }
 
-    // ── Hero morph ────────────────────────────────────────────────────────
-    // Kapak, mini oynatıcıdaki küçük boyutundan tam ekran boyutuna büyür.
-    // Gerçek kapak, morph tamamlanana kadar görünmez kalır; geçiş katmanı
-    // aradaki kareyi çizer.
+    val backdropIsDark = isPlayerBackdropDark(
+        style = styleConfig.backgroundStyle,
+        thumbnailStyle = styleConfig.thumbnailStyle,
+        lyricsVisible = inlineLyricsVisible,
+        hasArtwork = resolvedArtwork.bitmap != null,
+    )
+    val palette = resolvePlayerControlPalette(
+        monochrome = styleConfig.monochromeControls,
+        backdropIsDark = backdropIsDark,
+        colorScheme = MaterialTheme.colorScheme,
+    )
+
+    // Ekran uyanık tutma + sürükleyici sistem çubuğu yönetimi + durum çubuğu ikon kontrastı.
+    val view = LocalView.current
+    val activity = context.findActivity()
+    val appIsDark = isSystemInDarkTheme()
+    val lyricsVisibleNow = inlineLyricsVisible || showFullscreenLyrics
+    DisposableEffect(styleConfig.keepScreenOnMode, isPlaying, lyricsVisibleNow) {
+        view.keepScreenOn = styleConfig.keepScreenOnMode.keepsAwake(isPlaying, lyricsVisibleNow)
+        onDispose { view.keepScreenOn = false }
+    }
+    DisposableEffect(styleConfig.immersivePlayer, backdropIsDark) {
+        val window = activity?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        controller?.isAppearanceLightStatusBars = !backdropIsDark
+        controller?.isAppearanceLightNavigationBars = !backdropIsDark
+        if (styleConfig.immersivePlayer) {
+            controller?.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller?.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller?.show(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose {
+            controller?.show(WindowInsetsCompat.Type.systemBars())
+            controller?.isAppearanceLightStatusBars = !appIsDark
+            controller?.isAppearanceLightNavigationBars = !appIsDark
+        }
+    }
+
+    // Hero morph (mini oynatıcı kapağından tam ekrana yumuşak geçiş).
     val reducedMotion = LocalReducedMotion.current
     val performanceMode = rememberPerformanceMode()
     val scope = rememberCoroutineScope()
-    // Ölçüsü alınamamış veya sıfır kalmış bir kaynak kullanılmaz; aksi halde
-    // kapak ekranın sol üst köşesinden büyüyerek gelirdi.
-    val validSource = heroSourceBounds?.takeIf { it.width > 1f && it.height > 1f }
+    val validSource = heroSourceBounds?.takeIf {
+        it.width > 1f && it.height > 1f && styleConfig.thumbnailStyle == PlayerThumbnailStyle.COMPACT
+    }
     val morph = remember { Animatable(if (validSource == null) 1f else 0f) }
     var artBounds by remember { mutableStateOf<Rect?>(null) }
+    var textBounds by remember { mutableStateOf<Rect?>(null) }
     var closeStarted by remember { mutableStateOf(false) }
 
     LaunchedEffect(artBounds) {
@@ -209,44 +323,41 @@ fun FullScreenPlayer(
                 morph.animateTo(
                     targetValue = 1f,
                     animationSpec = tween(
-                        durationMillis = if (performanceMode) 260 else BeatBoxMotion.Cinematic,
-                        easing = BeatBoxMotion.ExpressiveEasing
-                    )
+                        durationMillis = if (performanceMode) 240 else BeatBoxMotion.Cinematic,
+                        easing = BeatBoxMotion.ExpressiveEasing,
+                    ),
                 )
             }
         }
     }
 
-    // Kapatma tek seferliktir: üst çubuk, geri tuşu ve aşağı sürükleme aynı
-    // yoldan geçer; yarım kalan morph ikinci kez tetiklenmez. Kapak önce mini
-    // oynatıcıdaki yerine küçülür, sonra ekran kapanır.
     val closePlayer: () -> Unit = {
-        if (!closeStarted) {
-            closeStarted = true
-            if (validSource != null && !reducedMotion && morph.value > 0.98f) {
-                scope.launch {
-                    // Animasyon yarıda kesilse de (ör. uygulama arka plana
-                    // alınınca coroutine iptal edilir) ekran kapanmalı; aksi
-                    // halde bayrak takılı kalır ve oynatıcı bir daha kapanmaz.
-                    try {
-                        morph.animateTo(
-                            targetValue = 0f,
-                            animationSpec = tween(
-                                durationMillis = if (performanceMode) 200 else 300,
-                                easing = FastOutLinearInEasing
+        when {
+            showPlayerStyleSettings -> showPlayerStyleSettings = false
+            showFullscreenLyrics -> showFullscreenLyrics = false
+            !closeStarted -> {
+                closeStarted = true
+                if (validSource != null && !reducedMotion && morph.value > 0.98f) {
+                    scope.launch {
+                        try {
+                            morph.animateTo(
+                                targetValue = 0f,
+                                animationSpec = tween(
+                                    durationMillis = if (performanceMode) 180 else 280,
+                                    easing = FastOutLinearInEasing,
+                                ),
                             )
-                        )
-                    } finally {
-                        onCollapse()
+                        } finally {
+                            onCollapse()
+                        }
                     }
+                } else {
+                    onCollapse()
                 }
-            } else {
-                onCollapse()
             }
         }
     }
 
-    // Geri tuşu da ekranın kendi kapanış animasyonunu kullanır.
     BackHandler { closePlayer() }
 
     val audioManager = remember(context) {
@@ -258,7 +369,6 @@ fun FullScreenPlayer(
     var currentVolume by remember(audioManager) {
         mutableIntStateOf(audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0)
     }
-    // Fiziksel ses tuşlarıyla değişen ses düzeyini araç paneline canlı yansıt.
     DisposableEffect(context, audioManager, showToolsSheet) {
         if (!showToolsSheet || audioManager == null) {
             onDispose { }
@@ -270,11 +380,7 @@ fun FullScreenPlayer(
                 }
             }
             runCatching {
-                context.contentResolver.registerContentObserver(
-                    Settings.System.CONTENT_URI,
-                    true,
-                    observer
-                )
+                context.contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, observer)
             }
             onDispose {
                 runCatching { context.contentResolver.unregisterContentObserver(observer) }
@@ -290,22 +396,28 @@ fun FullScreenPlayer(
                 return (try {
                     val ctx = player.applicationContext
                     val database = LyricsDatabase.getDatabase(ctx)
-                    val lyricsProvider = LyricsProvider(
+                    val provider = LyricsProvider(
                         context = ctx,
                         lyricsCache = database.lyricsCacheDao(),
-                        strings = strings
+                        strings = strings,
                     )
-                    LyricsViewModel(lyricsProvider, strings)
+                    LyricsViewModel(provider, strings)
                 } catch (e: Exception) {
                     android.util.Log.e("FullScreenPlayer", "Error creating LyricsViewModel", e)
                     LyricsViewModel(null, strings)
                 }) as T
             }
-        }
+        },
     )
 
-    // Konum yalnızca oynatma sırasında ve kullanıcı çubuğu sürüklemiyorken
-    // okunur; sürükleme sırasında değer parmakla birlikte ilerler.
+    val lyricsPrefsStore = remember(context) {
+        context.getSharedPreferences(LyricsPreferences.PREFS_NAME, Context.MODE_PRIVATE)
+    }
+    var lyricsUserPrefs by remember { mutableStateOf(LyricsPreferences.load(lyricsPrefsStore)) }
+    val lyricsOffsetMs = remember(a.id, showFullscreenLyrics, inlineLyricsVisible, showLyricsOptionsSheet) {
+        LyricsPreferences.loadSyncOffset(lyricsPrefsStore, a.id)
+    }
+
     LaunchedEffect(isPlaying, performanceMode, a.id) {
         while (isPlaying) {
             if (!drag) {
@@ -318,37 +430,58 @@ fun FullScreenPlayer(
                 } else {
                     pos = nowMs.toFloat()
                 }
+                if (inlineLyricsVisible || styleConfig.showLyricsOnPlayer) {
+                    lyricsViewModel.updatePlaybackPosition(pos.toLong())
+                }
             }
-            delay(if (performanceMode) 300 else 120)
+            delay(if (performanceMode) 280 else 100)
         }
     }
 
     LaunchedEffect(a.id) {
         pos = player.getCurrentPosition().toFloat()
         currentVolume = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: currentVolume
+        lyricsViewModel.loadLyrics(a)
     }
 
-    LaunchedEffect(showLyrics) {
-        if (showLyrics) {
-            player.musicService?.setLyricsPositionCallback { position ->
-                lyricsViewModel.updatePlaybackPosition(position)
-            }
+    LaunchedEffect(showShareCard) {
+        if (showShareCard) lyricsViewModel.loadLyrics(a)
+    }
+
+    LaunchedEffect(showFullscreenLyrics) {
+        if (showFullscreenLyrics) {
+            player.musicService?.setLyricsPositionCallback { p -> lyricsViewModel.updatePlaybackPosition(p) }
         } else {
             player.musicService?.removeLyricsPositionCallback()
         }
     }
+    DisposableEffect(Unit) { onDispose { player.musicService?.removeLyricsPositionCallback() } }
 
-    DisposableEffect(Unit) {
-        onDispose { player.musicService?.removeLyricsPositionCallback() }
+    val lyricsState by lyricsViewModel.lyricsState.collectAsState()
+    val rawLyrics = (lyricsState as? LyricsState.Success)?.lyrics
+    val shiftedLyrics = remember(rawLyrics, lyricsOffsetMs) {
+        rawLyrics?.let { shiftLyrics(it, lyricsOffsetMs) }
+    }
+    val hasTimedLyrics = remember(shiftedLyrics) {
+        shiftedLyrics?.lines?.let { lines -> lines.size > 1 && lines.any { it.timestampMs > 0L } } == true
+    }
+    val activeLyricIndex = remember(shiftedLyrics, pos.toLong()) {
+        val lines = shiftedLyrics?.lines.orEmpty()
+        if (lines.isEmpty()) 0 else findLyricsLineIndex(lines, pos.toLong())
+    }
+    val activeLyricLine = if (hasTimedLyrics) {
+        shiftedLyrics?.lines?.getOrNull(activeLyricIndex)?.text
+    } else {
+        null
     }
 
-    // Oynatıcı üst alanda canlı sözleri gösterir; sözler her şarkıda yüklenir.
-    val lyricsState by lyricsViewModel.lyricsState.collectAsState()
-    val hasLyrics = (lyricsState as? LyricsState.Success)
-        ?.lyrics?.lines?.isNotEmpty() == true
-    LaunchedEffect(a.id) { lyricsViewModel.loadLyrics(a) }
-    LaunchedEffect(showShareCard) {
-        if (showShareCard) lyricsViewModel.loadLyrics(a)
+    // Komşu şarkılar (kapak kaydırma önizlemesi için).
+    val neighborQueue = remember(currentPlaylist) { currentPlaylist }
+    val prevNeighbor = remember(neighborQueue, a.id, isShuffle) {
+        if (neighborQueue.size > 1 && !isShuffle) previousSongInQueue(neighborQueue, a.id, false) else null
+    }
+    val nextNeighbor = remember(neighborQueue, a.id, isShuffle) {
+        if (neighborQueue.size > 1 && !isShuffle) nextSongInQueue(neighborQueue, a.id, false) else null
     }
 
     val shareSong: () -> Unit = {
@@ -357,10 +490,377 @@ fun FullScreenPlayer(
             putExtra(Intent.EXTRA_SUBJECT, "${a.title} - ${a.artist}")
             putExtra(
                 Intent.EXTRA_TEXT,
-                "${strings.get("share_message")}\n\"${a.title}\" - ${a.artist}\n\n#BeatBox #Music"
+                "${strings.get("share_message")}\n\"${a.title}\" - ${a.artist}\n\n#BeatBox #Music",
             )
         }
         context.startActivity(Intent.createChooser(shareIntent, strings.get("share_song")))
+    }
+
+    val sleepBadgeLabel = remember(
+        player.isSleepTimerRunning,
+        player.sleepAfterCurrentSong,
+        player.sleepTimerMinutes,
+        player.sleepTimerSeconds,
+    ) {
+        when {
+            player.isSleepTimerRunning -> String.format(
+                Locale.ROOT,
+                "%02d:%02d",
+                player.sleepTimerMinutes,
+                player.sleepTimerSeconds,
+            )
+            player.sleepAfterCurrentSong -> strings.get("sleep_after_song_short")
+            else -> null
+        }
+    }
+    val sleepActive = player.isSleepTimerRunning || player.sleepAfterCurrentSong
+
+    val onSeekBy: (Long) -> Unit = { deltaMs ->
+        val dur = a.duration.coerceAtLeast(1L)
+        val target = (pos.toLong() + deltaMs).coerceIn(0L, dur)
+        pos = target.toFloat()
+        player.seekTo(target.toInt())
+    }
+
+    val topHeader: @Composable (Modifier) -> Unit = { headerMod ->
+        Box(
+            modifier = headerMod
+                .fillMaxWidth()
+                .height(48.dp)
+                .chromeEntrance(1),
+        ) {
+            if (styleConfig.showCollapseButton) {
+                PlayerScaleIconButton(
+                    icon = Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = strings.get("collapse"),
+                    onClick = closePlayer,
+                    iconSize = 24.dp,
+                    size = 38.dp,
+                    tint = palette.inactiveContentColor,
+                    containerColor = palette.inactiveContainerColor,
+                    modifier = Modifier.align(Alignment.CenterStart),
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = 88.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = strings.get("now_playing_badge"),
+                    color = palette.textColor.copy(alpha = 0.78f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.sp,
+                    maxLines = 1,
+                )
+                val bpm = visualizerState.estimatedBpm
+                if (isPlaying && bpm in 50..220) {
+                    Text(
+                        text = "$bpm BPM",
+                        color = palette.accentContentColor.copy(alpha = 0.90f),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.align(Alignment.CenterEnd),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (onOpenEQ != null) {
+                    PlayerScaleIconButton(
+                        icon = Icons.Rounded.Equalizer,
+                        contentDescription = strings.get("equalizer"),
+                        onClick = onOpenEQ,
+                        size = 38.dp,
+                        iconSize = 20.dp,
+                        tint = palette.inactiveContentColor,
+                        containerColor = palette.inactiveContainerColor,
+                    )
+                }
+                PlayerScaleIconButton(
+                    icon = Icons.Rounded.MoreVert,
+                    contentDescription = strings.get("tools_title"),
+                    onClick = { showToolsSheet = true },
+                    size = 38.dp,
+                    iconSize = 20.dp,
+                    tint = palette.inactiveContentColor,
+                    containerColor = palette.inactiveContainerColor,
+                )
+            }
+        }
+    }
+
+    val centerStage: @Composable (Modifier) -> Unit = { stageMod ->
+        AnimatedContent(
+            targetState = inlineLyricsVisible,
+            transitionSpec = {
+                fadeIn(tween(340, delayMillis = 60)) togetherWith fadeOut(tween(260))
+            },
+            label = "player_center_lyrics_toggle",
+            modifier = stageMod,
+        ) { showInlineLyrics ->
+            if (showInlineLyrics) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    when (val state = lyricsState) {
+                        is LyricsState.Success -> {
+                            val lines = shiftedLyrics?.lines.orEmpty()
+                            if (lines.isEmpty()) {
+                                InlineLyricsEmpty(
+                                    message = strings.get("no_lyrics_found"),
+                                    strings = strings,
+                                    textColor = palette.textColor,
+                                    onRetry = { lyricsViewModel.retry(a) },
+                                    onOpenFullscreen = {
+                                        lyricsStartFullscreen = false
+                                        showFullscreenLyrics = true
+                                    },
+                                )
+                            } else {
+                                MetrolistLyrics(
+                                    lines = lines,
+                                    activeIndex = activeLyricIndex,
+                                    positionProvider = { pos.toLong() },
+                                    strings = strings,
+                                    onSeek = { ms ->
+                                        pos = ms.toFloat()
+                                        player.seekTo(ms.toInt())
+                                    },
+                                    onLongPress = { _, _ -> showLyricsOptionsSheet = true },
+                                    modifier = Modifier.fillMaxSize(),
+                                    textSizeSp = lyricsUserPrefs.textSizeSp.coerceAtMost(30f),
+                                    lineSpacing = lyricsUserPrefs.lineSpacing,
+                                    progressiveBlur = lyricsUserPrefs.progressiveBlur,
+                                    showTranslation = lyricsUserPrefs.showTranslation,
+                                    showRomanization = lyricsUserPrefs.showRomanization,
+                                    glowEnabled = lyricsUserPrefs.glowEnabled,
+                                    clickToSeek = lyricsUserPrefs.clickToSeek,
+                                    scrollSpeed = lyricsUserPrefs.scrollSpeed,
+                                    synced = hasTimedLyrics,
+                                )
+                            }
+                        }
+
+                        is LyricsState.Error -> {
+                            InlineLyricsEmpty(
+                                message = state.message,
+                                strings = strings,
+                                textColor = palette.textColor,
+                                onRetry = { lyricsViewModel.retry(a) },
+                                onOpenFullscreen = {
+                                    lyricsStartFullscreen = false
+                                    showFullscreenLyrics = true
+                                },
+                            )
+                        }
+
+                        LyricsState.Loading, LyricsState.Idle -> {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(30.dp),
+                                    color = palette.accentContentColor,
+                                    strokeWidth = 2.5.dp,
+                                )
+                                Text(
+                                    text = strings.get("loading_lyrics"),
+                                    color = palette.subTextColor,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                MetrolistArtworkStage(
+                    audio = a,
+                    prevAudio = prevNeighbor,
+                    nextAudio = nextNeighbor,
+                    isPlaying = isPlaying,
+                    styleConfig = styleConfig,
+                    beatPulseProvider = { visualizerState.beatPulse },
+                    morphAlphaProvider = { morph.value },
+                    activeLyricLine = activeLyricLine,
+                    strings = strings,
+                    onPrev = onPrev,
+                    onNext = onNext,
+                    onCollapse = closePlayer,
+                    onSeekBy = onSeekBy,
+                    onToggleVinylMode = {
+                        PlayerStylePreferences.update(player.prefs) { it.copy(vinylMode = !it.vinylMode) }
+                    },
+                    onOpenLyrics = { inlineLyricsVisible = true },
+                    onArtBoundsChange = { rect -> artBounds = rect },
+                )
+            }
+        }
+    }
+
+    val titleAndActionRow: @Composable () -> Unit = {
+        val showSmallArtBesideTitle = inlineLyricsVisible
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .onGloballyPositioned { textBounds = it.let { coords ->
+                    val rootPos = coords.localToRoot(Offset.Zero)
+                    Rect(rootPos.x, rootPos.y, rootPos.x + coords.size.width, rootPos.y + coords.size.height)
+                } }
+                .chromeEntrance(2),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AnimatedVisibility(
+                    visible = showSmallArtBesideTitle,
+                    enter = expandHorizontally(tween(240)) + fadeIn(tween(200)),
+                    exit = shrinkHorizontally(tween(200)) + fadeOut(tween(150)),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AlbumArtImage(
+                            a = a,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { inlineLyricsVisible = false },
+                            isHQ = true,
+                        )
+                        Spacer(Modifier.width(12.dp))
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = a.title,
+                        color = palette.textColor,
+                        style = if (showSmallArtBesideTitle) {
+                            MaterialTheme.typography.titleMedium
+                        } else {
+                            MaterialTheme.typography.titleLarge
+                        },
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2500),
+                    )
+                    Text(
+                        text = a.artist.takeIf { it.isNotBlank() && it != "<unknown>" }
+                            ?: strings.get("unknown_artist"),
+                        color = palette.subTextColor,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 3000),
+                    )
+                }
+            }
+
+            Spacer(Modifier.width(12.dp))
+
+            MetrolistActionRow(
+                playerType = styleConfig.playerType,
+                isLyricsVisible = inlineLyricsVisible,
+                isFav = isFav,
+                palette = palette,
+                strings = strings,
+                onToggleFav = onToggleFav,
+                onShare = shareSong,
+                onExpandLyrics = {
+                    lyricsStartFullscreen = true
+                    showFullscreenLyrics = true
+                },
+                onShowLyricsOptions = { showLyricsOptionsSheet = true },
+                onShowTools = { showToolsSheet = true },
+            )
+        }
+    }
+
+    val seekAndBadgesSection: @Composable (ColumnScope.() -> Unit) = {
+        MetrolistSeekSection(
+            positionProvider = { pos },
+            durationMs = a.duration,
+            audioKey = a.id,
+            isPlaying = isPlaying,
+            visualizerState = visualizerState,
+            sliderStyle = styleConfig.sliderStyle,
+            trackThicknessDp = styleConfig.sliderThicknessDp,
+            accentColor = palette.activeContainerColor,
+            textColor = palette.textColor,
+            contentDescription = strings.get("seek_position"),
+            audioUri = a.uri,
+            loopStartFraction = loopStartMs?.let { (it / trackDurationOf(a.duration)).coerceIn(0f, 1f) },
+            loopEndFraction = loopEndMs?.let { (it / trackDurationOf(a.duration)).coerceIn(0f, 1f) },
+            onScrubStart = { drag = true },
+            onScrub = { fraction -> pos = fraction * trackDurationOf(a.duration) },
+            onScrubFinished = { fraction ->
+                val target = (fraction * trackDurationOf(a.duration)).toInt()
+                pos = target.toFloat()
+                player.seekTo(target)
+                drag = false
+            },
+            modifier = Modifier.chromeEntrance(3),
+        )
+
+        if (loopStartMs != null || sleepActive) {
+            Spacer(Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (loopStartMs != null) {
+                    val startText = formatTime(loopStartMs ?: 0L)
+                    val endText = loopEndMs?.let(::formatTime) ?: "…"
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(palette.inactiveContainerColor)
+                            .clickable {
+                                loopStartMs = null
+                                loopEndMs = null
+                            }
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(Icons.Rounded.Repeat, contentDescription = null, tint = palette.accentContentColor, modifier = Modifier.size(14.dp))
+                        Text("A $startText → B $endText", color = palette.textColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Icon(Icons.Rounded.Close, contentDescription = strings.get("ab_loop_clear"), tint = palette.subTextColor, modifier = Modifier.size(13.dp))
+                    }
+                }
+                if (sleepActive && sleepBadgeLabel != null) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(palette.inactiveContainerColor)
+                            .clickable { onOpenSleepTimer?.invoke() }
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(Icons.Rounded.Nightlight, contentDescription = strings.get("sleep_timer"), tint = palette.accentContentColor, modifier = Modifier.size(13.dp))
+                        Text(sleepBadgeLabel, color = palette.textColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
     }
 
     // Tam ekran katmanı alttaki ekrana dokunuşları geçirmemeli.
@@ -369,344 +869,209 @@ fun FullScreenPlayer(
             .fillMaxSize()
             .clickable(
                 indication = null,
-                interactionSource = remember { MutableInteractionSource() }
-            ) { }
+                interactionSource = remember { MutableInteractionSource() },
+            ) { },
     ) {
-        PlayerBackdrop(
+        MetrolistPlayerBackdrop(
             audio = a,
+            resolvedArtwork = resolvedArtwork,
+            backgroundStyle = styleConfig.backgroundStyle,
+            thumbnailStyle = styleConfig.thumbnailStyle,
+            isPlaying = isPlaying,
+            isLyricsVisible = inlineLyricsVisible,
+            textBounds = textBounds,
             beatPulseProvider = { visualizerState.beatPulse },
-            edgeAuraEnabled = edgeAuraEnabled,
+            edgeAuraEnabled = styleConfig.ambientEdgeAura,
         )
 
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 18.dp)
+                .navigationBarsPadding(),
         ) {
-            // 1. Üst bar: kapat, "şimdi çalıyor" rozeti ve araç sayfası düğmesi.
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .chromeEntrance(1)
-            ) {
-                PlayerScaleIconButton(
-                    icon = Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = strings.get("collapse"),
-                    onClick = closePlayer,
-                    iconSize = 26.dp,
-                    modifier = Modifier.align(Alignment.CenterStart)
-                )
-                Column(
-                    modifier = Modifier.align(Alignment.Center),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = strings.get("now_playing_badge"),
-                        color = Color.White.copy(alpha = 0.78f),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.sp,
-                        maxLines = 1,
-                    )
-                    val bpm = visualizerState.estimatedBpm
-                    if (isPlaying && bpm in 50..220) {
-                        Text(
-                            text = "$bpm BPM",
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.90f),
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.sp,
-                            maxLines = 1,
-                        )
-                    }
-                }
-                PlayerScaleIconButton(
-                    icon = Icons.Rounded.MoreVert,
-                    contentDescription = strings.get("tools_title"),
-                    onClick = { showToolsSheet = true },
-                    modifier = Modifier.align(Alignment.CenterEnd)
-                )
-            }
+            val isLandscapeTwoPane = maxWidth >= 600.dp && maxWidth > maxHeight
+            val compactHeight = maxHeight < 660.dp
 
-            // Üst alan: Metrolist oynatıcısındaki gibi büyük kapak.
-            // Aşağı sürüklemek oynatıcıyı kapatır.
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
-                BoxWithConstraints(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val artSize = minOf(maxWidth * 0.80f, maxHeight * 0.92f)
-                    AnimatedContent(
-                        targetState = a,
-                        transitionSpec = {
-                            val duration = 360
-                            val enter = if (animDir > 0) {
-                                slideInHorizontally(animationSpec = tween(duration)) { it } +
-                                    fadeIn(animationSpec = tween(duration / 2)) +
-                                    scaleIn(initialScale = 0.92f, animationSpec = tween(duration))
-                            } else {
-                                slideInHorizontally(animationSpec = tween(duration)) { -it } +
-                                    fadeIn(animationSpec = tween(duration / 2)) +
-                                    scaleIn(initialScale = 1.08f, animationSpec = tween(duration))
-                            }
-                            val exit = if (animDir > 0) {
-                                slideOutHorizontally(animationSpec = tween(duration)) { -it } +
-                                    fadeOut(animationSpec = tween(duration / 2)) +
-                                    scaleOut(targetScale = 1.04f, animationSpec = tween(duration))
-                            } else {
-                                slideOutHorizontally(animationSpec = tween(duration)) { it } +
-                                    fadeOut(animationSpec = tween(duration / 2)) +
-                                    scaleOut(targetScale = 0.96f, animationSpec = tween(duration))
-                            }
-                            (enter togetherWith exit).using(SizeTransform(clip = false))
-                        },
-                        label = "song_transition",
-                        modifier = Modifier.fillMaxSize()
-                    ) { song ->
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            PlayerArtwork(
-                                audio = song,
-                                size = artSize,
-                                alphaProvider = { morph.value },
-                                isPlaying = isPlaying && song.id == a.id,
-                                vinylMode = vinylMode,
-                                beatPulseProvider = { visualizerState.beatPulse },
-                                onToggleVinylMode = {
-                                    val next = !vinylMode
-                                    vinylMode = next
-                                    player.prefs.edit().putBoolean(PREF_VINYL_MODE, next).apply()
-                                },
-                                onBoundsChange = { rect -> artBounds = rect },
-                                onNext = onNext,
-                                onPrev = onPrev,
-                                onCollapse = closePlayer
-                            )
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(4.dp))
-
-            // 2. Kapak altında şarkı adı ve sanatçı, ortada.
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .chromeEntrance(2),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = a.title,
-                    color = Color.White,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = a.artist.takeIf { it.isNotBlank() && it != "<unknown>" }
-                        ?: strings.get("unknown_artist"),
-                    color = Color.White.copy(alpha = 0.78f),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            Spacer(Modifier.height(6.dp))
-
-            // Dalga formu biçiminde ilerleme çubuğu ve süreler.
-            // Sürüklerken konumun zamanı balon içinde gösterilir.
-            PlayerSeekSection(
-                modifier = Modifier.chromeEntrance(3),
-                positionProvider = { pos },
-                durationMs = a.duration,
-                audioKey = a.id,
-                audioUri = a.uri,
-                isPlaying = isPlaying,
-                visualizerState = visualizerState,
-                contentDescription = strings.get("seek_position"),
-                loopStartFraction = loopStartMs?.let { (it / trackDurationOf(a.duration)).coerceIn(0f, 1f) },
-                loopEndFraction = loopEndMs?.let { (it / trackDurationOf(a.duration)).coerceIn(0f, 1f) },
-                onScrubStart = { drag = true },
-                onScrub = { fraction -> pos = fraction * trackDurationOf(a.duration) },
-                onScrubFinished = { fraction ->
-                    val target = (fraction * trackDurationOf(a.duration)).toInt()
-                    pos = target.toFloat()
-                    player.seekTo(target)
-                    drag = false
-                }
-            )
-
-            val showSleepBadge = player.isSleepTimerRunning || player.sleepAfterCurrentSong
-            if (loopStartMs != null || showSleepBadge) {
-                Spacer(Modifier.height(4.dp))
+            if (isLandscapeTwoPane) {
                 Row(
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 24.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (loopStartMs != null) {
-                        val startText = formatTime(loopStartMs ?: 0L)
-                        val endText = loopEndMs?.let(::formatTime) ?: "…"
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
-                                .clickable {
-                                    loopStartMs = null
-                                    loopEndMs = null
-                                }
-                                .padding(horizontal = 12.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Icon(
-                                Icons.Rounded.Repeat,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = "A $startText → B $endText",
-                                color = Color.White,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Icon(
-                                Icons.Rounded.Close,
-                                contentDescription = strings.get("ab_loop_clear"),
-                                tint = Color.White.copy(alpha = 0.72f),
-                                modifier = Modifier.size(13.dp),
+                    Box(Modifier.weight(0.46f).fillMaxHeight()) {
+                        MetrolistArtworkStage(
+                            audio = a,
+                            prevAudio = prevNeighbor,
+                            nextAudio = nextNeighbor,
+                            isPlaying = isPlaying,
+                            styleConfig = styleConfig,
+                            beatPulseProvider = { visualizerState.beatPulse },
+                            morphAlphaProvider = { morph.value },
+                            activeLyricLine = activeLyricLine,
+                            strings = strings,
+                            onPrev = onPrev,
+                            onNext = onNext,
+                            onCollapse = closePlayer,
+                            onSeekBy = onSeekBy,
+                            onToggleVinylMode = {
+                                PlayerStylePreferences.update(player.prefs) { it.copy(vinylMode = !it.vinylMode) }
+                            },
+                            onOpenLyrics = { inlineLyricsVisible = true },
+                            onArtBoundsChange = { artBounds = it },
+                        )
+                        if (styleConfig.showCollapseButton && !styleConfig.actionsAtBottom) {
+                            PlayerScaleIconButton(
+                                icon = Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = strings.get("collapse"),
+                                onClick = closePlayer,
+                                size = 38.dp,
+                                tint = palette.inactiveContentColor,
+                                containerColor = palette.inactiveContainerColor,
+                                modifier = Modifier.align(Alignment.TopStart).padding(4.dp),
                             )
                         }
                     }
-                    if (showSleepBadge) {
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(Color.White.copy(alpha = 0.14f))
-                                .clickable { onOpenSleepTimer?.invoke() }
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Icon(
-                                Icons.Rounded.Nightlight,
-                                contentDescription = strings.get("sleep_timer"),
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(13.dp)
+
+                    Column(
+                        modifier = Modifier.weight(0.54f).fillMaxHeight(),
+                        verticalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        if (!styleConfig.actionsAtBottom || styleConfig.playerType == PlayerType.CLASSIC) {
+                            topHeader(Modifier)
+                        }
+                        if (inlineLyricsVisible) {
+                            centerStage(Modifier.weight(1f).fillMaxWidth())
+                        }
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            titleAndActionRow()
+                            Spacer(Modifier.height(8.dp))
+                            seekAndBadgesSection()
+                            Spacer(Modifier.height(10.dp))
+                            MetrolistPrimaryControls(
+                                playerType = styleConfig.playerType,
+                                isPlaying = isPlaying,
+                                isShuffle = isShuffle,
+                                repeatMode = repeatMode,
+                                isFav = isFav,
+                                useRoundedRectPlayButton = styleConfig.useRoundedRectPlayButton,
+                                palette = palette,
+                                strings = strings,
+                                onPrev = onPrev,
+                                onPlayPause = onPlayPause,
+                                onNext = onNext,
+                                onRepeat = onRepeat,
+                                onToggleFav = onToggleFav,
+                                compactHeight = true,
+                                modifier = Modifier.chromeEntrance(4),
                             )
-                            Text(
-                                text = if (player.isSleepTimerRunning) {
-                                    String.format(
-                                        Locale.ROOT,
-                                        "%02d:%02d",
-                                        player.sleepTimerMinutes,
-                                        player.sleepTimerSeconds
-                                    )
-                                } else {
-                                    strings.get("sleep_after_song_short")
-                                },
-                                color = Color.White,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold
+                            Spacer(Modifier.height(6.dp))
+                            MetrolistBottomControls(
+                                playerType = styleConfig.playerType,
+                                isShuffle = isShuffle,
+                                repeatMode = repeatMode,
+                                isLyricsVisible = inlineLyricsVisible,
+                                sleepTimerLabel = sleepBadgeLabel,
+                                isSleepTimerActive = sleepActive,
+                                showCollapseButton = styleConfig.showCollapseButton,
+                                actionsAtBottom = styleConfig.actionsAtBottom,
+                                palette = palette,
+                                strings = strings,
+                                onCollapse = closePlayer,
+                                onOpenQueue = { showQueueSheet = true },
+                                onSleepTimer = { onOpenSleepTimer?.invoke() ?: run { showToolsSheet = true } },
+                                onShuffle = onShuffle,
+                                onToggleLyrics = { inlineLyricsVisible = !inlineLyricsVisible },
+                                onRepeat = onRepeat,
+                                onMore = { showToolsSheet = true },
+                                modifier = Modifier.chromeEntrance(5),
                             )
                         }
                     }
                 }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp),
+                ) {
+                    if (!styleConfig.actionsAtBottom || styleConfig.playerType == PlayerType.CLASSIC) {
+                        Spacer(Modifier.height(4.dp))
+                        topHeader(Modifier)
+                    } else {
+                        Spacer(Modifier.height(10.dp))
+                    }
+
+                    centerStage(Modifier.weight(1f).fillMaxWidth())
+
+                    Spacer(Modifier.height(if (compactHeight) 6.dp else 12.dp))
+                    titleAndActionRow()
+                    Spacer(Modifier.height(if (compactHeight) 6.dp else 10.dp))
+                    seekAndBadgesSection()
+                    Spacer(Modifier.height(if (compactHeight) 8.dp else 12.dp))
+
+                    MetrolistPrimaryControls(
+                        playerType = styleConfig.playerType,
+                        isPlaying = isPlaying,
+                        isShuffle = isShuffle,
+                        repeatMode = repeatMode,
+                        isFav = isFav,
+                        useRoundedRectPlayButton = styleConfig.useRoundedRectPlayButton,
+                        palette = palette,
+                        strings = strings,
+                        onPrev = onPrev,
+                        onPlayPause = onPlayPause,
+                        onNext = onNext,
+                        onRepeat = onRepeat,
+                        onToggleFav = onToggleFav,
+                        compactHeight = compactHeight,
+                        modifier = Modifier.chromeEntrance(4),
+                    )
+
+                    Spacer(Modifier.height(if (compactHeight) 4.dp else 10.dp))
+
+                    MetrolistBottomControls(
+                        playerType = styleConfig.playerType,
+                        isShuffle = isShuffle,
+                        repeatMode = repeatMode,
+                        isLyricsVisible = inlineLyricsVisible,
+                        sleepTimerLabel = sleepBadgeLabel,
+                        isSleepTimerActive = sleepActive,
+                        showCollapseButton = styleConfig.showCollapseButton,
+                        actionsAtBottom = styleConfig.actionsAtBottom,
+                        palette = palette,
+                        strings = strings,
+                        onCollapse = closePlayer,
+                        onOpenQueue = { showQueueSheet = true },
+                        onSleepTimer = { onOpenSleepTimer?.invoke() ?: run { showToolsSheet = true } },
+                        onShuffle = onShuffle,
+                        onToggleLyrics = { inlineLyricsVisible = !inlineLyricsVisible },
+                        onRepeat = onRepeat,
+                        onMore = { showToolsSheet = true },
+                        modifier = Modifier.chromeEntrance(5),
+                    )
+                }
             }
-
-            Spacer(Modifier.height(10.dp))
-
-            // 3. Yüzen kontrol dock'u: karıştır, önceki, oynat, sonraki, tekrar.
-            PlayerControlsDock(
-                modifier = Modifier.chromeEntrance(4),
-                isPlaying = isPlaying,
-                isShuffle = isShuffle,
-                repeatMode = repeatMode,
-                strings = strings,
-                onShuffle = onShuffle,
-                onPrev = onPrev,
-                onPlayPause = onPlayPause,
-                onNext = onNext,
-                onRepeat = onRepeat
-            )
-
-            Spacer(Modifier.height(10.dp))
-
-            // İkincil aksiyonlar: favori, sözler, kuyruk ve araç sayfası.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .chromeEntrance(5),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                PlayerSquareButton(
-                    icon = if (isFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    contentDescription = strings.get("favorite"),
-                    onClick = onToggleFav,
-                    active = isFav,
-                    activeContainer = Color(0xFFFF4D8D).copy(alpha = 0.20f),
-                    activeTint = Color(0xFFFF4D8D)
-                )
-                PlayerSquareButton(
-                    icon = Icons.Rounded.Subtitles,
-                    contentDescription = strings.get("lyrics"),
-                    onClick = {
-                        lyricsStartFullscreen = false
-                        showLyrics = true
-                    },
-                    active = hasLyrics
-                )
-                PlayerSquareButton(
-                    icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                    contentDescription = strings.get("queue"),
-                    onClick = { showQueueSheet = true }
-                )
-                PlayerSquareButton(
-                    icon = Icons.Rounded.MoreVert,
-                    contentDescription = strings.get("more_options"),
-                    onClick = { showToolsSheet = true }
-                )
-            }
-
-            Spacer(Modifier.height(10.dp))
         }
 
-        // Hero morph geçiş katmanı: mini oynatıcıdaki kapak büyüyerek
-        // tam ekran kapağıın yerine oturur. Kaynak ve hedef ölçüler kök
-        // penceredeki koordinatlardır.
-        // Geçiş katmanı ayrı bir bileşen: morph her karede ilerlerken yalnızca
-        // bu katman yeniden compose olur, oynatıcının geri kalanı değil.
+        // Hero morph katmanı (mini oynatıcıdan kapak büyürken).
         HeroMorphOverlay(
             progress = { morph.value },
             source = validSource,
             target = artBounds,
-            audio = a
+            audio = a,
         )
 
+        // Tam ekran söz deneyimi (karaoke, vurarak eşitleme, .lrc dışa aktarma, kart oluşturma).
         AnimatedVisibility(
-            visible = showLyrics,
+            visible = showFullscreenLyrics,
             enter = slideInVertically(animationSpec = tween(350, easing = FastOutSlowInEasing)) { it } +
-                fadeIn(animationSpec = tween(300)),
+                fadeIn(animationSpec = tween(280)),
             exit = slideOutVertically(animationSpec = tween(250, easing = FastOutLinearInEasing)) { it } +
                 fadeOut(animationSpec = tween(200)),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
         ) {
             LyricsScreen(
                 audio = a,
@@ -714,8 +1079,11 @@ fun FullScreenPlayer(
                 isPlaying = isPlaying,
                 viewModel = lyricsViewModel,
                 strings = strings,
-                onSeekTo = { ms -> player.seekTo(ms.toInt()) },
-                onDismiss = { showLyrics = false },
+                onSeekTo = { ms ->
+                    pos = ms.toFloat()
+                    player.seekTo(ms.toInt())
+                },
+                onDismiss = { showFullscreenLyrics = false },
                 durationMs = a.duration,
                 initialFullScreen = lyricsStartFullscreen,
                 onPlayPause = onPlayPause,
@@ -726,34 +1094,149 @@ fun FullScreenPlayer(
                 onShuffle = onShuffle,
                 onRepeat = onRepeat,
                 visualizerState = visualizerState,
-                // Sıra düğmesi oynatıcının sıra listesini açar.
                 onOpenQueue = { showQueueSheet = true },
-                onOpenSleepTimer = onOpenSleepTimer
+                onOpenSleepTimer = onOpenSleepTimer,
             )
         }
 
-        if (showShareCard) {
-            val lyricsPrefs = remember(context) {
-                context.getSharedPreferences(LyricsPreferences.PREFS_NAME, Context.MODE_PRIVATE)
+        // Canlı oynatıcı stili ayar alt ekranı (doğrudan oynatıcı içinden düzenleme).
+        AnimatedVisibility(
+            visible = showPlayerStyleSettings,
+            enter = slideInHorizontally(tween(300, easing = BeatBoxMotion.ExpressiveEasing)) { it / 2 } + fadeIn(tween(220)),
+            exit = slideOutHorizontally(tween(220, easing = BeatBoxMotion.StandardEasing)) { it / 2 } + fadeOut(tween(180)),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            var tempoVizEnabled by remember {
+                mutableStateOf(player.prefs.getBoolean("tempo_visualization", true))
             }
-            val syncOffset = remember(a.id) { LyricsPreferences.loadSyncOffset(lyricsPrefs, a.id) }
-            val shiftedLyrics = (lyricsState as? LyricsState.Success)
-                ?.lyrics
-                ?.let { shiftLyrics(it, syncOffset) }
-            val cardLines = shiftedLyrics
-                ?.lines
-                ?.map { ShareCardLine(text = it.text, startMs = it.timestampMs) }
-                .orEmpty()
-            val activeLineIdx = shiftedLyrics?.lines
-                ?.takeIf { it.isNotEmpty() }
-                ?.let { findLyricsLineIndex(it, pos.toLong()) }
-                ?: 0
+            PlayerStyleSettingsScreen(
+                strings = strings,
+                prefs = player.prefs,
+                ctx = context,
+                tempoViz = tempoVizEnabled,
+                onTempoVizChange = { enabled ->
+                    tempoVizEnabled = enabled
+                    player.prefs.edit().putBoolean("tempo_visualization", enabled).apply()
+                },
+                micLauncher = null,
+                onBack = { showPlayerStyleSettings = false },
+            )
+        }
+
+        if (showLyricsOptionsSheet) {
+            ModalBottomSheet(
+                onDismissRequest = { showLyricsOptionsSheet = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = Color(0xFF141622),
+                dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.30f)) },
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 20.dp),
+                ) {
+                    Text(
+                        text = strings.get("lyrics_options"),
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        modifier = Modifier.padding(bottom = 12.dp),
+                    )
+                    ToolActionRow(
+                        icon = Icons.Rounded.Fullscreen,
+                        title = strings.get("lyrics_fullscreen"),
+                        onClick = {
+                            showLyricsOptionsSheet = false
+                            lyricsStartFullscreen = false
+                            showFullscreenLyrics = true
+                        },
+                    )
+                    ToolActionRow(
+                        icon = Icons.Rounded.Refresh,
+                        title = strings.get("lyrics_reload"),
+                        onClick = {
+                            lyricsViewModel.retry(a)
+                            showLyricsOptionsSheet = false
+                        },
+                    )
+                    ToolActionRow(
+                        icon = Icons.Rounded.Image,
+                        title = strings.get("share_card_title"),
+                        onClick = {
+                            showLyricsOptionsSheet = false
+                            showShareCard = true
+                        },
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Translate,
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.82f),
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = strings.get("lyrics_show_translation"),
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = lyricsUserPrefs.showTranslation,
+                            onCheckedChange = { enabled ->
+                                lyricsUserPrefs = lyricsUserPrefs.copy(showTranslation = enabled)
+                                LyricsPreferences.saveShowTranslation(lyricsPrefsStore, enabled)
+                            },
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Subtitles,
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.82f),
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = strings.get("lyrics_show_romanization"),
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = lyricsUserPrefs.showRomanization,
+                            onCheckedChange = { enabled ->
+                                lyricsUserPrefs = lyricsUserPrefs.copy(showRomanization = enabled)
+                                LyricsPreferences.saveShowRomanization(lyricsPrefsStore, enabled)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (showShareCard) {
+            val syncOffset = remember(a.id) { LyricsPreferences.loadSyncOffset(lyricsPrefsStore, a.id) }
+            val cardSourceLyrics = (lyricsState as? LyricsState.Success)?.lyrics?.let { shiftLyrics(it, syncOffset) }
+            val cardLines = cardSourceLyrics?.lines?.map { ShareCardLine(text = it.text, startMs = it.timestampMs) }.orEmpty()
+            val cardIdx = cardSourceLyrics?.lines?.takeIf { it.isNotEmpty() }?.let { findLyricsLineIndex(it, pos.toLong()) } ?: 0
             LyricsShareCardSheet(
                 audio = a,
                 lines = cardLines,
-                initialLineIndex = activeLineIdx,
+                initialLineIndex = cardIdx,
                 strings = strings,
-                onDismiss = { showShareCard = false }
+                onDismiss = { showShareCard = false },
             )
         }
 
@@ -766,6 +1249,7 @@ fun FullScreenPlayer(
         }
 
         if (showToolsSheet) {
+            val styleSummary = "${playerTypeLabel(strings, styleConfig.playerType)} · ${playerBackgroundLabel(strings, styleConfig.backgroundStyle)}"
             PlayerToolsSheet(
                 player = player,
                 strings = strings,
@@ -773,12 +1257,14 @@ fun FullScreenPlayer(
                 currentVolume = currentVolume,
                 maxVolume = maxVolume,
                 currentSpeed = currentSpeed,
+                playerStyleSummary = styleSummary,
                 onVolumeChange = { volume ->
                     currentVolume = volume
                     audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, volume, 0)
                 },
                 onOpenEQ = onOpenEQ,
                 onOpenSleepTimer = onOpenSleepTimer,
+                onOpenPlayerStyle = { showPlayerStyleSettings = true },
                 onShareCard = { showShareCard = true },
                 onSongCard = { showSongCard = true },
                 onAdd = onAdd,
@@ -800,11 +1286,7 @@ fun FullScreenPlayer(
                         loopStartMs == null -> loopStartMs = currentMs
                         loopEndMs == null -> {
                             val startMs = loopStartMs ?: 0L
-                            if (currentMs > startMs + 500L) {
-                                loopEndMs = currentMs
-                            } else {
-                                loopStartMs = currentMs
-                            }
+                            if (currentMs > startMs + 500L) loopEndMs = currentMs else loopStartMs = currentMs
                         }
                         else -> {
                             loopStartMs = null
@@ -812,51 +1294,46 @@ fun FullScreenPlayer(
                         }
                     }
                 },
-                onDismiss = { showToolsSheet = false }
+                onDismiss = { showToolsSheet = false },
             )
         }
 
         if (showQueueSheet) {
-            // Sıra listesi: tutamaçtan sürüklerken diğer satırlar boşluk açar,
-            // bırakınca şarkı hedef konuma taşınır.
             val displayQueue = if (currentPlaylist.isNotEmpty()) currentPlaylist else listOf(a)
             val queueListState = rememberLazyListState()
             LaunchedEffect(showQueueSheet, a.id) {
                 val activeIdx = displayQueue.indexOfFirst { it.id == a.id }
-                if (activeIdx >= 0) {
-                    queueListState.scrollToItem((activeIdx - 2).coerceAtLeast(0))
-                }
+                if (activeIdx >= 0) queueListState.scrollToItem((activeIdx - 2).coerceAtLeast(0))
             }
             var queueDragIndex by remember { mutableStateOf<Int?>(null) }
             var queueDragOffset by remember { mutableFloatStateOf(0f) }
             var queueDragTarget by remember { mutableIntStateOf(-1) }
-            // Sürüklenen satırın yüksekliği; diğer satırları kaydırma miktarı.
             var queueDragStep by remember { mutableFloatStateOf(0f) }
             val queueHaptic = rememberNavigationHaptic()
+
             ModalBottomSheet(
                 onDismissRequest = { showQueueSheet = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 containerColor = Color(0xFF141622),
-                dragHandle = {
-                    BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.30f))
-                }
+                dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.30f)) },
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
-                        .padding(bottom = 16.dp)
+                        .padding(bottom = 16.dp),
                 ) {
                     Text(
                         text = "${strings.get("play_order")} (${displayQueue.size})",
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
-                        modifier = Modifier.padding(bottom = 12.dp)
+                        color = Color.White,
+                        modifier = Modifier.padding(bottom = 12.dp),
                     )
                     LazyColumn(
                         state = queueListState,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.heightIn(max = 420.dp)
+                        modifier = Modifier.heightIn(max = 420.dp),
                     ) {
                         itemsIndexed(displayQueue, key = { index, song -> "$index-${song.id}" }) { index, song ->
                             val isCurrent = song.id == a.id
@@ -866,23 +1343,18 @@ fun FullScreenPlayer(
                                     .fillMaxWidth()
                                     .zIndex(if (dragging) 1f else 0f)
                                     .graphicsLayer {
-                                        // Canlı sıralama önizlemesi: sürüklenen satır parmağı
-                                        // izler, aradaki satırlar hedefe doğru bir satır
-                                        // kayar. Liste ancak bırakınca gerçekten değişir.
                                         val dragIndex = queueDragIndex
                                         val target = queueDragTarget
                                         translationY = when {
                                             dragIndex == null -> 0f
                                             dragIndex == index -> queueDragOffset
-                                            dragIndex < target && index in (dragIndex + 1)..target ->
-                                                -queueDragStep
-                                            dragIndex > target && index in target until dragIndex ->
-                                                queueDragStep
+                                            dragIndex < target && index in (dragIndex + 1)..target -> -queueDragStep
+                                            dragIndex > target && index in target until dragIndex -> queueDragStep
                                             else -> 0f
                                         }
-                                        val dragScale = if (dragging) 1.02f else 1f
-                                        scaleX = dragScale
-                                        scaleY = dragScale
+                                        val s = if (dragging) 1.02f else 1f
+                                        scaleX = s
+                                        scaleY = s
                                     }
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(
@@ -890,17 +1362,16 @@ fun FullScreenPlayer(
                                             dragging -> Color.White.copy(alpha = 0.14f)
                                             isCurrent -> Color.White.copy(alpha = 0.08f)
                                             else -> Color.Transparent
-                                        }
+                                        },
                                     )
                                     .clickable {
                                         onSelectFromQueue?.invoke(song)
                                         showQueueSheet = false
                                     }
-                                    .padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 if (onQueueChange != null) {
-                                    // Sürükleme tutamacı: basılı tutmadan, doğrudan sürüklenir.
                                     Box(
                                         modifier = Modifier
                                             .size(40.dp)
@@ -917,21 +1388,16 @@ fun FullScreenPlayer(
                                                         change.consume()
                                                         queueDragOffset += amount.y
                                                         val info = queueListState.layoutInfo
-                                                        val dragged = info.visibleItemsInfo
+                                                        val draggedItem = info.visibleItemsInfo
                                                             .firstOrNull { it.index == queueDragIndex }
                                                             ?: return@detectDragGestures
-                                                        if (queueDragStep <= 0f) {
-                                                            queueDragStep = dragged.size.toFloat()
-                                                        }
-                                                        // Sürüklenen satırın görsel merkezine
-                                                        // denk gelen satır hedef konumdur.
-                                                        val centerY = dragged.offset + dragged.size / 2f +
-                                                            queueDragOffset
-                                                        val target = info.visibleItemsInfo.firstOrNull {
+                                                        if (queueDragStep <= 0f) queueDragStep = draggedItem.size.toFloat()
+                                                        val centerY = draggedItem.offset + draggedItem.size / 2f + queueDragOffset
+                                                        val targetItem = info.visibleItemsInfo.firstOrNull {
                                                             centerY.toInt() in it.offset until (it.offset + it.size)
                                                         }
-                                                        if (target != null && target.index != queueDragTarget) {
-                                                            queueDragTarget = target.index
+                                                        if (targetItem != null && targetItem.index != queueDragTarget) {
+                                                            queueDragTarget = targetItem.index
                                                             queueHaptic()
                                                         }
                                                     },
@@ -958,16 +1424,16 @@ fun FullScreenPlayer(
                                                         queueDragOffset = 0f
                                                         queueDragTarget = -1
                                                         queueDragStep = 0f
-                                                    }
+                                                    },
                                                 )
                                             },
-                                        contentAlignment = Alignment.Center
+                                        contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.DragHandle,
                                             contentDescription = strings.get("queue_drag_handle"),
                                             tint = Color.White.copy(alpha = 0.55f),
-                                            modifier = Modifier.size(20.dp)
+                                            modifier = Modifier.size(20.dp),
                                         )
                                     }
                                 }
@@ -978,29 +1444,26 @@ fun FullScreenPlayer(
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
                                         text = song.artist,
                                         color = Color.White.copy(alpha = 0.55f),
                                         fontSize = 12.sp,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                                 if (onQueueChange != null && !isCurrent) {
-                                    // Çalan şarkı sıradan çıkarılmaz; diğerleri çıkarılabilir.
                                     IconButton(
-                                        onClick = {
-                                            onQueueChange(currentPlaylist.filterNot { it.id == song.id })
-                                        },
-                                        modifier = Modifier.size(34.dp)
+                                        onClick = { onQueueChange(currentPlaylist.filterNot { it.id == song.id }) },
+                                        modifier = Modifier.size(34.dp),
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Close,
                                             contentDescription = strings.get("queue_remove"),
                                             tint = Color.White.copy(alpha = 0.7f),
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(18.dp),
                                         )
                                     }
                                 }
@@ -1039,7 +1502,7 @@ fun FullScreenPlayer(
                                             rating = newRating
                                             player.setSongRating(a.id, newRating)
                                         }
-                                        .padding(2.dp)
+                                        .padding(2.dp),
                                 )
                             }
                         }
@@ -1055,7 +1518,7 @@ fun FullScreenPlayer(
                     TextButton(onClick = { showSongInfoDialog = false }) {
                         Text(strings.get("ok"))
                     }
-                }
+                },
             )
         }
 
@@ -1070,24 +1533,9 @@ fun FullScreenPlayer(
                 title = { Text(text = strings.get("tag_edit"), fontWeight = FontWeight.Bold) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = tagTitle,
-                            onValueChange = { tagTitle = it },
-                            label = { Text(strings.get("tag_title")) },
-                            singleLine = true
-                        )
-                        OutlinedTextField(
-                            value = tagArtist,
-                            onValueChange = { tagArtist = it },
-                            label = { Text(strings.get("tag_artist")) },
-                            singleLine = true
-                        )
-                        OutlinedTextField(
-                            value = tagAlbum,
-                            onValueChange = { tagAlbum = it },
-                            label = { Text(strings.get("tag_album")) },
-                            singleLine = true
-                        )
+                        OutlinedTextField(value = tagTitle, onValueChange = { tagTitle = it }, label = { Text(strings.get("tag_title")) }, singleLine = true)
+                        OutlinedTextField(value = tagArtist, onValueChange = { tagArtist = it }, label = { Text(strings.get("tag_artist")) }, singleLine = true)
+                        OutlinedTextField(value = tagAlbum, onValueChange = { tagAlbum = it }, label = { Text(strings.get("tag_album")) }, singleLine = true)
                     }
                 },
                 confirmButton = {
@@ -1095,15 +1543,10 @@ fun FullScreenPlayer(
                         enabled = tagTitle.isNotBlank(),
                         onClick = {
                             showTagEditDialog = false
-                            // MediaStore güncellemesi; Android 11+ onay isteyebilir.
                             player.updateSongTags(a, tagTitle, tagArtist, tagAlbum) { ok ->
-                                Toast.makeText(
-                                    context,
-                                    strings.get(if (ok) "tag_saved" else "tag_failed"),
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                                Toast.makeText(context, strings.get(if (ok) "tag_saved" else "tag_failed"), Toast.LENGTH_SHORT).show()
                             }
-                        }
+                        },
                     ) {
                         Text(strings.get("ok"))
                     }
@@ -1112,7 +1555,7 @@ fun FullScreenPlayer(
                     TextButton(onClick = { showTagEditDialog = false }) {
                         Text(strings.get("cancel"))
                     }
-                }
+                },
             )
         }
 
@@ -1126,7 +1569,7 @@ fun FullScreenPlayer(
                 onPlayPause = onPlayPause,
                 onNext = onNext,
                 onPrev = onPrev,
-                onDismiss = { showCarMode = false }
+                onDismiss = { showCarMode = false },
             )
         }
 
@@ -1148,28 +1591,16 @@ fun FullScreenPlayer(
                                         showSpeedDialog = false
                                     }
                                     .padding(horizontal = 12.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
                                     text = "${speed}x",
                                     modifier = Modifier.weight(1f),
-                                    fontWeight = if (selected) {
-                                        FontWeight.Bold
-                                    } else {
-                                        FontWeight.Normal
-                                    },
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    }
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                 )
                                 if (selected) {
-                                    Icon(
-                                        Icons.Rounded.Check,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
+                                    Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                 }
                             }
                         }
@@ -1179,19 +1610,52 @@ fun FullScreenPlayer(
                     TextButton(onClick = { showSpeedDialog = false }) {
                         Text(strings.get("close"))
                     }
-                }
+                },
             )
         }
     }
 }
 
-/**
- * Araç sayfası: "⋯" düğmesiyle açılır.
- *
- * Kompakt EQ ve uyku zamanlayıcı kartlarının yanında ses düzeyi ve diğer
- * araçlar (hız, paylaşım kartı, paylaş, listeye ekle, şarkı bilgisi, araç modu)
- * tek sayfada toplanır.
- */
+@Composable
+private fun InlineLyricsEmpty(
+    message: String,
+    strings: Strings,
+    textColor: Color,
+    onRetry: () -> Unit,
+    onOpenFullscreen: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = message,
+            color = textColor.copy(alpha = 0.82f),
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FilledTonalButton(onClick = onRetry, shape = RoundedCornerShape(18.dp)) {
+                Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(strings.get("retry"))
+            }
+            OutlinedButton(
+                onClick = onOpenFullscreen,
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = textColor),
+            ) {
+                Icon(Icons.Rounded.Fullscreen, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(strings.get("lyrics_fullscreen"))
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlayerToolsSheet(
@@ -1201,9 +1665,11 @@ private fun PlayerToolsSheet(
     currentVolume: Int,
     maxVolume: Int,
     currentSpeed: Float,
+    playerStyleSummary: String,
     onVolumeChange: (Int) -> Unit,
     onOpenEQ: (() -> Unit)?,
     onOpenSleepTimer: (() -> Unit)?,
+    onOpenPlayerStyle: () -> Unit,
     onShareCard: () -> Unit,
     onSongCard: () -> Unit,
     onAdd: () -> Unit,
@@ -1214,35 +1680,32 @@ private fun PlayerToolsSheet(
     abLoopLabel: String,
     abLoopDetail: String?,
     onAbLoopAction: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Color(0xFF141622),
-        dragHandle = {
-            BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.30f))
-        }
+        dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.30f)) },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
-                .padding(bottom = 16.dp)
+                .padding(bottom = 16.dp),
         ) {
             Text(
                 text = strings.get("tools_title"),
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp,
                 color = Color.White,
-                modifier = Modifier.padding(bottom = 12.dp)
+                modifier = Modifier.padding(bottom = 12.dp),
             )
 
-            // Kompakt araç kartları: EQ ve uyku zamanlayıcı yan yana.
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 EqToolCard(
                     strings = strings,
@@ -1255,7 +1718,7 @@ private fun PlayerToolsSheet(
                             onOpenEQ()
                         }
                     },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
                 SleepToolCard(
                     strings = strings,
@@ -1273,22 +1736,30 @@ private fun PlayerToolsSheet(
                             it()
                         }
                     },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
             }
 
             Spacer(Modifier.height(12.dp))
 
-            // Ses düzeyi.
             PlayerVolumePanel(
                 volume = currentVolume,
                 maxVolume = maxVolume,
                 strings = strings,
-                onVolumeChange = onVolumeChange
+                onVolumeChange = onVolumeChange,
             )
 
             Spacer(Modifier.height(8.dp))
 
+            ToolActionRow(
+                icon = Icons.Rounded.Tune,
+                title = strings.get("appearance_player_style"),
+                trailing = playerStyleSummary,
+                onClick = {
+                    onDismiss()
+                    onOpenPlayerStyle()
+                },
+            )
             ToolActionRow(
                 icon = Icons.Rounded.Speed,
                 title = strings.get("speed"),
@@ -1296,7 +1767,7 @@ private fun PlayerToolsSheet(
                 onClick = {
                     onDismiss()
                     onSpeed()
-                }
+                },
             )
             ToolActionRow(
                 icon = Icons.Rounded.Image,
@@ -1304,7 +1775,7 @@ private fun PlayerToolsSheet(
                 onClick = {
                     onDismiss()
                     onShareCard()
-                }
+                },
             )
             ToolActionRow(
                 icon = Icons.Rounded.Album,
@@ -1312,7 +1783,7 @@ private fun PlayerToolsSheet(
                 onClick = {
                     onDismiss()
                     onSongCard()
-                }
+                },
             )
             ToolActionRow(
                 icon = Icons.Rounded.Share,
@@ -1320,7 +1791,7 @@ private fun PlayerToolsSheet(
                 onClick = {
                     onDismiss()
                     onShare()
-                }
+                },
             )
             ToolActionRow(
                 icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
@@ -1328,7 +1799,7 @@ private fun PlayerToolsSheet(
                 onClick = {
                     onDismiss()
                     onAdd()
-                }
+                },
             )
             ToolActionRow(
                 icon = Icons.Rounded.Info,
@@ -1336,7 +1807,7 @@ private fun PlayerToolsSheet(
                 onClick = {
                     onDismiss()
                     onSongInfo()
-                }
+                },
             )
             ToolActionRow(
                 icon = Icons.Rounded.Repeat,
@@ -1345,7 +1816,7 @@ private fun PlayerToolsSheet(
                 onClick = {
                     onAbLoopAction()
                     onDismiss()
-                }
+                },
             )
             ToolActionRow(
                 icon = Icons.Rounded.DirectionsCar,
@@ -1353,18 +1824,17 @@ private fun PlayerToolsSheet(
                 onClick = {
                     onDismiss()
                     onCarMode()
-                }
+                },
             )
         }
     }
 }
 
-/** Araç sayfasındaki yuvarlatılmış cam kart. */
 @Composable
 private fun ToolCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(20.dp)
     val interaction = remember { MutableInteractionSource() }
@@ -1383,14 +1853,13 @@ private fun ToolCard(
                     }
                 } else {
                     Modifier
-                }
+                },
             )
             .padding(12.dp),
-        content = content
+        content = content,
     )
 }
 
-/** EQ aracı: geçerli ön ayar ve canlı mini spektrum çubukları. */
 @Composable
 private fun EqToolCard(
     strings: Strings,
@@ -1398,20 +1867,15 @@ private fun EqToolCard(
     presetLabel: String,
     enabled: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val primary = MaterialTheme.colorScheme.primary
     ToolCard(
         modifier = modifier,
-        onClick = if (enabled) onClick else null
+        onClick = if (enabled) onClick else null,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = Icons.Rounded.Equalizer,
-                contentDescription = null,
-                tint = primary,
-                modifier = Modifier.size(18.dp)
-            )
+            Icon(Icons.Rounded.Equalizer, contentDescription = null, tint = primary, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text(
                 text = strings.get("equalizer"),
@@ -1419,18 +1883,13 @@ private fun EqToolCard(
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
         }
         Spacer(Modifier.height(8.dp))
-        // Canlı spektrum: visualizer verisinden yuvarlatılmış 16 çubuk.
         val waveform = visualizerState.waveform
         val secondary = MaterialTheme.colorScheme.secondary
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(34.dp)
-        ) {
+        Canvas(modifier = Modifier.fillMaxWidth().height(34.dp)) {
             val barCount = 16
             val gap = 2.dp.toPx()
             val barWidth = ((size.width - gap * (barCount - 1)) / barCount).coerceAtLeast(1f)
@@ -1447,11 +1906,11 @@ private fun EqToolCard(
                     brush = Brush.verticalGradient(
                         colors = listOf(primary, secondary.copy(alpha = 0.75f)),
                         startY = size.height - barHeight,
-                        endY = size.height
+                        endY = size.height,
                     ),
                     topLeft = Offset(left, size.height - barHeight),
                     size = Size(barWidth, barHeight),
-                    cornerRadius = CornerRadius(barWidth / 2f)
+                    cornerRadius = CornerRadius(barWidth / 2f),
                 )
             }
         }
@@ -1461,12 +1920,11 @@ private fun EqToolCard(
             color = Color.White.copy(alpha = 0.62f),
             fontSize = 11.sp,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
-/** Uyku zamanlayıcı aracı: kalan süre veya hızlı dakika seçimi. */
 @Composable
 private fun SleepToolCard(
     strings: Strings,
@@ -1479,17 +1937,12 @@ private fun SleepToolCard(
     onStartAfterSong: () -> Unit,
     onStop: () -> Unit,
     onCustom: (() -> Unit)?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val primary = MaterialTheme.colorScheme.primary
     ToolCard(modifier = modifier, onClick = onCustom) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = Icons.Rounded.Nightlight,
-                contentDescription = null,
-                tint = primary,
-                modifier = Modifier.size(18.dp)
-            )
+            Icon(Icons.Rounded.Nightlight, contentDescription = null, tint = primary, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text(
                 text = strings.get("sleep_timer"),
@@ -1497,7 +1950,7 @@ private fun SleepToolCard(
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
         }
         Spacer(Modifier.height(8.dp))
@@ -1506,12 +1959,7 @@ private fun SleepToolCard(
             val total = totalSeconds.coerceAtLeast(remaining).coerceAtLeast(1)
             val fraction = (remaining.toFloat() / total).coerceIn(0f, 1f)
             val secondary = MaterialTheme.colorScheme.secondary
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .size(88.dp),
-                contentAlignment = Alignment.Center
-            ) {
+            Box(modifier = Modifier.align(Alignment.CenterHorizontally).size(88.dp), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize()) {
                     val stroke = 5.dp.toPx()
                     val inset = stroke / 2f
@@ -1523,18 +1971,16 @@ private fun SleepToolCard(
                         useCenter = false,
                         topLeft = Offset(inset, inset),
                         size = arcSize,
-                        style = Stroke(width = stroke, cap = StrokeCap.Round)
+                        style = Stroke(width = stroke, cap = StrokeCap.Round),
                     )
                     drawArc(
-                        brush = Brush.sweepGradient(
-                            colors = listOf(primary, secondary, primary)
-                        ),
+                        brush = Brush.sweepGradient(colors = listOf(primary, secondary, primary)),
                         startAngle = -90f,
                         sweepAngle = 360f * fraction,
                         useCenter = false,
                         topLeft = Offset(inset, inset),
                         size = arcSize,
-                        style = Stroke(width = stroke, cap = StrokeCap.Round)
+                        style = Stroke(width = stroke, cap = StrokeCap.Round),
                     )
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1542,14 +1988,14 @@ private fun SleepToolCard(
                         text = String.format(Locale.ROOT, "%02d:%02d", minutes, seconds),
                         color = Color.White,
                         fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
                     )
                     Text(
                         text = strings.get("sleep_timer"),
                         color = Color.White.copy(alpha = 0.55f),
                         fontSize = 9.sp,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -1566,7 +2012,7 @@ private fun SleepToolCard(
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color.White.copy(alpha = 0.10f))
                     .clickable(onClick = onStop)
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
             )
         } else if (sleepAfterSong) {
             Text(
@@ -1575,7 +2021,7 @@ private fun SleepToolCard(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(8.dp))
             Text(
@@ -1590,7 +2036,7 @@ private fun SleepToolCard(
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color.White.copy(alpha = 0.10f))
                     .clickable(onClick = onStop)
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
             )
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1604,7 +2050,7 @@ private fun SleepToolCard(
                             .clip(CircleShape)
                             .background(primary.copy(alpha = 0.18f))
                             .clickable { onStart(m) }
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
                     )
                 }
             }
@@ -1620,25 +2066,24 @@ private fun SleepToolCard(
                     .clip(RoundedCornerShape(10.dp))
                     .background(primary.copy(alpha = 0.14f))
                     .clickable(onClick = onStartAfterSong)
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
             )
             Spacer(Modifier.height(6.dp))
             Text(
                 text = strings.get("tools_sleep_custom"),
                 color = Color.White.copy(alpha = 0.62f),
-                fontSize = 11.sp
+                fontSize = 11.sp,
             )
         }
     }
 }
 
-/** Araç sayfasındaki tek satırlık eylem. */
 @Composable
 private fun ToolActionRow(
     icon: ImageVector,
     title: String,
     onClick: () -> Unit,
-    trailing: String? = null
+    trailing: String? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val tapHaptic = rememberNavigationHaptic()
@@ -1652,28 +2097,25 @@ private fun ToolActionRow(
                 onClick()
             }
             .padding(horizontal = 10.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = Color.White.copy(alpha = 0.82f),
-            modifier = Modifier.size(22.dp)
-        )
+        Icon(imageVector = icon, contentDescription = null, tint = Color.White.copy(alpha = 0.82f), modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(12.dp))
         Text(
             text = title,
             color = Color.White,
             fontSize = 15.sp,
             fontWeight = FontWeight.Medium,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
         )
         if (trailing != null) {
             Text(
                 text = trailing,
                 color = MaterialTheme.colorScheme.primary,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -1682,29 +2124,18 @@ private fun ToolActionRow(
 private fun trackDurationOf(durationMs: Long): Float =
     durationMs.toFloat().takeIf { it > 0f } ?: 1f
 
-/**
- * Oynatıcı açılırken çevre birimlerin sırayla belirmesi için kademeli giriş.
- *
- * [index] her grubun gecikmesini belirler: üst çubuk önce iner, ardından
- * görselleştirici, şarkı bilgisi, ilerleme ve kontroller alttan yükselir.
- * Kapak kendi hero morph animasyonunu kullandığı için burada animasyonlanmaz.
- * Sistemde hareket kapalıysa öğe doğrudan görünür.
- */
 @Composable
-private fun Modifier.chromeEntrance(index: Int, distance: Dp = 16.dp): Modifier {
+private fun Modifier.chromeEntrance(index: Int, distance: Dp = 14.dp): Modifier {
     if (LocalReducedMotion.current) return this
     var started by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        delay(60L + index * 38L)
+        delay(50L + index * 32L)
         started = true
     }
     val progress by animateFloatAsState(
         targetValue = if (started) 1f else 0f,
-        animationSpec = tween(
-            durationMillis = BeatBoxMotion.Standard,
-            easing = BeatBoxMotion.ExpressiveEasing
-        ),
-        label = "player_chrome_$index"
+        animationSpec = tween(durationMillis = BeatBoxMotion.Standard, easing = BeatBoxMotion.ExpressiveEasing),
+        label = "player_chrome_$index",
     )
     return graphicsLayer {
         alpha = progress
@@ -1712,18 +2143,12 @@ private fun Modifier.chromeEntrance(index: Int, distance: Dp = 16.dp): Modifier 
     }
 }
 
-/**
- * Kapak morph geçiş katmanı.
- *
- * İlerleme yalnızca burada okunduğu için animasyon sürerken oynatıcının
- * tamamı değil, sadece bu katman her karede yeniden compose edilir.
- */
 @Composable
 private fun HeroMorphOverlay(
     progress: () -> Float,
     source: Rect?,
     target: Rect?,
-    audio: AudioFile
+    audio: AudioFile,
 ) {
     val fraction = progress()
     if (source == null || target == null || fraction >= 0.999f) return
@@ -1732,371 +2157,25 @@ private fun HeroMorphOverlay(
     val top = source.top + (target.top - source.top) * fraction
     val widthPx = source.width + (target.width - source.width) * fraction
     val heightPx = source.height + (target.height - source.height) * fraction
-    val radius = (15f + (26f - 15f) * fraction).dp
+    val radius = (15f + (18f - 15f) * fraction).dp
     val morphShape = RoundedCornerShape(radius)
     Box(
         modifier = Modifier
             .offset { IntOffset(left.roundToInt(), top.roundToInt()) }
             .size(
                 with(density) { widthPx.toDp() },
-                with(density) { heightPx.toDp() }
+                with(density) { heightPx.toDp() },
             )
-            .shadow(26.dp, morphShape, spotColor = Color.Black)
-            .clip(morphShape)
+            .shadow(22.dp, morphShape, spotColor = Color.Black)
+            .clip(morphShape),
     ) {
         AlbumArtImage(audio, Modifier.fillMaxSize(), true)
         Box(
             Modifier
                 .fillMaxSize()
-                .border(1.dp, Color.White.copy(alpha = 0.12f), morphShape)
+                .border(1.dp, Color.White.copy(alpha = 0.12f), morphShape),
         )
     }
-}
-
-/**
- * Büyük yuvarlak albüm kapağı; yatay sürükleme şarkı değiştirir,
- * aşağı sürükleme oynatıcıyı kapatır.
- */
-@Composable
-private fun PlayerArtwork(
-    audio: AudioFile,
-    size: Dp,
-    onNext: () -> Unit,
-    onPrev: () -> Unit,
-    onCollapse: () -> Unit,
-    modifier: Modifier = Modifier,
-    /** Hero morph ilerlemesi; 1 iken kapak tam görünür. */
-    alphaProvider: () -> Float = { 1f },
-    isPlaying: Boolean = false,
-    vinylMode: Boolean = false,
-    beatPulseProvider: () -> Float = { 0f },
-    onToggleVinylMode: () -> Unit = {},
-    onBoundsChange: (Rect) -> Unit = {}
-) {
-    var totalDragX by remember { mutableFloatStateOf(0f) }
-    var totalDragY by remember { mutableFloatStateOf(0f) }
-    // Aşağı sürükleme: kapak lastik bant gibi direnir, hafifçe küçülür ve
-    // soluklaşır; bırakınca geri yaylanır.
-    var dismissDrag by remember { mutableFloatStateOf(0f) }
-    var thresholdCrossed by remember { mutableStateOf(false) }
-    // Titreşim ayarlardaki tercihe uyar; kapalıysa cihaz titreşmez.
-    val haptic = rememberNavigationHaptic()
-    val scope = rememberCoroutineScope()
-    val dismissThreshold = with(LocalDensity.current) { size.toPx() } * 0.22f
-    val cancelDismiss: () -> Unit = {
-        scope.launch {
-            animate(dismissDrag, 0f) { value, _ -> dismissDrag = value }
-        }
-    }
-
-    // ── Kapak parallax'ı ──────────────────────────────────────────────────
-    // Cihaz eğildikçe kapak az miktarda döner; kapağa derinlik hissi verir.
-    // Değerler yalnızca çizim aşamasında okunur, recomposition olmaz.
-    // Hareket azaltma veya performans modu açıkken kapak sabit kalır.
-    val context = LocalContext.current
-    val reducedMotion = LocalReducedMotion.current
-    val performanceMode = rememberPerformanceMode()
-    val sensorManager = remember(context) {
-        context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-    }
-    var coverTiltX by remember { mutableFloatStateOf(0f) }
-    var coverTiltY by remember { mutableFloatStateOf(0f) }
-    DisposableEffect(sensorManager, reducedMotion, performanceMode) {
-        val sensor = if (sensorManager != null && !reducedMotion && !performanceMode) {
-            sensorManager.getDefaultSensor(Sensor.TYPE_GRAVITY)
-                ?: sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-        } else {
-            null
-        }
-        if (sensor == null || sensorManager == null) {
-            coverTiltX = 0f
-            coverTiltY = 0f
-            onDispose { }
-        } else {
-            // Yumuşatılmış eğim: ani sıçramalar kapakta titremeye yol açmasın.
-            var smoothX = coverTiltX
-            var smoothY = coverTiltY
-            var lastUpdate = 0L
-            val listener = object : SensorEventListener {
-                override fun onSensorChanged(event: SensorEvent) {
-                    val gx = event.values[0] / SensorManager.GRAVITY_EARTH
-                    val gy = event.values[1] / SensorManager.GRAVITY_EARTH
-                    smoothX = smoothX * 0.82f + (gy / 0.7f).coerceIn(-1f, 1f) * 0.18f
-                    smoothY = smoothY * 0.82f + (gx / 0.7f).coerceIn(-1f, 1f) * 0.18f
-                    val now = SystemClock.uptimeMillis()
-                    if (now - lastUpdate >= 80L) {
-                        lastUpdate = now
-                        // Küçük değişimleri yok say: cihaz sabitken çizim durur.
-                        if (abs(smoothX - coverTiltX) > 0.02f) coverTiltX = smoothX
-                        if (abs(smoothY - coverTiltY) > 0.02f) coverTiltY = smoothY
-                    }
-                }
-
-                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-            }
-            sensorManager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
-            onDispose {
-                sensorManager.unregisterListener(listener)
-                coverTiltX = 0f
-                coverTiltY = 0f
-            }
-        }
-    }
-
-    val vinylAngle = remember { Animatable(0f) }
-    LaunchedEffect(vinylMode, isPlaying, reducedMotion, performanceMode) {
-        if (!vinylMode || !isPlaying || reducedMotion || performanceMode) return@LaunchedEffect
-        while (true) {
-            vinylAngle.animateTo(
-                targetValue = vinylAngle.value + 360f,
-                animationSpec = tween(durationMillis = 8_000, easing = LinearEasing)
-            )
-            vinylAngle.snapTo(vinylAngle.value % 360f)
-        }
-    }
-    val tonearmAngle by animateFloatAsState(
-        targetValue = if (vinylMode && isPlaying) 24f else 0f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 220f),
-        label = "tonearm_angle"
-    )
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val secondaryColor = MaterialTheme.colorScheme.secondary
-
-    val shape = if (vinylMode) CircleShape else RoundedCornerShape(26.dp)
-    Box(
-        modifier = modifier
-            .size(size)
-            .onGloballyPositioned { onBoundsChange(it.boundsInRoot()) }
-            .graphicsLayer {
-                // Durum katman aşamasında okunur; sürükleme recomposition tetiklemez.
-                val progress = (dismissDrag / dismissThreshold).coerceIn(0f, 1f)
-                val pulse = if (!reducedMotion && !performanceMode) beatPulseProvider().coerceIn(0f, 1f) else 0f
-                alpha = alphaProvider() * (1f - 0.18f * progress)
-                translationY = dismissDrag
-                val dragScale = (1f - 0.06f * progress) * (1f + pulse * 0.032f)
-                scaleX = dragScale
-                scaleY = dragScale
-                // Parallax: en fazla 5-6 derece dönüş, hafif kayma.
-                rotationX = -coverTiltX * 5f
-                rotationY = coverTiltY * 6f
-                translationX = coverTiltY * 6.dp.toPx()
-                cameraDistance = 16f * density
-            }
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {
-                    haptic()
-                    onToggleVinylMode()
-                }
-            )
-            .pointerInput(audio.id) {
-                detectDragGestures(
-                    onDragStart = {
-                        totalDragX = 0f
-                        totalDragY = 0f
-                        dismissDrag = 0f
-                        thresholdCrossed = false
-                    },
-                    onDragEnd = {
-                        val horizontal = abs(totalDragX) > abs(totalDragY)
-                        if (horizontal && abs(totalDragX) > 90f) {
-                            if (totalDragX < 0) onNext() else onPrev()
-                        } else if (!horizontal && totalDragY > dismissThreshold) {
-                            // Eşik geçildi: kısa haptik, kapak yerine döner ve
-                            // oynatıcı morph ile kapanır.
-                            if (!thresholdCrossed) haptic()
-                            dismissDrag = 0f
-                            onCollapse()
-                        } else {
-                            cancelDismiss()
-                        }
-                        thresholdCrossed = false
-                    },
-                    onDragCancel = {
-                        thresholdCrossed = false
-                        cancelDismiss()
-                    },
-                    onDrag = { change, dragAmount ->
-                        change.consume()
-                        totalDragX += dragAmount.x
-                        totalDragY += dragAmount.y
-                        val horizontal = abs(totalDragX) >= abs(totalDragY)
-                        dismissDrag = if (!horizontal && totalDragY > 0f) {
-                            rubberBand(totalDragY, dismissThreshold)
-                        } else {
-                            0f
-                        }
-                        // Parmak eşiği ilk geçtiğinde bir kez titreşim verilir.
-                        val crossed = !horizontal && totalDragY > dismissThreshold
-                        if (crossed && !thresholdCrossed) {
-                            thresholdCrossed = true
-                            haptic()
-                        } else if (!crossed) {
-                            thresholdCrossed = false
-                        }
-                    }
-                )
-            }
-            .shadow(24.dp, shape, spotColor = Color.Black)
-            .clip(shape)
-    ) {
-        if (vinylMode) {
-            // Plak / CD modu: oluklu vinil disk, dönen merkez kapak ve pikap kolu.
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { rotationZ = vinylAngle.value }
-                ) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        val r = this.size.minDimension / 2f
-                        val c = Offset(this.size.width / 2f, this.size.height / 2f)
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                listOf(Color(0xFF1A1B22), Color(0xFF0A0A0E), Color(0xFF16171E))
-                            ),
-                            radius = r,
-                            center = c,
-                        )
-                        // İnce ışık yansıması.
-                        drawArc(
-                            color = Color.White.copy(alpha = 0.08f),
-                            startAngle = -35f,
-                            sweepAngle = 55f,
-                            useCenter = true,
-                            topLeft = Offset(c.x - r, c.y - r),
-                            size = Size(r * 2f, r * 2f),
-                        )
-                        drawArc(
-                            color = Color.White.copy(alpha = 0.06f),
-                            startAngle = 145f,
-                            sweepAngle = 55f,
-                            useCenter = true,
-                            topLeft = Offset(c.x - r, c.y - r),
-                            size = Size(r * 2f, r * 2f),
-                        )
-                        // Vinil oluk çizgileri.
-                        val grooveCount = 12
-                        for (g in 1..grooveCount) {
-                            val gr = r * (0.44f + (g / grooveCount.toFloat()) * 0.52f)
-                            drawCircle(
-                                color = Color.White.copy(alpha = if (g % 3 == 0) 0.09f else 0.04f),
-                                radius = gr,
-                                center = c,
-                                style = Stroke(width = 1.dp.toPx()),
-                            )
-                        }
-                        drawCircle(
-                            color = primaryColor.copy(alpha = 0.35f),
-                            radius = r - 1.dp.toPx(),
-                            center = c,
-                            style = Stroke(width = 1.5.dp.toPx()),
-                        )
-                    }
-                    // Dönen merkez albüm kapağı etiketi.
-                    AlbumArtImage(
-                        audio,
-                        Modifier
-                            .size(size * 0.44f)
-                            .align(Alignment.Center)
-                            .clip(CircleShape)
-                            .border(2.dp, Color.White.copy(alpha = 0.25f), CircleShape),
-                        true,
-                    )
-                    // Plak merkez mili.
-                    Box(
-                        Modifier
-                            .size(14.dp)
-                            .align(Alignment.Center)
-                            .clip(CircleShape)
-                            .background(Color(0xFF0A0A0E))
-                            .border(1.5.dp, Color.White.copy(alpha = 0.45f), CircleShape)
-                    )
-                }
-                // Pikap kolu (çalınca plağın üzerine iner, duraklatınca kalkar).
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.86f, 0.14f)
-                            rotationZ = tonearmAngle
-                        }
-                ) {
-                    val pivot = Offset(this.size.width * 0.86f, this.size.height * 0.14f)
-                    val tip = Offset(this.size.width * 0.72f, this.size.height * 0.52f)
-                    drawLine(
-                        color = Color.White.copy(alpha = 0.82f),
-                        start = pivot,
-                        end = tip,
-                        strokeWidth = 3.5.dp.toPx(),
-                        cap = StrokeCap.Round,
-                    )
-                    drawCircle(
-                        color = Color(0xFF232530),
-                        radius = 10.dp.toPx(),
-                        center = pivot,
-                    )
-                    drawCircle(
-                        color = primaryColor,
-                        radius = 4.dp.toPx(),
-                        center = pivot,
-                    )
-                    drawRoundRect(
-                        color = Color.White.copy(alpha = 0.92f),
-                        topLeft = Offset(tip.x - 5.dp.toPx(), tip.y - 2.dp.toPx()),
-                        size = Size(10.dp.toPx(), 14.dp.toPx()),
-                        cornerRadius = CornerRadius(2.dp.toPx()),
-                    )
-                }
-            }
-        } else {
-            AlbumArtImage(audio, Modifier.fillMaxSize(), true)
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
-            )
-        }
-        // Beat-reactive dış hale: bas vuruşunda kapak/plak çevresinde parlar.
-        if (!reducedMotion && !performanceMode) {
-            Canvas(Modifier.fillMaxSize()) {
-                val pulse = beatPulseProvider().coerceIn(0f, 1f)
-                if (pulse > 0.02f) {
-                    val strokeW = (2.dp.toPx() + pulse * 4.5.dp.toPx())
-                    if (vinylMode) {
-                        drawCircle(
-                            brush = Brush.sweepGradient(listOf(primaryColor, secondaryColor, primaryColor)),
-                            radius = size.toPx() / 2f - strokeW / 2f,
-                            style = Stroke(width = strokeW),
-                            alpha = pulse * 0.62f,
-                        )
-                    } else {
-                        drawRoundRect(
-                            brush = Brush.linearGradient(listOf(primaryColor, secondaryColor)),
-                            cornerRadius = CornerRadius(26.dp.toPx()),
-                            style = Stroke(width = strokeW),
-                            alpha = pulse * 0.55f,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Aşağı sürüklemede lastik bant direnci.
- *
- * Eşiğe kadar kapak parmağı izler. Eşikten sonra direnç artar; kapak en fazla
- * eşiğin [MAX_RUBBER_FACTOR] katı kadar aşağı iner. Böylece kullanıcı kapatma
- * eşiğini geçtiğini hisseder ve kapak ekrandan kopmaz.
- */
-private fun rubberBand(distance: Float, threshold: Float): Float {
-    if (distance <= 0f) return 0f
-    if (distance <= threshold) return distance
-    val limit = threshold * 1.6f
-    return threshold + (limit - threshold) * (1f - kotlin.math.exp(-(distance - threshold) / threshold))
 }
 
 private val PLAYBACK_SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)

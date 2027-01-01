@@ -84,6 +84,15 @@ fun BeatBoxApp(
             !DevicePerformance.isEnabled(ctx)
         )
     }
+    DisposableEffect(prefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+            if (key == "tempo_visualization" || key == "performance_mode") {
+                tempoViz = sp.getBoolean("tempo_visualization", true) && !DevicePerformance.isEnabled(ctx)
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
 
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { perms ->
         // Only the audio library permission gates the app. Denying the

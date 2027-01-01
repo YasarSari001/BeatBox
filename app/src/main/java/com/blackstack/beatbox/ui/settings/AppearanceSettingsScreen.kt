@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -94,6 +95,8 @@ fun AppearanceSettingsScreen(
     strings: Strings,
     themeConfig: ThemeConfig,
     onThemeConfigChange: (ThemeConfig) -> Unit,
+    onOpenPlayerStyle: () -> Unit = {},
+    playerStyleSummary: String? = null,
     onBack: () -> Unit,
 ) {
     var showModeDialog by remember { mutableStateOf(false) }
@@ -190,6 +193,18 @@ fun AppearanceSettingsScreen(
                             strings = strings,
                             style = themeConfig.paletteStyle,
                             onClick = { showPaletteDialog = true },
+                        )
+                    }
+                }
+
+                item {
+                    SettingsGroupCard(title = strings.get("appearance_player")) {
+                        SettingsActionRow(
+                            icon = Icons.Rounded.Tune,
+                            title = strings.get("appearance_player_style"),
+                            subtitle = playerStyleSummary ?: strings.get("appearance_player_style_desc"),
+                            showChevron = true,
+                            onClick = onOpenPlayerStyle,
                         )
                     }
                 }
