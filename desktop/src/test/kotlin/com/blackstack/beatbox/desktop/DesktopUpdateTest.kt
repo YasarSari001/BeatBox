@@ -1,8 +1,11 @@
 package com.blackstack.beatbox.desktop
 
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /*
  * update.json ayrıştırmasının masaüstü tarafı.
@@ -61,5 +64,28 @@ class DesktopUpdateTest {
 
         assertEquals("14", update?.versionName)
         assertEquals("", update?.changelog)
+        assertNull(update?.sha256)
+    }
+
+    @Test
+    fun `sha256 ozet ayristirma ve dogrulama calisir`() {
+        val file = File.createTempFile("beatbox-hash-test-", ".bin")
+        try {
+            file.writeBytes("beatbox".toByteArray(Charsets.UTF_8))
+            val expected = DesktopUpdateChecker.computeSha256(file)
+            assertEquals(64, expected.length)
+            assertTrue(DesktopUpdateChecker.verifySha256(file, "$expected  BeatBox-windows.exe"))
+            assertTrue(DesktopUpdateChecker.verifySha256(file, "sha256:${expected.uppercase()}"))
+            assertFalse(DesktopUpdateChecker.verifySha256(file, "0".repeat(64)))
+            assertEquals(
+                expected,
+                DesktopUpdateChecker.parseReleaseAssetSha256(
+                    """{"assets":[{"name":"BeatBox-windows.exe","digest":"sha256:$expected"}]}""",
+                ),
+            )
+            assertNull(DesktopUpdateChecker.parseSha256("invalid"))
+        } finally {
+            file.delete()
+        }
     }
 }

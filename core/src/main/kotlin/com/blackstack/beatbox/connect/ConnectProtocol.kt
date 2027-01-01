@@ -34,7 +34,7 @@ object ConnectProtocol {
     const val DISCOVER_REQUEST = "BEATBOX_DISCOVER_V1"
     const val DISCOVER_RESPONSE_PREFIX = "BEATBOX_HOST_V1:"
 
-    private val STRING_FIELD = Regex(""""([A-Za-z_]+)"\s*:\s*"((?:\\.|[^"\\])*)"""")
+    private val STRING_FIELD = Regex(""""([A-Za-z_]+)"\s*:\s*"([^"\\]*+(?:\\.[^"\\]*+)*+)"""")
     private val NUMBER_FIELD = Regex(""""([A-Za-z_]+)"\s*:\s*(-?\d+(?:\.\d+)?)""")
     private val BOOL_FIELD = Regex(""""([A-Za-z_]+)"\s*:\s*(true|false)""")
 

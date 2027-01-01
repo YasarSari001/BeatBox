@@ -1,5 +1,6 @@
 package com.blackstack.beatbox.desktop
 
+import com.blackstack.beatbox.audio.ReplayGain
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
 import org.jaudiotagger.tag.Tag
@@ -46,8 +47,7 @@ object TagEditor {
     }.getOrNull()
 
     /** dB cinsinden kazancı PCM çarpanına çevirir (0,25× – 4× arası). */
-    fun gainMultiplier(db: Float?): Float =
-        if (db == null) 1f else (10.0.pow(db / 20.0)).toFloat().coerceIn(0.25f, 4f)
+    fun gainMultiplier(db: Float?): Float = ReplayGain.gainMultiplier(db)
 
     /** Dosyadaki etiketleri okur; okunamazsa `null`. */
     fun read(file: File): EditableTags? = runCatching {

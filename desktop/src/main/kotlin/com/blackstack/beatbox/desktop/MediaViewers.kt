@@ -18,11 +18,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.NavigateBefore
+import androidx.compose.material.icons.automirrored.rounded.NavigateNext
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.NavigateBefore
-import androidx.compose.material.icons.rounded.NavigateNext
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import com.blackstack.beatbox.Strings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -106,6 +107,7 @@ object ThumbnailCache {
 
 @Composable
 fun PhotoViewerOverlay(
+    strings: Strings,
     photo: Track,
     photos: List<Track>,
     onClose: () -> Unit,
@@ -167,18 +169,19 @@ fun PhotoViewerOverlay(
             }
             Icon(
                 Icons.Rounded.Close,
-                contentDescription = "Kapat",
+                contentDescription = strings.get("close"),
                 tint = Color.White,
                 modifier = Modifier.size(26.dp).clickable { onClose() },
             )
         }
 
         Box(Modifier.fillMaxSize().padding(top = 64.dp, bottom = 40.dp), contentAlignment = Alignment.Center) {
+            val currentBitmap = bitmap
             when {
                 loading -> CircularProgressIndicator(color = Color.White)
-                bitmap == null -> Text("Görsel açılamadı", color = Color.White.copy(alpha = 0.7f))
+                currentBitmap == null -> Text(strings.dt("image_open_failed"), color = Color.White.copy(alpha = 0.7f))
                 else -> Image(
-                    bitmap = bitmap!!,
+                    bitmap = currentBitmap,
                     contentDescription = photo.title,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize().padding(8.dp),
@@ -197,7 +200,7 @@ fun PhotoViewerOverlay(
                     .clickable { onNavigate(track) },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.NavigateBefore, contentDescription = "Önceki", tint = Color.White)
+                Icon(Icons.AutoMirrored.Rounded.NavigateBefore, contentDescription = strings.get("previous"), tint = Color.White)
             }
         }
         next?.let { track ->
@@ -211,7 +214,7 @@ fun PhotoViewerOverlay(
                     .clickable { onNavigate(track) },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.NavigateNext, contentDescription = "Sonraki", tint = Color.White)
+                Icon(Icons.AutoMirrored.Rounded.NavigateNext, contentDescription = strings.get("next"), tint = Color.White)
             }
         }
 
@@ -226,6 +229,7 @@ fun PhotoViewerOverlay(
 
 @Composable
 fun VideoPlayerOverlay(
+    strings: Strings,
     track: Track,
     engine: VideoEngine,
     onClose: () -> Unit,
@@ -260,7 +264,7 @@ fun VideoPlayerOverlay(
                     CircularProgressIndicator(color = Color.White)
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = if (engine.failed) "Video açılamadı" else "Yükleniyor…",
+                        text = if (engine.failed) strings.dt("video_open_failed") else strings.dt("loading"),
                         color = Color.White.copy(alpha = 0.7f),
                         fontSize = 12.sp,
                     )
@@ -292,7 +296,7 @@ fun VideoPlayerOverlay(
             }
             Icon(
                 Icons.Rounded.Close,
-                contentDescription = "Kapat",
+                contentDescription = strings.get("close"),
                 tint = Color.White,
                 modifier = Modifier.size(26.dp).clickable { onClose() },
             )
@@ -361,7 +365,7 @@ fun VideoPlayerOverlay(
                         }
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                 ) {
-                    Text("Baştan", color = Color.White, fontSize = 11.sp)
+                    Text(strings.dt("restart"), color = Color.White, fontSize = 11.sp)
                 }
             }
         }

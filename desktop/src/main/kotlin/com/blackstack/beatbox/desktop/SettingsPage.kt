@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.Nightlight
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.ScreenLockLandscape
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
@@ -113,6 +114,8 @@ fun SettingsPage(
     onPlaybackSpeedChange: (Float) -> Unit,
     performanceMode: Boolean,
     onPerformanceModeChange: (Boolean) -> Unit,
+    shakeToShuffle: Boolean,
+    onShakeToShuffleChange: (Boolean) -> Unit,
     crossfadeSeconds: Float,
     onCrossfadeChange: (Float) -> Unit,
     replayGain: Boolean,
@@ -122,6 +125,10 @@ fun SettingsPage(
     onOutputDeviceChange: (String) -> Unit,
     eqPreset: EQPreset,
     onEqPresetChange: (EQPreset) -> Unit,
+    customEqLow: Float = 0f,
+    customEqMid: Float = 0f,
+    customEqHigh: Float = 0f,
+    onCustomEqChange: (Float, Float, Float) -> Unit = { _, _, _ -> },
     volume: Float,
     onVolumeChange: (Float) -> Unit,
     folder: File?,
@@ -133,6 +140,14 @@ fun SettingsPage(
     onSleepMinutes: (Int) -> Unit,
     keepScreenOn: Boolean,
     onKeepScreenOnChange: (Boolean) -> Unit,
+    connectEnabled: Boolean = false,
+    connectAddress: String = "127.0.0.1",
+    connectPort: Int = 47821,
+    connectPin: String = "",
+    onConnectEnabledChange: (Boolean) -> Unit = {},
+    onConnectPinRegenerate: () -> Unit = {},
+    onExportBackup: () -> Unit = {},
+    onImportBackup: () -> Unit = {},
     sleepRemaining: Long?,
     updateState: UpdateUiState,
     onCheckUpdate: () -> Unit,
@@ -358,6 +373,14 @@ fun SettingsPage(
             }
             SettingsDivider()
             SettingsRow(
+                icon = Icons.Rounded.Shuffle,
+                title = strings.get("shake_to_shuffle"),
+                subtitle = strings.dt("shake_to_shuffle_desc"),
+            ) {
+                Switch(checked = shakeToShuffle, onCheckedChange = onShakeToShuffleChange)
+            }
+            SettingsDivider()
+            SettingsRow(
                 icon = Icons.Rounded.VolumeUp,
                 title = strings.dt("output_device"),
                 subtitle = strings.dt("output_device_desc"),
@@ -417,6 +440,47 @@ fun SettingsPage(
                     onClick = { onEqPresetChange(preset) },
                 )
             }
+            if (eqPreset == EQPreset.CUSTOM) {
+                SettingsDivider()
+                SettingsRow(
+                    icon = Icons.Rounded.Tune,
+                    title = strings.get("eq_band_low"),
+                    subtitle = "${if (customEqLow > 0f) "+" else ""}${customEqLow.toInt()} dB",
+                ) {
+                    Slider(
+                        value = customEqLow,
+                        onValueChange = { onCustomEqChange(it, customEqMid, customEqHigh) },
+                        valueRange = -10f..10f,
+                        modifier = Modifier.width(180.dp),
+                    )
+                }
+                SettingsDivider()
+                SettingsRow(
+                    icon = Icons.Rounded.Tune,
+                    title = strings.get("eq_band_mid"),
+                    subtitle = "${if (customEqMid > 0f) "+" else ""}${customEqMid.toInt()} dB",
+                ) {
+                    Slider(
+                        value = customEqMid,
+                        onValueChange = { onCustomEqChange(customEqLow, it, customEqHigh) },
+                        valueRange = -10f..10f,
+                        modifier = Modifier.width(180.dp),
+                    )
+                }
+                SettingsDivider()
+                SettingsRow(
+                    icon = Icons.Rounded.Tune,
+                    title = strings.get("eq_band_high"),
+                    subtitle = "${if (customEqHigh > 0f) "+" else ""}${customEqHigh.toInt()} dB",
+                ) {
+                    Slider(
+                        value = customEqHigh,
+                        onValueChange = { onCustomEqChange(customEqLow, customEqMid, it) },
+                        valueRange = -10f..10f,
+                        modifier = Modifier.width(180.dp),
+                    )
+                }
+            }
             SettingsDivider()
             SettingsRow(
                 icon = Icons.Rounded.Tune,
@@ -453,6 +517,48 @@ fun SettingsPage(
                 subtitle = strings.dt("keep_screen_on_desc"),
             ) {
                 Switch(checked = keepScreenOn, onCheckedChange = onKeepScreenOnChange)
+            }
+        }
+
+        SettingsGroup(strings.get("connect_title")) {
+            SettingsRow(
+                icon = Icons.Rounded.Tune,
+                title = strings.get("connect_enable"),
+                subtitle = strings.get("connect_desc"),
+            ) {
+                Switch(checked = connectEnabled, onCheckedChange = onConnectEnabledChange)
+            }
+            if (connectEnabled) {
+                SettingsDivider()
+                SettingsRow(
+                    icon = Icons.Rounded.Refresh,
+                    title = "${strings.get("connect_address")}: $connectAddress:$connectPort",
+                    subtitle = "${strings.get("connect_pin")}: $connectPin",
+                ) {
+                    Chip(
+                        text = strings.get("refresh"),
+                        selected = false,
+                        onClick = onConnectPinRegenerate,
+                    )
+                }
+            }
+        }
+
+        SettingsGroup(strings.get("backup_section")) {
+            SettingsRow(
+                icon = Icons.Rounded.FolderOpen,
+                title = strings.get("backup_export"),
+                subtitle = strings.get("backup_export_desc"),
+            ) {
+                Chip(text = strings.get("backup_export"), selected = false, onClick = onExportBackup)
+            }
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Rounded.Refresh,
+                title = strings.get("backup_import"),
+                subtitle = strings.get("backup_import_desc"),
+            ) {
+                Chip(text = strings.get("backup_import"), selected = false, onClick = onImportBackup)
             }
         }
 

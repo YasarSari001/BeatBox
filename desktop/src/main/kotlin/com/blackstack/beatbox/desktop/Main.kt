@@ -80,6 +80,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,16 +103,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.blackstack.beatbox.AppLanguage
 import com.blackstack.beatbox.EQPreset
 import com.blackstack.beatbox.Strings
+import com.blackstack.beatbox.connect.ConnectAction
+import com.blackstack.beatbox.connect.ConnectState
+import com.blackstack.beatbox.playlist.M3uEntry
+import com.blackstack.beatbox.playlist.M3uPlaylist
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.awt.Desktop
 import java.awt.GraphicsEnvironment
 import java.io.File
@@ -119,6 +127,7 @@ import java.net.URI
 import java.util.Calendar
 import java.util.prefs.Preferences
 import javax.swing.JFileChooser
+import javax.swing.filechooser.FileNameExtensionFilter
 
 private enum class Page { HOME, LIBRARY, ALBUMS, QUEUE, LYRICS, HISTORY, SETTINGS }
 
@@ -231,6 +240,7 @@ fun main() = application {
     var playbackSpeed by remember { mutableStateOf(prefs.getFloat("playback_speed", 1f)) }
     var keepScreenOn by remember { mutableStateOf(prefs.getBoolean("keep_screen_on", false)) }
     var performanceMode by remember { mutableStateOf(prefs.getBoolean("performance_mode", false)) }
+    var shakeToShuffle by remember { mutableStateOf(prefs.getBoolean("shake_to_shuffle", false)) }
 
     fun onGlassEnabledChanged(value: Boolean) {
         glassEnabled = value
@@ -370,6 +380,12 @@ fun main() = application {
                     performanceMode = enabled
                     prefs.putBoolean("performance_mode", enabled)
                 },
+                shakeToShuffle = shakeToShuffle,
+                onShakeToShuffleChange = { enabled ->
+                    shakeToShuffle = enabled
+                    prefs.putBoolean("shake_to_shuffle", enabled)
+                },
+                windowState = windowState,
                 windowVisible = windowVisible,
                 onExit = { quit() },
             )
@@ -408,6 +424,9 @@ private fun BeatBoxDesktop(
     onKeepScreenOnChange: (Boolean) -> Unit,
     performanceMode: Boolean,
     onPerformanceModeChange: (Boolean) -> Unit,
+    shakeToShuffle: Boolean,
+    onShakeToShuffleChange: (Boolean) -> Unit,
+    windowState: WindowState,
     windowVisible: Boolean,
 ) {
     val scope = rememberCoroutineScope()
@@ -431,6 +450,7 @@ private fun BeatBoxDesktop(
         )
     }
     val strings = remember(language) { Strings(language) }
+    val stringsNow by rememberUpdatedState(strings)
 
     var page by remember { mutableStateOf(Page.HOME) }
 
@@ -495,6 +515,7 @@ private fun BeatBoxDesktop(
     var sortByDate by remember { mutableStateOf(prefs.getBoolean("sort_by_date", false)) }
     var current by remember { mutableStateOf<Track?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
+    var outputAutoPaused by remember { mutableStateOf(false) }
     var position by remember { mutableStateOf(0.0) }
     var duration by remember { mutableStateOf(0.0) }
     var volume by remember { mutableStateOf(prefs.getFloat("volume", 0.8f)) }
@@ -503,6 +524,18 @@ private fun BeatBoxDesktop(
             runCatching { EQPreset.valueOf(prefs.get("eq_preset", EQPreset.NONE.name)) }
                 .getOrDefault(EQPreset.NONE)
         )
+    }
+    var customEqLow by remember { mutableStateOf(prefs.getFloat("eq_custom_low", 0f)) }
+    var customEqMid by remember { mutableStateOf(prefs.getFloat("eq_custom_mid", 0f)) }
+    var customEqHigh by remember { mutableStateOf(prefs.getFloat("eq_custom_high", 0f)) }
+    var connectEnabled by remember { mutableStateOf(prefs.getBoolean("connect_enabled", false)) }
+    var connectPin by remember { mutableStateOf(DesktopConnectServer.generatePin()) }
+    var connectPort by remember { mutableStateOf(com.blackstack.beatbox.connect.ConnectProtocol.DEFAULT_HTTP_PORT) }
+    val isPlayingNow by rememberUpdatedState(isPlaying)
+    val positionNow by rememberUpdatedState(position)
+    val durationNow by rememberUpdatedState(duration)
+    val hostNameNow = remember {
+        runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrDefault("BeatBox-PC")
     }
     var visualizerEnabled by remember { mutableStateOf(prefs.getBoolean("visualizer", true)) }
     var folder by remember {
@@ -546,16 +579,24 @@ private fun BeatBoxDesktop(
     }
     val photoTracks = remember(tracks) { tracks.filter { it.kind == MediaKind.IMAGE } }
     val totalSeconds = remember(audioTracks) { audioTracks.sumOf { it.durationSeconds } }
-    val audioDevices = remember(page) {
-        if (page == Page.SETTINGS) AudioDevices.available() else emptyList()
+    var audioDevices by remember { mutableStateOf<List<AudioDevice>>(emptyList()) }
+    LaunchedEffect(page) {
+        if (page == Page.SETTINGS) {
+            audioDevices = withContext(Dispatchers.IO) {
+                runCatching { AudioDevices.available() }.getOrDefault(emptyList())
+            }
+        }
     }
+    val focusErrorSignals = remember { Channel<Pair<String, Double>>(Channel.CONFLATED) }
 
     fun playTrack(track: Track, from: Double = 0.0) {
         error = null
+        outputAutoPaused = false
         current = track
         position = from
         duration = track.durationSeconds
         engine.setVolume(volume)
+        engine.setCustomEq(customEqLow.toDouble(), customEqMid.toDouble(), customEqHigh.toDouble())
         engine.setEqPreset(eqPreset)
         engine.play(track.file, from, track.durationSeconds)
         prepareFollowing(
@@ -593,6 +634,104 @@ private fun BeatBoxDesktop(
         if (target != null) playTrack(target)
     }
 
+    // Mini oynatıcı, ana ekran, şimdi çalan paneli ve sistem tepsisi aynı
+    // oynat/duraklat davranışını paylaşır. Çıkış kaybında motor durdurulduğu
+    // için "devam" isteği kaldığı konumdan yeni çalma başlatır.
+    fun togglePlayback() {
+        when {
+            isPlaying -> {
+                engine.pause()
+                isPlaying = false
+                outputAutoPaused = false
+            }
+            current == null -> {
+                val track = visible.firstOrNull { it.kind == MediaKind.AUDIO } ?: audioTracks.firstOrNull() ?: return
+                playTrack(track)
+            }
+            outputAutoPaused || !engine.isPlaying -> {
+                val track = current ?: return
+                playTrack(track, position)
+            }
+            else -> {
+                engine.resume()
+                isPlaying = true
+            }
+        }
+    }
+
+    // Sarsınca karıştır: pencereyi hızlıca ileri geri sürüklemek sonraki parçaya geçirir.
+    LaunchedEffect(windowState, shakeToShuffle) {
+        if (!shakeToShuffle) return@LaunchedEffect
+        val detector = ShakeDetector()
+        snapshotFlow {
+            val position = windowState.position
+            if (position.isSpecified) {
+                position.x.value to position.y.value
+            } else {
+                null
+            }
+        }.collect { coords ->
+            if (coords != null && coords.first.isFinite() && coords.second.isFinite()) {
+                if (detector.onPosition(coords.first, coords.second, System.currentTimeMillis())) {
+                    step(1)
+                    DesktopNotifications.showNotification(
+                        stringsNow.get("app_name"),
+                        stringsNow.dt("shake_next_toast"),
+                    )
+                }
+            }
+        }
+    }
+
+    // Ses odağı / kulaklık çıkarma: seçili çıkış cihazı ya da (varsayılan
+    // çıkışta) kulaklık kaybolunca çalmayı duraklat; cihaz geri gelince
+    // kaldığı yerden sürdür. Yoklama UI thread'ini bloklamaması için IO'da çalışır.
+    LaunchedEffect(engine, outputDeviceId) {
+        val focus = DesktopAudioFocus()
+        while (true) {
+            val errorSignal = withTimeoutOrNull(2000) { focusErrorSignals.receive() }
+            val devices = withContext(Dispatchers.IO) {
+                runCatching { AudioDevices.available() }.getOrDefault(emptyList())
+            }
+            val activePlayback = (isPlaying && !outputAutoPaused) || errorSignal != null
+            when (focus.onDevices(devices, outputDeviceId, activePlayback)) {
+                DesktopAudioFocus.Event.LOST -> {
+                    val track = current
+                    if (track != null && activePlayback) {
+                        val saved = errorSignal?.second ?: engine.positionSeconds()
+                        engine.stop()
+                        position = saved
+                        isPlaying = false
+                        error = null
+                        outputAutoPaused = true
+                        DesktopNotifications.showNotification(
+                            stringsNow.get("app_name"),
+                            stringsNow.dt("audio_focus_lost"),
+                        )
+                    }
+                }
+                DesktopAudioFocus.Event.RESTORED -> {
+                    if (outputAutoPaused) {
+                        outputAutoPaused = false
+                        val track = current
+                        if (track != null) {
+                            playTrack(track, position)
+                            DesktopNotifications.showNotification(
+                                stringsNow.get("app_name"),
+                                stringsNow.dt("audio_focus_restored"),
+                            )
+                        }
+                    }
+                }
+                DesktopAudioFocus.Event.NONE -> {
+                    if (errorSignal != null) {
+                        error = errorSignal.first
+                    }
+                }
+            }
+        }
+    }
+
     fun loadFolder(target: File) {
         scope.launch {
             scanning = true
@@ -603,6 +742,7 @@ private fun BeatBoxDesktop(
             engine.stop()
             current = null
             isPlaying = false
+            outputAutoPaused = false
             position = 0.0
             duration = 0.0
         }
@@ -633,17 +773,7 @@ private fun BeatBoxDesktop(
                 .joinToString(" — ")
                 .ifBlank { track.file.name }
         }
-        trayController.onTogglePlay = {
-            if (current == null) {
-                visible.firstOrNull { it.kind == MediaKind.AUDIO }?.let { playTrack(it) }
-            } else if (isPlaying) {
-                engine.pause()
-                isPlaying = false
-            } else {
-                engine.resume()
-                isPlaying = true
-            }
-        }
+        trayController.onTogglePlay = { togglePlayback() }
         trayController.onNext = { step(1) }
         trayController.onPrevious = { step(-1) }
         trayController.updateAvailable = updateState is UpdateUiState.Available
@@ -683,6 +813,85 @@ private fun BeatBoxDesktop(
     val repeatNow by rememberUpdatedState(repeatMode)
     val volumeNow by rememberUpdatedState(volume)
     val eqNow by rememberUpdatedState(eqPreset)
+
+    val connectServer = remember {
+        DesktopConnectServer(
+            stateProvider = {
+                val track = currentNow
+                ConnectState(
+                    title = track?.title.orEmpty(),
+                    artist = track?.artist.orEmpty(),
+                    isPlaying = isPlayingNow,
+                    positionSec = positionNow,
+                    durationSec = durationNow,
+                    volume = volumeNow,
+                    hostName = hostNameNow,
+                )
+            },
+            commandHandler = { command ->
+                javax.swing.SwingUtilities.invokeLater {
+                    when (command.action) {
+                        ConnectAction.PLAY -> if (!isPlayingNow) togglePlayback()
+                        ConnectAction.PAUSE -> if (isPlayingNow) togglePlayback()
+                        ConnectAction.TOGGLE -> togglePlayback()
+                        ConnectAction.NEXT -> step(1)
+                        ConnectAction.PREV -> step(-1)
+                        ConnectAction.SEEK -> currentNow?.let { track ->
+                            val target = command.value.coerceIn(0.0, durationNow.coerceAtLeast(0.0))
+                            playTrack(track, target)
+                        }
+                        ConnectAction.VOLUME -> {
+                            val clamped = command.value.toFloat().coerceIn(0f, 1f)
+                            volume = clamped
+                            prefs.putFloat("volume", clamped)
+                            engine.setVolume(clamped)
+                            videoEngine.setVolume(clamped)
+                        }
+                    }
+                }
+            },
+            backupExporter = { DesktopBackup.export(prefs) },
+            backupImporter = { json ->
+                val ok = DesktopBackup.restore(prefs, json)
+                if (ok) {
+                    javax.swing.SwingUtilities.invokeLater {
+                        customEqLow = prefs.getFloat("eq_custom_low", customEqLow)
+                        customEqMid = prefs.getFloat("eq_custom_mid", customEqMid)
+                        customEqHigh = prefs.getFloat("eq_custom_high", customEqHigh)
+                        runCatching { EQPreset.valueOf(prefs.get("eq_preset", eqPreset.name)) }
+                            .getOrNull()?.let { preset ->
+                                eqPreset = preset
+                                engine.setCustomEq(customEqLow.toDouble(), customEqMid.toDouble(), customEqHigh.toDouble())
+                                engine.setEqPreset(preset)
+                            }
+                        replayGain = prefs.getBoolean("replay_gain", replayGain)
+                        onPlaybackSpeedChange(prefs.getFloat("playback_speed", playbackSpeed))
+                        onKeepScreenOnChange(prefs.getBoolean("keep_screen_on", keepScreenOn))
+                        onPerformanceModeChange(prefs.getBoolean("performance_mode", performanceMode))
+                        onShakeToShuffleChange(prefs.getBoolean("shake_to_shuffle", shakeToShuffle))
+                    }
+                }
+                ok
+            },
+        )
+    }
+    LaunchedEffect(connectEnabled) {
+        if (connectEnabled) {
+            val started = connectServer.start()
+            if (started) {
+                connectPort = connectServer.boundPort
+                connectPin = connectServer.pin
+            } else {
+                connectEnabled = false
+                prefs.putBoolean("connect_enabled", false)
+            }
+        } else {
+            connectServer.stop()
+        }
+    }
+    DisposableEffect(connectServer) {
+        onDispose { connectServer.stop() }
+    }
 
     DisposableEffect(engine) {
         var playStartAt = 0L
@@ -771,8 +980,14 @@ private fun BeatBoxDesktop(
             }
         }
         engine.onError = { message ->
+            val wasPlaying = isPlaying
+            val savedPosition = engine.positionSeconds()
             isPlaying = false
-            error = message
+            if (wasPlaying && !outputAutoPaused) {
+                focusErrorSignals.trySend(message to savedPosition)
+            } else {
+                error = message
+            }
         }
         onDispose {
             engine.onCompleted = null
@@ -802,6 +1017,7 @@ private fun BeatBoxDesktop(
     LaunchedEffect(Unit) {
         engine.replayGainProvider = { file -> TagEditor.replayGainDb(file) }
         engine.setVolume(volume)
+        engine.setCustomEq(customEqLow.toDouble(), customEqMid.toDouble(), customEqHigh.toDouble())
         engine.setEqPreset(eqPreset)
         folder?.let { loadFolder(it) }
     }
@@ -933,19 +1149,7 @@ private fun BeatBoxDesktop(
                             totalSeconds = totalSeconds,
                             scanning = scanning,
                             onOpen = { openMedia(it) },
-                            onTogglePlay = {
-                                val track = audioTracks.firstOrNull()
-                                when {
-                                    current == null && track != null -> playTrack(track)
-                                    current == null -> Unit
-                                    isPlaying -> {
-                                        engine.pause(); isPlaying = false
-                                    }
-                                    else -> {
-                                        engine.resume(); isPlaying = true
-                                    }
-                                }
-                            },
+                            onTogglePlay = { togglePlayback() },
                             onChooseFolder = { chooseFolder() },
                         )
 
@@ -991,6 +1195,86 @@ private fun BeatBoxDesktop(
                             onPlay = { playTrack(it) },
                             onRemove = { track -> queue = queue.filter { it != track } },
                             onClear = { queue = emptyList() },
+                            onImportM3u = {
+                                val chooser = JFileChooser().apply {
+                                    dialogTitle = strings.get("m3u_import")
+                                    fileFilter = FileNameExtensionFilter("M3U (*.m3u8, *.m3u)", "m3u8", "m3u")
+                                }
+                                if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+                                    val file = chooser.selectedFile
+                                    val librarySnapshot = audioTracks.toList()
+                                    scope.launch {
+                                        val result = runCatching {
+                                            withContext(Dispatchers.IO) {
+                                                val entries = M3uPlaylist.parse(file.readText(Charsets.UTF_8))
+                                                val byPath = librarySnapshot.associateBy { it.file.absolutePath.lowercase() }
+                                                val matched = LinkedHashSet<Track>()
+                                                for (entry in entries) {
+                                                    val exactKey = runCatching { File(entry.location).absolutePath.lowercase() }.getOrNull()
+                                                    val exact = exactKey?.let { byPath[it] }
+                                                    val found = exact ?: M3uPlaylist.matchLocation(
+                                                        entry = entry,
+                                                        candidates = librarySnapshot,
+                                                        fileNameOf = { it.file.name },
+                                                        titleOf = { it.title },
+                                                        artistOf = { it.artist },
+                                                    )
+                                                    if (found != null) matched.add(found)
+                                                }
+                                                matched.toList()
+                                            }
+                                        }.getOrNull()
+                                        when {
+                                            result == null -> DesktopNotifications.showNotification(
+                                                strings.get("app_name"),
+                                                strings.get("m3u_failed"),
+                                            )
+                                            result.isEmpty() -> DesktopNotifications.showNotification(
+                                                strings.get("app_name"),
+                                                strings.get("m3u_no_matches"),
+                                            )
+                                            else -> {
+                                                queue = result
+                                                DesktopNotifications.showNotification(
+                                                    strings.get("app_name"),
+                                                    strings.get("m3u_imported_count").replace("%d", result.size.toString()),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            onExportM3u = {
+                                val chooser = JFileChooser().apply {
+                                    dialogTitle = strings.get("m3u_export")
+                                    fileFilter = FileNameExtensionFilter("M3U8 (*.m3u8)", "m3u8")
+                                    selectedFile = File("beatbox_queue.m3u8")
+                                }
+                                if (chooser.showSaveDialog(null) == JFileChooser.APPROVE_OPTION) {
+                                    val chosen = chooser.selectedFile
+                                    val target = if (chosen.extension.isBlank()) File(chosen.path + ".m3u8") else chosen
+                                    val snapshot = queue.toList()
+                                    scope.launch {
+                                        val ok = runCatching {
+                                            withContext(Dispatchers.IO) {
+                                                val entries = snapshot.map { track ->
+                                                    M3uEntry(
+                                                        location = track.file.absolutePath,
+                                                        title = track.title,
+                                                        artist = track.artist.takeIf { it.isNotBlank() },
+                                                        durationSeconds = track.durationSeconds.toInt().coerceAtLeast(0),
+                                                    )
+                                                }
+                                                target.writeText(M3uPlaylist.format(entries), Charsets.UTF_8)
+                                            }
+                                        }.isSuccess
+                                        DesktopNotifications.showNotification(
+                                            strings.get("app_name"),
+                                            strings.get(if (ok) "m3u_exported" else "m3u_failed"),
+                                        )
+                                    }
+                                }
+                            },
                         )
 
                         Page.LYRICS -> LyricsPage(
@@ -1042,6 +1326,8 @@ private fun BeatBoxDesktop(
                             onPlaybackSpeedChange = onPlaybackSpeedChange,
                             performanceMode = performanceMode,
                             onPerformanceModeChange = onPerformanceModeChange,
+                            shakeToShuffle = shakeToShuffle,
+                            onShakeToShuffleChange = onShakeToShuffleChange,
                             crossfadeSeconds = crossfadeSeconds,
                             onCrossfadeChange = { crossfadeSeconds = it },
                             replayGain = replayGain,
@@ -1050,6 +1336,7 @@ private fun BeatBoxDesktop(
                             outputDeviceId = outputDeviceId,
                             onOutputDeviceChange = { deviceId ->
                                 outputDeviceId = deviceId
+                                outputAutoPaused = false
                                 engine.outputDeviceId = deviceId
                                 current?.let { track -> playTrack(track, position) }
                             },
@@ -1057,7 +1344,23 @@ private fun BeatBoxDesktop(
                             onEqPresetChange = {
                                 eqPreset = it
                                 prefs.put("eq_preset", it.name)
+                                engine.setCustomEq(customEqLow.toDouble(), customEqMid.toDouble(), customEqHigh.toDouble())
                                 engine.setEqPreset(it)
+                            },
+                            customEqLow = customEqLow,
+                            customEqMid = customEqMid,
+                            customEqHigh = customEqHigh,
+                            onCustomEqChange = { low, mid, high ->
+                                customEqLow = low
+                                customEqMid = mid
+                                customEqHigh = high
+                                prefs.putFloat("eq_custom_low", low)
+                                prefs.putFloat("eq_custom_mid", mid)
+                                prefs.putFloat("eq_custom_high", high)
+                                eqPreset = EQPreset.CUSTOM
+                                prefs.put("eq_preset", EQPreset.CUSTOM.name)
+                                engine.setCustomEq(low.toDouble(), mid.toDouble(), high.toDouble())
+                                engine.setEqPreset(EQPreset.CUSTOM)
                             },
                             volume = volume,
                             onVolumeChange = {
@@ -1079,6 +1382,75 @@ private fun BeatBoxDesktop(
                             },
                             keepScreenOn = keepScreenOn,
                             onKeepScreenOnChange = onKeepScreenOnChange,
+                            connectEnabled = connectEnabled,
+                            connectAddress = connectServer.localAddress,
+                            connectPort = connectPort,
+                            connectPin = connectPin,
+                            onConnectEnabledChange = { enabled ->
+                                connectEnabled = enabled
+                                prefs.putBoolean("connect_enabled", enabled)
+                            },
+                            onConnectPinRegenerate = {
+                                connectPin = connectServer.regeneratePin()
+                            },
+                            onExportBackup = {
+                                val chooser = JFileChooser().apply {
+                                    dialogTitle = strings.get("backup_export")
+                                    fileFilter = FileNameExtensionFilter("JSON (*.json)", "json")
+                                    selectedFile = File("beatbox-backup.json")
+                                }
+                                if (chooser.showSaveDialog(null) == JFileChooser.APPROVE_OPTION) {
+                                    val chosen = chooser.selectedFile
+                                    val target = if (chosen.extension.isBlank()) File(chosen.path + ".json") else chosen
+                                    scope.launch {
+                                        val ok = runCatching {
+                                            withContext(Dispatchers.IO) {
+                                                target.writeText(DesktopBackup.export(prefs), Charsets.UTF_8)
+                                            }
+                                        }.isSuccess
+                                        DesktopNotifications.showNotification(
+                                            strings.get("app_name"),
+                                            strings.get(if (ok) "backup_saved" else "backup_failed"),
+                                        )
+                                    }
+                                }
+                            },
+                            onImportBackup = {
+                                val chooser = JFileChooser().apply {
+                                    dialogTitle = strings.get("backup_import")
+                                    fileFilter = FileNameExtensionFilter("JSON (*.json)", "json")
+                                }
+                                if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+                                    val file = chooser.selectedFile
+                                    scope.launch {
+                                        val ok = runCatching {
+                                            withContext(Dispatchers.IO) {
+                                                DesktopBackup.restore(prefs, file.readText(Charsets.UTF_8))
+                                            }
+                                        }.getOrDefault(false)
+                                        if (ok) {
+                                            customEqLow = prefs.getFloat("eq_custom_low", customEqLow)
+                                            customEqMid = prefs.getFloat("eq_custom_mid", customEqMid)
+                                            customEqHigh = prefs.getFloat("eq_custom_high", customEqHigh)
+                                            runCatching { EQPreset.valueOf(prefs.get("eq_preset", eqPreset.name)) }
+                                                .getOrNull()?.let { preset ->
+                                                    eqPreset = preset
+                                                    engine.setCustomEq(customEqLow.toDouble(), customEqMid.toDouble(), customEqHigh.toDouble())
+                                                    engine.setEqPreset(preset)
+                                                }
+                                            replayGain = prefs.getBoolean("replay_gain", replayGain)
+                                            onPlaybackSpeedChange(prefs.getFloat("playback_speed", playbackSpeed))
+                                            onKeepScreenOnChange(prefs.getBoolean("keep_screen_on", keepScreenOn))
+                                            onPerformanceModeChange(prefs.getBoolean("performance_mode", performanceMode))
+                                            onShakeToShuffleChange(prefs.getBoolean("shake_to_shuffle", shakeToShuffle))
+                                        }
+                                        DesktopNotifications.showNotification(
+                                            strings.get("app_name"),
+                                            strings.get(if (ok) "backup_restored" else "backup_failed"),
+                                        )
+                                    }
+                                }
+                            },
                             sleepRemaining = sleepUntil?.let { sleepRemaining },
                             updateState = updateState,
                             onCheckUpdate = {
@@ -1108,7 +1480,9 @@ private fun BeatBoxDesktop(
                                              * Yüzde değişmedikçe yeniden çizim tetiklenmez.
                                              */
                                             var lastPercent = -1
-                                            val installer = DesktopUpdateChecker.downloadInstaller { progress ->
+                                            val installer = DesktopUpdateChecker.downloadInstaller(
+                                                expectedSha256 = available.sha256,
+                                            ) { progress ->
                                                 val percent = (progress * 100).toInt()
                                                 if (percent != lastPercent) {
                                                     lastPercent = percent
@@ -1159,15 +1533,7 @@ private fun BeatBoxDesktop(
                             isPlaying = isPlaying,
                             position = position,
                             duration = duration,
-                            onTogglePlay = {
-                                if (isPlaying) {
-                                    engine.pause()
-                                    isPlaying = false
-                                } else {
-                                    engine.resume()
-                                    isPlaying = true
-                                }
-                            },
+                            onTogglePlay = { togglePlayback() },
                             onNext = { step(1) },
                             onShowPanel = {
                                 nowPlayingVisible = true
@@ -1202,19 +1568,7 @@ private fun BeatBoxDesktop(
                     prefs.put("repeat_mode", it.name)
                 },
                 onSeek = { target -> current?.let { playTrack(it, target) } },
-                onTogglePlay = {
-                    val track = current ?: audioTracks.firstOrNull()
-                    when {
-                        track == null -> Unit
-                        current == null -> playTrack(track)
-                        isPlaying -> {
-                            engine.pause(); isPlaying = false
-                        }
-                        else -> {
-                            engine.resume(); isPlaying = true
-                        }
-                    }
-                },
+                onTogglePlay = { togglePlayback() },
                 onVolume = {
                     volume = it
                     prefs.putFloat("volume", it)
@@ -1239,6 +1593,7 @@ private fun BeatBoxDesktop(
 
         playingVideo?.let { track ->
             VideoPlayerOverlay(
+                strings = strings,
                 track = track,
                 engine = videoEngine,
                 onClose = {
@@ -1250,6 +1605,7 @@ private fun BeatBoxDesktop(
 
         viewingPhoto?.let { photo ->
             PhotoViewerOverlay(
+                strings = strings,
                 photo = photo,
                 photos = photoTracks,
                 onClose = { viewingPhoto = null },

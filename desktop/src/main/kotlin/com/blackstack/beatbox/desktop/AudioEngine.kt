@@ -32,6 +32,9 @@ class AudioEngine {
     @Volatile private var sampleRate = 44_100f
     @Volatile private var volume = 0.8f
     @Volatile private var eqPreset: EQPreset = EQPreset.NONE
+    @Volatile private var customEqLowDb: Double = 0.0
+    @Volatile private var customEqMidDb: Double = 0.0
+    @Volatile private var customEqHighDb: Double = 0.0
     @Volatile private var currentChain: EqChain? = null
     @Volatile private var currentGain = 1f
     @Volatile private var nextGain = 1f
@@ -158,6 +161,14 @@ class AudioEngine {
         currentChain = null
     }
 
+    /** Özel ekolayzer kazançlarını (-10..+10 dB) günceller. */
+    fun setCustomEq(lowDb: Double, midDb: Double, highDb: Double) {
+        customEqLowDb = lowDb.coerceIn(-10.0, 10.0)
+        customEqMidDb = midDb.coerceIn(-10.0, 10.0)
+        customEqHighDb = highDb.coerceIn(-10.0, 10.0)
+        if (eqPreset == EQPreset.CUSTOM) currentChain = null
+    }
+
     /** Dosyanın yaklaşık süresi (saniye); bilinmiyorsa 0. */
     fun durationSeconds(file: File): Double = runCatching {
         AudioSystem.getAudioInputStream(file).use { stream ->
@@ -231,8 +242,10 @@ class AudioEngine {
                 var nextChain: EqChain? = null
                 var nextResampler: PcmResampler? = null
                 var resampler = PcmResampler(pcm.channels)
-                var chain = currentChain ?: EqChain(pcm.sampleRate, pcm.channels, eqPreset)
-                    .also { currentChain = it }
+                var chain = currentChain ?: EqChain(
+                    pcm.sampleRate, pcm.channels, eqPreset,
+                    customEqLowDb, customEqMidDb, customEqHighDb,
+                ).also { currentChain = it }
 
                 /** Sıradaki parçayı ana akış yapar; UI'ya yeni parçayı bildirir. */
                 fun advance(): Boolean {
@@ -240,7 +253,10 @@ class AudioEngine {
                     val upcomingFile = nextFile ?: return false
                     runCatching { stream.close() }
                     stream = upcoming
-                    chain = nextChain ?: EqChain(pcm.sampleRate, pcm.channels, eqPreset)
+                    chain = nextChain ?: EqChain(
+                        pcm.sampleRate, pcm.channels, eqPreset,
+                        customEqLowDb, customEqMidDb, customEqHighDb,
+                    )
                     currentChain = chain
                     resampler = nextResampler ?: PcmResampler(pcm.channels)
                     nextResampler = null
@@ -262,7 +278,10 @@ class AudioEngine {
                         continue
                     }
                     if (currentChain !== chain) {
-                        chain = EqChain(pcm.sampleRate, pcm.channels, eqPreset).also { currentChain = it }
+                        chain = EqChain(
+                            pcm.sampleRate, pcm.channels, eqPreset,
+                            customEqLowDb, customEqMidDb, customEqHighDb,
+                        ).also { currentChain = it }
                     }
 
                     val remaining = trackDuration * pcm.sampleRate - framesPlayed
@@ -273,7 +292,10 @@ class AudioEngine {
                         val opened = runCatching { openConverted(upcomingFile, pcm) }.getOrNull()
                         if (opened != null) {
                             nextStream = opened
-                            nextChain = EqChain(pcm.sampleRate, pcm.channels, eqPreset)
+                            nextChain = EqChain(
+                                pcm.sampleRate, pcm.channels, eqPreset,
+                                customEqLowDb, customEqMidDb, customEqHighDb,
+                            )
                             nextResampler = PcmResampler(pcm.channels)
                         } else {
                             nextFile = null
@@ -285,7 +307,10 @@ class AudioEngine {
                         if (nextStream == null && nextFile != null) {
                             nextStream = runCatching { openConverted(nextFile!!, pcm) }.getOrNull()
                             if (nextStream != null) {
-                                nextChain = EqChain(pcm.sampleRate, pcm.channels, eqPreset)
+                                nextChain = EqChain(
+                                    pcm.sampleRate, pcm.channels, eqPreset,
+                                    customEqLowDb, customEqMidDb, customEqHighDb,
+                                )
                                 nextResampler = PcmResampler(pcm.channels)
                             }
                         }
@@ -424,7 +449,14 @@ const val BAND_COUNT = 15
  * Alçak raf + orta tepe + yüksek raf süzgeçleri seri bağlanır; her kanal
  * kendi durumunu tutar. Ön ayar [EQPreset] ile seçilir.
  */
-private class EqChain(sampleRate: Float, private val channels: Int, preset: EQPreset) {
+private class EqChain(
+    sampleRate: Float,
+    private val channels: Int,
+    preset: EQPreset,
+    private val customLowDb: Double = 0.0,
+    private val customMidDb: Double = 0.0,
+    private val customHighDb: Double = 0.0,
+) {
 
     private val stages: List<Array<Biquad>> = buildStages(sampleRate, preset)
 
@@ -436,7 +468,7 @@ private class EqChain(sampleRate: Float, private val channels: Int, preset: EQPr
             EQPreset.VOCAL -> Triple(-4.0, 6.0, 1.5)
             EQPreset.TREBLE -> Triple(0.0, 1.0, 8.0)
             EQPreset.LOUDNESS -> Triple(5.0, 3.0, 5.0)
-            EQPreset.CUSTOM -> Triple(0.0, 0.0, 0.0)
+            EQPreset.CUSTOM -> Triple(customLowDb, customMidDb, customHighDb)
         }
         return listOf(
             Array(channels) { Biquad().lowShelf(fs, 110.0, low) },

@@ -1245,7 +1245,121 @@ private val desktopStrings: Map<String, Map<String, String>> = mapOf(
         "ar" to "يقلل التأثيرات البصرية والرسوم المتحركة لتحسين الأداء على الأجهزة الأبطأ.",
         "ko" to "시각 효과와 애니메이션을 줄여 느린 시스템에서도 부드럽게 동작하게 합니다."
     ),
+    "shake_to_shuffle_desc" to mapOf(
+        "tr" to "Pencereyi hızlıca ileri geri sürükleyince sonraki parçaya geçer.",
+        "en" to "Dragging the window quickly back and forth skips to the next track.",
+        "es" to "Arrastrar la ventana rápidamente de un lado a otro salta a la siguiente pista.",
+        "fr" to "Déplacer rapidement la fenêtre d'avant en arrière passe au morceau suivant.",
+        "de" to "Schnelles Hin- und Herziehen des Fensters springt zum nächsten Titel.",
+        "it" to "Trascinare rapidamente la finestra avanti e indietro passa al brano successivo.",
+        "pt" to "Arrastar a janela rapidamente de um lado para o outro pula para a próxima faixa.",
+        "ru" to "Быстрое перетаскивание окна взад-вперёд переключает на следующий трек.",
+        "ja" to "ウィンドウをすばやく左右に振ると次の曲に進みます。",
+        "zh" to "快速来回拖动窗口可切换到下一首。",
+        "ar" to "سحب النافذة سريعًا ذهابًا وإيابًا ينتقل إلى المقطع التالي.",
+        "ko" to "창을 빠르게 앞뒤로 흔들면 다음 곡으로 넘어갑니다."
+    ),
+    "audio_focus_lost" to mapOf(
+        "tr" to "Çıkış cihazı koptu; çalma duraklatıldı. Cihaz geri gelince kaldığı yerden devam eder.",
+        "en" to "The output device was disconnected; playback is paused. It will resume where it left off when the device returns.",
+        "es" to "Se desconectó el dispositivo de salida; la reproducción está en pausa. Se reanudará donde se quedó cuando vuelva el dispositivo.",
+        "fr" to "Le périphérique de sortie a été déconnecté ; la lecture est en pause. Elle reprendra là où elle s'était arrêtée au retour du périphérique.",
+        "de" to "Das Ausgabegerät wurde getrennt; die Wiedergabe ist pausiert. Sie wird an derselben Stelle fortgesetzt, sobald das Gerät zurückkehrt.",
+        "it" to "Il dispositivo di uscita è stato scollegato; la riproduzione è in pausa. Riprenderà da dove era rimasta quando il dispositivo tornerà.",
+        "pt" to "O dispositivo de saída foi desconectado; a reprodução está pausada. Ela continuará de onde parou quando o dispositivo retornar.",
+        "ru" to "Устройство вывода отключено; воспроизведение приостановлено. Оно продолжится с того же места, когда устройство вернётся.",
+        "ja" to "出力デバイスが切断されたため、再生を一時停止しました。デバイスが戻ると、停止した位置から再開します。",
+        "zh" to "输出设备已断开，播放已暂停。设备恢复后将从中断处继续播放。",
+        "ar" to "تم فصل جهاز الإخراج؛ تم إيقاف التشغيل مؤقتًا. سيستأنف من حيث توقف عند عودة الجهاز.",
+        "ko" to "출력 장치가 분리되어 재생이 일시 정지되었습니다. 장치가 다시 연결되면 중단된 위치에서 이어집니다."
+    ),
+    "audio_focus_restored" to mapOf(
+        "tr" to "Çıkış cihazı geri geldi; çalma kaldığı yerden sürüyor.",
+        "en" to "The output device is back; playback continues where it left off.",
+        "es" to "El dispositivo de salida está de vuelta; la reproducción continúa donde se quedó.",
+        "fr" to "Le périphérique de sortie est de retour ; la lecture reprend là où elle s'était arrêtée.",
+        "de" to "Das Ausgabegerät ist wieder da; die Wiedergabe wird an derselben Stelle fortgesetzt.",
+        "it" to "Il dispositivo di uscita è di nuovo disponibile; la riproduzione riprende da dove era rimasta.",
+        "pt" to "O dispositivo de saída voltou; a reprodução continua de onde parou.",
+        "ru" to "Устройство вывода снова доступно; воспроизведение продолжается с того же места.",
+        "ja" to "出力デバイスが戻りました。停止した位置から再生を再開します。",
+        "zh" to "输出设备已恢复，播放将从中断处继续。",
+        "ar" to "عاد جهاز الإخراج؛ يستأنف التشغيل من حيث توقف.",
+        "ko" to "출력 장치가 다시 연결되었습니다. 중단된 위치에서 재생이 계속됩니다."
+    ),
+    "shake_next_toast" to mapOf(
+        "tr" to "Sonraki parçaya geçiliyor...",
+        "en" to "Skipping to next track...",
+        "es" to "Saltando a la siguiente pista...",
+        "fr" to "Passage au morceau suivant...",
+        "de" to "Zum nächsten Titel...",
+        "it" to "Passaggio al brano successivo...",
+        "pt" to "Pulando para a próxima faixa...",
+        "ru" to "Переход к следующему треку...",
+        "ja" to "次の曲に進んでいます...",
+        "zh" to "正在切换到下一首...",
+        "ar" to "جارٍ الانتقال إلى المقطع التالي...",
+        "ko" to "다음 곡으로 넘어가는 중..."
+    ),
+    "image_open_failed" to mapOf(
+        "tr" to "Görsel açılamadı",
+        "en" to "Could not open image",
+        "es" to "No se pudo abrir la imagen",
+        "fr" to "Impossible d'ouvrir l'image",
+        "de" to "Bild konnte nicht geöffnet werden",
+        "it" to "Impossibile aprire l'immagine",
+        "pt" to "Não foi possível abrir a imagem",
+        "ru" to "Не удалось открыть изображение",
+        "ja" to "画像を開けませんでした",
+        "zh" to "无法打开图片",
+        "ar" to "تعذر فتح الصورة",
+        "ko" to "이미지를 열 수 없습니다"
+    ),
+    "video_open_failed" to mapOf(
+        "tr" to "Video açılamadı",
+        "en" to "Could not open video",
+        "es" to "No se pudo abrir el vídeo",
+        "fr" to "Impossible d'ouvrir la vidéo",
+        "de" to "Video konnte nicht geöffnet werden",
+        "it" to "Impossibile aprire il video",
+        "pt" to "Não foi possível abrir o vídeo",
+        "ru" to "Не удалось открыть видео",
+        "ja" to "動画を開けませんでした",
+        "zh" to "无法打开视频",
+        "ar" to "تعذر فتح الفيديو",
+        "ko" to "동영상을 열 수 없습니다"
+    ),
+    "loading" to mapOf(
+        "tr" to "Yükleniyor…",
+        "en" to "Loading…",
+        "es" to "Cargando…",
+        "fr" to "Chargement…",
+        "de" to "Wird geladen…",
+        "it" to "Caricamento…",
+        "pt" to "Carregando…",
+        "ru" to "Загрузка…",
+        "ja" to "読み込み中…",
+        "zh" to "正在加载…",
+        "ar" to "جارٍ التحميل…",
+        "ko" to "불러오는 중…"
+    ),
+    "restart" to mapOf(
+        "tr" to "Baştan",
+        "en" to "Restart",
+        "es" to "Reiniciar",
+        "fr" to "Recommencer",
+        "de" to "Neu starten",
+        "it" to "Ricomincia",
+        "pt" to "Recomeçar",
+        "ru" to "Сначала",
+        "ja" to "最初から",
+        "zh" to "从头播放",
+        "ar" to "من البداية",
+        "ko" to "처음부터"
+    ),
 )
+
+internal fun desktopTranslationEntries(): Map<String, Map<String, String>> = desktopStrings
 
 fun Strings.dt(key: String): String {
     val extra = desktopStrings[key]

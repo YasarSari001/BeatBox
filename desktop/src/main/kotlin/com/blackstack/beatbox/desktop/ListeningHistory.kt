@@ -125,7 +125,7 @@ object ListeningHistory {
     }
 
     private fun extract(obj: String, key: String): String {
-        val pattern = "\"$key\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"".toRegex()
+        val pattern = "\"$key\"\\s*:\\s*\"([^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+)\"".toRegex()
         val raw = pattern.find(obj)?.groupValues?.get(1) ?: return ""
         return unescape(raw)
     }

@@ -5,10 +5,12 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
+import java.security.MessageDigest
 import java.util.Base64
 
 /*
@@ -25,6 +27,7 @@ data class DesktopUpdate(
     val versionCode: Int,
     val versionName: String,
     val changelog: String,
+    val sha256: String? = null,
 )
 
 object DesktopUpdateChecker {
@@ -41,6 +44,15 @@ object DesktopUpdateChecker {
      */
     const val DOWNLOAD_URL =
         "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox-windows.exe"
+
+    /** Kurulum dosyasının SHA-256 doğrulama dosyası (aynı yayında bulunur). */
+    const val CHECKSUM_URL =
+        "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox-windows.exe.sha256"
+
+    private const val LATEST_RELEASE_API_URL =
+        "https://api.github.com/repos/YasarSari001/BeatBox/releases/latest"
+
+    private const val INSTALLER_ASSET_NAME = "BeatBox-windows.exe"
 
     /** Sürüm dosyası; Android tarafıyla aynı kaynak. */
     private const val MANIFEST_URL =
@@ -82,7 +94,10 @@ object DesktopUpdateChecker {
      * `onProgress` 0..1 arasında ilerleme bildirir; iptal edilirse yarım kalan
      * dosya silinir.
      */
-    suspend fun downloadInstaller(onProgress: suspend (Float) -> Unit): File =
+    suspend fun downloadInstaller(
+        expectedSha256: String? = null,
+        onProgress: suspend (Float) -> Unit,
+    ): File =
         withContext(Dispatchers.IO) {
             val target = File.createTempFile(INSTALLER_PREFIX, INSTALLER_SUFFIX)
             var connection: HttpURLConnection? = null
@@ -116,6 +131,12 @@ object DesktopUpdateChecker {
                         }
                     }
                 }
+                val expectedHash = expectedSha256?.let(::parseSha256)
+                    ?: fetchExpectedSha256()
+                    ?: throw SecurityException("Missing SHA-256 checksum for installer")
+                if (!verifySha256(target, expectedHash)) {
+                    throw SecurityException("Installer SHA-256 checksum mismatch")
+                }
                 target
             } catch (e: Throwable) {
                 target.delete()
@@ -124,6 +145,50 @@ object DesktopUpdateChecker {
                 connection?.disconnect()
             }
         }
+
+    /** Dosyanın SHA-256 özetini küçük harf hex olarak hesaplar. */
+    fun computeSha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        FileInputStream(file).use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read <= 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /** Dosyanın SHA-256 özeti beklenen değerle eşleşiyor mu? */
+    fun verifySha256(file: File, expectedHash: String): Boolean {
+        val normalized = parseSha256(expectedHash) ?: return false
+        return computeSha256(file).equals(normalized, ignoreCase = true)
+    }
+
+    /** `sha256sum` çıktısı, `sha256:...` öneki veya düz hex metninden özeti ayıklar. */
+    fun parseSha256(text: String): String? =
+        SHA256_REGEX.find(text)?.value?.lowercase()
+
+    /** GitHub Releases API JSON yanıtındaki hedef asset'in `digest` özetini okur. */
+    fun parseReleaseAssetSha256(json: String, assetName: String = INSTALLER_ASSET_NAME): String? {
+        val idx = json.indexOf("\"$assetName\"")
+        if (idx < 0) return null
+        val tail = json.substring(idx)
+        val digestMatch = ASSET_DIGEST_REGEX.find(tail) ?: return null
+        return parseSha256(digestMatch.groupValues[1])
+    }
+
+    private fun fetchExpectedSha256(): String? {
+        val fromSidecar = readText("$CHECKSUM_URL?ts=${System.currentTimeMillis()}")
+            ?.let(::parseSha256)
+        if (fromSidecar != null) return fromSidecar
+        val releaseJson = readText(
+            "$LATEST_RELEASE_API_URL?ts=${System.currentTimeMillis()}",
+            "application/vnd.github+json",
+        ) ?: return null
+        return parseReleaseAssetSha256(releaseJson, INSTALLER_ASSET_NAME)
+    }
 
     /**
      * İndirilen kurulum paketini uygulama kapandıktan sonra başlatır.
@@ -152,7 +217,10 @@ object DesktopUpdateChecker {
             listOf(
                 "sh",
                 "-c",
-                "while kill -0 $pid 2>/dev/null; do sleep 1; done; \"$path\" &",
+                "while kill -0 \"\$1\" 2>/dev/null; do sleep 1; done; \"\$2\" &",
+                "_",
+                pid.toString(),
+                path,
             )
         }
         ProcessBuilder(helper).start()
@@ -191,6 +259,7 @@ object DesktopUpdateChecker {
             versionName = fields["versionName"]?.trim()?.ifBlank { code.toString() }
                 ?: code.toString(),
             changelog = fields["changelog"]?.trim().orEmpty(),
+            sha256 = fields["sha256"]?.let(::parseSha256),
         )
     }
 
@@ -281,6 +350,8 @@ object DesktopUpdateChecker {
     }
 
     private val STRING_FIELD =
-        Regex("\"([A-Za-z_]+)\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"")
+        Regex("\"([A-Za-z_]+)\"\\s*:\\s*\"([^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+)\"")
     private val NUMBER_FIELD = Regex("\"versionCode\"\\s*:\\s*(\\d+)")
+    private val SHA256_REGEX = Regex("\\b[0-9a-fA-F]{64}\\b")
+    private val ASSET_DIGEST_REGEX = Regex("\"digest\"\\s*:\\s*\"sha256:([0-9a-fA-F]{64})\"")
 }

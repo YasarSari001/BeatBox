@@ -1,13 +1,10 @@
-BeatBox 3.9.51
-• Çalma listeleri M3U dosyası olarak dışa aktarılabilir ve M3U dosyasından içe aktarılabilir
-• Akıllı listeler eklendi: favoriler, en yüksek puanlılar ve kural ile süzülen kendi listelerin
-• Kütüphanede kopya şarkıları bulma süzgeci eklendi
-• Ekolayzere "Özel" ayarı eklendi; düşük, orta ve tiz ayarların kaydedilir
-• Uyku zamanlayıcısına "şarkı bitince dur" seçeneği eklendi
-• Ayarlardan yedek alınıp geri yüklenebilir (beatbox-yedek.json)
-• BeatBox Connect eklendi: telefon ve masaüstü aynı ağda eşleşir; uzaktan oynatma, yedek eşitleme
-• Oynatıcıda dalga biçimi ilerleme çubuğu ve ReplayGain ses dengesi eklendi
-• Dinleme özetinde söz paylaşım kartı: seçilen sözlerden resim veya video kaydetme ve paylaşma
-• Yeni özelliklerin metinleri 12 dile eklendi
-• Masaüstü güncelleyici EXE dosyasını SHA-256 özetiyle doğrular; sürüm imza bilgileri ortam değişkeninden okunabilir
-• Test ve lint adımları CI'ya eklendi; çekirdek modüle birim testleri eklendi
+BeatBox 3.9.52
+• Uzun JSON alanlarında masaüstü açılışını çökertebilen regex StackOverflowError hatası düzeltildi (DesktopUpdate, ListeningHistory, ConnectProtocol)
+• Masaüstünde BeatBox Connect yerel ağ sunucusu ve ayarlar bölümü eklendi (aç/kapat, adres/port, PIN yenileme)
+• Masaüstünde yedek dışa ve içe aktarma desteği eklendi (beatbox-yedek.json)
+• Masaüstünde "Özel" ekolayzer (düşük, orta, tiz -10..+10 dB) ve sarsınca karıştır (pencere sürükleme hareketi) desteği eklendi
+• Masaüstü kuyruk sayfasına M3U çalma listesi içe ve dışa aktarma eklendi
+• Masaüstü ses odağı yönetimi eklendi; ortak ReplayGain çarpanı paylaşılan çekirdek modüle bağlandı
+• Masaüstü güncelleyiciye SHA-256 doğrulaması ve güvenli başlatıcı argümanları eklendi
+• Fotoğraf ve video görüntüleyicilerdeki sabit Türkçe metinler ve yeni ayar metinleri yerelleştirildi, AutoMirrored simgeler kullanıldı
+• Masaüstü ses odağı, yedekleme, Connect sunucusu, sarsma algılayıcı, güncelleyici ve çeviri için yeni birim testleri eklendi

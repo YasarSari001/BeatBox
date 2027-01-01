@@ -19,7 +19,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +51,8 @@ fun QueuePage(
     onPlay: (Track) -> Unit,
     onRemove: (Track) -> Unit,
     onClear: () -> Unit,
+    onImportM3u: () -> Unit = {},
+    onExportM3u: () -> Unit = {},
 ) {
     val accent = MaterialTheme.colorScheme.primary
 
@@ -67,6 +71,20 @@ fun QueuePage(
                     text = strings.dt("queue_count").format(queue.size),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            IconButton(onClick = onImportM3u) {
+                Icon(
+                    Icons.Rounded.FileOpen,
+                    contentDescription = strings.dt("m3u_import"),
+                    tint = accent,
+                )
+            }
+            IconButton(onClick = onExportM3u, enabled = queue.isNotEmpty()) {
+                Icon(
+                    Icons.Rounded.SaveAlt,
+                    contentDescription = strings.dt("m3u_export"),
+                    tint = if (queue.isNotEmpty()) accent else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             IconButton(onClick = onClear, enabled = queue.isNotEmpty()) {
