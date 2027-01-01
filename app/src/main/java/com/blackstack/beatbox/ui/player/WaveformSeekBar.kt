@@ -63,7 +63,10 @@ fun WaveformSeekBar(
     onScrubFinished: (Float) -> Unit,
     modifier: Modifier = Modifier,
     /** Gerçek dalga formu çıkarımı için ses dosyası adresi. */
-    audioUri: Uri? = null
+    audioUri: Uri? = null,
+    /** A–B döngüsü işaretleri (0..1 arası). */
+    loopStartFraction: Float? = null,
+    loopEndFraction: Float? = null
 ) {
     val context = LocalContext.current
     var scrubFraction by remember { mutableStateOf<Float?>(null) }
@@ -86,7 +89,9 @@ fun WaveformSeekBar(
         if (!isPlaying || liveWaveform.isEmpty()) {
             0f
         } else {
-            liveWaveform.average().toFloat().coerceIn(0f, 1f)
+            var sum = 0f
+            for (v in liveWaveform) sum += v
+            (sum / liveWaveform.size).coerceIn(0f, 1f)
         }
     }
 
@@ -97,12 +102,6 @@ fun WaveformSeekBar(
         Brush.horizontalGradient(listOf(primary, secondary))
     }
     val idleColor = Color.White.copy(alpha = 0.16f)
-
-    val seekTo: (Float) -> Unit = { raw ->
-        val fraction = raw.coerceIn(0f, 1f)
-        scrubFraction = fraction
-        onScrub(fraction)
-    }
 
     Canvas(
         modifier = modifier
@@ -136,6 +135,19 @@ fun WaveformSeekBar(
         val centerY = size.height / 2f
         val maxBarHeight = size.height * 0.46f
 
+        val loopA = loopStartFraction?.coerceIn(0f, 1f)
+        val loopB = loopEndFraction?.coerceIn(0f, 1f)
+        if (loopA != null && loopB != null && loopB > loopA) {
+            val aX = loopA * size.width
+            val bX = loopB * size.width
+            drawRoundRect(
+                color = primary.copy(alpha = 0.16f),
+                topLeft = Offset(aX, 2.dp.toPx()),
+                size = Size((bX - aX).coerceAtLeast(2f), size.height - 4.dp.toPx()),
+                cornerRadius = CornerRadius(6.dp.toPx())
+            )
+        }
+
         for (index in 0 until count) {
             val barFraction = (index + 0.5f) / count
             val distance = abs(barFraction - shown)
@@ -159,6 +171,27 @@ fun WaveformSeekBar(
                     cornerRadius = radius
                 )
             }
+        }
+
+        val loopStartX = loopStartFraction?.coerceIn(0f, 1f)?.times(size.width)
+        if (loopStartX != null) {
+            drawLine(
+                color = primary,
+                start = Offset(loopStartX, 2.dp.toPx()),
+                end = Offset(loopStartX, size.height - 2.dp.toPx()),
+                strokeWidth = 2.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
+        val loopEndX = loopEndFraction?.coerceIn(0f, 1f)?.times(size.width)
+        if (loopEndX != null) {
+            drawLine(
+                color = secondary,
+                start = Offset(loopEndX, 2.dp.toPx()),
+                end = Offset(loopEndX, size.height - 2.dp.toPx()),
+                strokeWidth = 2.dp.toPx(),
+                cap = StrokeCap.Round
+            )
         }
 
         val playheadX = (shown * size.width).coerceIn(1f, size.width - 1f)

@@ -70,19 +70,8 @@ object SongMetadataProvider {
             Result.failure(lastError ?: IllegalStateException("Şarkı bilgisi araması başarısız"))
         }
 
-    private fun buildQuery(title: String, artist: String?): String {
-        val cleanTitle = title.trim()
-        val cleanArtist = artist?.trim().orEmpty()
-        if (cleanTitle.isBlank()) return cleanArtist
-        if (cleanArtist.isBlank() || SongMetadataMatcher.isUnknownArtist(cleanArtist)) {
-            return cleanTitle
-        }
-        return if (cleanTitle.lowercase().contains(cleanArtist.lowercase())) {
-            cleanTitle
-        } else {
-            "$cleanArtist $cleanTitle"
-        }
-    }
+    private fun buildQuery(title: String, artist: String?): String =
+        SongMetadataCoreMatcher.buildCleanQuery(title, artist)
 
     private fun searchDeezer(query: String): List<SongMetadataCandidate> {
         val encoded = URLEncoder.encode(query, "UTF-8")
@@ -124,7 +113,11 @@ object SongMetadataProvider {
                             durationSeconds = item.optInt("duration"),
                             artworkUrl = cover.ifBlank { null },
                             source = "deezer",
-                            album = albumTitle.ifBlank { null }
+                            album = albumTitle.ifBlank { null },
+                            year = item.optString("release_date").take(4).ifBlank { null },
+                            trackNumber = item.optInt("track_position").takeIf { it > 0 }?.toString(),
+                            albumArtist = artistName.ifBlank { null },
+                            isrc = item.optString("isrc").trim().ifBlank { null },
                         )
                     )
                 }
@@ -165,7 +158,11 @@ object SongMetadataProvider {
                             durationSeconds = (item.optLong("trackTimeMillis") / 1000L).toInt(),
                             artworkUrl = artwork,
                             source = "itunes",
-                            album = albumTitle.ifBlank { null }
+                            album = albumTitle.ifBlank { null },
+                            year = item.optString("releaseDate").take(4).ifBlank { null },
+                            genre = item.optString("primaryGenreName").trim().ifBlank { null },
+                            trackNumber = item.optInt("trackNumber").takeIf { it > 0 }?.toString(),
+                            albumArtist = artistName.ifBlank { null },
                         )
                     )
                 }

@@ -12,12 +12,16 @@ package com.blackstack.beatbox.ui.player
 import com.blackstack.beatbox.*
 import android.content.Context
 import android.content.Intent
+import android.database.ContentObserver
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
@@ -73,11 +77,14 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.blackstack.beatbox.ui.components.AlbumArtImage
 import com.blackstack.beatbox.lyrics.LyricsDatabase
+import com.blackstack.beatbox.lyrics.LyricsPreferences
 import com.blackstack.beatbox.lyrics.LyricsProvider
 import com.blackstack.beatbox.lyrics.LyricsState
 import com.blackstack.beatbox.ui.lyrics.LyricsScreen
 import com.blackstack.beatbox.ui.lyrics.LyricsShareCardSheet
 import com.blackstack.beatbox.ui.lyrics.ShareCardLine
+import com.blackstack.beatbox.ui.lyrics.findLyricsLineIndex
+import com.blackstack.beatbox.ui.lyrics.shiftLyrics
 import com.blackstack.beatbox.lyrics.LyricsViewModel
 import com.blackstack.beatbox.ui.components.VisualizerState
 import com.blackstack.beatbox.ui.components.formatTime
@@ -231,6 +238,29 @@ fun FullScreenPlayer(
     }
     var currentVolume by remember(audioManager) {
         mutableIntStateOf(audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0)
+    }
+    // Fiziksel ses tuşlarıyla değişen ses düzeyini araç paneline canlı yansıt.
+    DisposableEffect(context, audioManager, showToolsSheet) {
+        if (!showToolsSheet || audioManager == null) {
+            onDispose { }
+        } else {
+            currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+            val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                }
+            }
+            runCatching {
+                context.contentResolver.registerContentObserver(
+                    Settings.System.CONTENT_URI,
+                    true,
+                    observer
+                )
+            }
+            onDispose {
+                runCatching { context.contentResolver.unregisterContentObserver(observer) }
+            }
+        }
     }
 
     val lyricsViewModel: LyricsViewModel = viewModel(
@@ -463,6 +493,8 @@ fun FullScreenPlayer(
                 isPlaying = isPlaying,
                 visualizerState = visualizerState,
                 contentDescription = strings.get("seek_position"),
+                loopStartFraction = loopStartMs?.let { (it / trackDurationOf(a.duration)).coerceIn(0f, 1f) },
+                loopEndFraction = loopEndMs?.let { (it / trackDurationOf(a.duration)).coerceIn(0f, 1f) },
                 onScrubStart = { drag = true },
                 onScrub = { fraction -> pos = fraction * trackDurationOf(a.duration) },
                 onScrubFinished = { fraction ->
@@ -473,41 +505,82 @@ fun FullScreenPlayer(
                 }
             )
 
-            if (loopStartMs != null) {
-                val startText = formatTime(loopStartMs ?: 0L)
-                val endText = loopEndMs?.let(::formatTime) ?: "…"
+            val showSleepBadge = player.isSleepTimerRunning || player.sleepAfterCurrentSong
+            if (loopStartMs != null || showSleepBadge) {
                 Spacer(Modifier.height(4.dp))
                 Row(
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .clip(RoundedCornerShape(50))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
-                        .clickable {
-                            loopStartMs = null
-                            loopEndMs = null
-                        }
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        Icons.Rounded.Repeat,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Text(
-                        text = "A $startText → B $endText",
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Icon(
-                        Icons.Rounded.Close,
-                        contentDescription = strings.get("ab_loop_clear"),
-                        tint = Color.White.copy(alpha = 0.72f),
-                        modifier = Modifier.size(13.dp),
-                    )
+                    if (loopStartMs != null) {
+                        val startText = formatTime(loopStartMs ?: 0L)
+                        val endText = loopEndMs?.let(::formatTime) ?: "…"
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
+                                .clickable {
+                                    loopStartMs = null
+                                    loopEndMs = null
+                                }
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                Icons.Rounded.Repeat,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = "A $startText → B $endText",
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = strings.get("ab_loop_clear"),
+                                tint = Color.White.copy(alpha = 0.72f),
+                                modifier = Modifier.size(13.dp),
+                            )
+                        }
+                    }
+                    if (showSleepBadge) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.White.copy(alpha = 0.14f))
+                                .clickable { onOpenSleepTimer?.invoke() }
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.Nightlight,
+                                contentDescription = strings.get("sleep_timer"),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = if (player.isSleepTimerRunning) {
+                                    String.format(
+                                        Locale.ROOT,
+                                        "%02d:%02d",
+                                        player.sleepTimerMinutes,
+                                        player.sleepTimerSeconds
+                                    )
+                                } else {
+                                    strings.get("sleep_after_song_short")
+                                },
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
                 }
             }
 
@@ -608,19 +681,31 @@ fun FullScreenPlayer(
                 onRepeat = onRepeat,
                 visualizerState = visualizerState,
                 // Sıra düğmesi oynatıcının sıra listesini açar.
-                onOpenQueue = { showQueueSheet = true }
+                onOpenQueue = { showQueueSheet = true },
+                onOpenSleepTimer = onOpenSleepTimer
             )
         }
 
         if (showShareCard) {
-            val cardLines = (lyricsState as? LyricsState.Success)
-                ?.lyrics?.lines
+            val lyricsPrefs = remember(context) {
+                context.getSharedPreferences(LyricsPreferences.PREFS_NAME, Context.MODE_PRIVATE)
+            }
+            val syncOffset = remember(a.id) { LyricsPreferences.loadSyncOffset(lyricsPrefs, a.id) }
+            val shiftedLyrics = (lyricsState as? LyricsState.Success)
+                ?.lyrics
+                ?.let { shiftLyrics(it, syncOffset) }
+            val cardLines = shiftedLyrics
+                ?.lines
                 ?.map { ShareCardLine(text = it.text, startMs = it.timestampMs) }
                 .orEmpty()
+            val activeLineIdx = shiftedLyrics?.lines
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { findLyricsLineIndex(it, pos.toLong()) }
+                ?: 0
             LyricsShareCardSheet(
                 audio = a,
                 lines = cardLines,
-                initialLineIndex = 0,
+                initialLineIndex = activeLineIdx,
                 strings = strings,
                 onDismiss = { showShareCard = false }
             )
@@ -688,7 +773,14 @@ fun FullScreenPlayer(
         if (showQueueSheet) {
             // Sıra listesi: tutamaçtan sürüklerken diğer satırlar boşluk açar,
             // bırakınca şarkı hedef konuma taşınır.
+            val displayQueue = if (currentPlaylist.isNotEmpty()) currentPlaylist else listOf(a)
             val queueListState = rememberLazyListState()
+            LaunchedEffect(showQueueSheet, a.id) {
+                val activeIdx = displayQueue.indexOfFirst { it.id == a.id }
+                if (activeIdx >= 0) {
+                    queueListState.scrollToItem((activeIdx - 2).coerceAtLeast(0))
+                }
+            }
             var queueDragIndex by remember { mutableStateOf<Int?>(null) }
             var queueDragOffset by remember { mutableFloatStateOf(0f) }
             var queueDragTarget by remember { mutableIntStateOf(-1) }
@@ -710,7 +802,7 @@ fun FullScreenPlayer(
                         .padding(bottom = 16.dp)
                 ) {
                     Text(
-                        text = strings.get("play_order"),
+                        text = "${strings.get("play_order")} (${displayQueue.size})",
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
                         modifier = Modifier.padding(bottom = 12.dp)
@@ -720,7 +812,7 @@ fun FullScreenPlayer(
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier.heightIn(max = 420.dp)
                     ) {
-                        itemsIndexed(currentPlaylist, key = { index, song -> "$index-${song.id}" }) { index, song ->
+                        itemsIndexed(displayQueue, key = { index, song -> "$index-${song.id}" }) { index, song ->
                             val isCurrent = song.id == a.id
                             val dragging = queueDragIndex == index
                             Row(
@@ -881,6 +973,9 @@ fun FullScreenPlayer(
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("${strings.get("artist")}: ${a.artist}")
+                        if (!a.albumName.isNullOrBlank()) {
+                            Text("${strings.get("tag_album")}: ${a.albumName}")
+                        }
                         Text("${strings.get("duration")}: ${formatTime(a.duration)}")
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(strings.get("rate_title"))

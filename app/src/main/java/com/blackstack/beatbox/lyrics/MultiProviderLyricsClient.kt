@@ -380,6 +380,77 @@ object MultiProviderLyricsClient {
     }
     
     /**
+     * Çoklu sürüm seçici için LRCLIB adaylarını süre farkına ve senkron
+     * durumuna göre sıralı döndürür.
+     */
+    suspend fun searchCandidates(
+        originalTrack: String,
+        originalArtist: String,
+        durationMs: Long,
+    ): List<com.blackstack.beatbox.lyrics.LyricsCandidateItem> {
+        val (cleanTrack, cleanArtist) = com.blackstack.beatbox.metadata.SongMetadataCoreMatcher
+            .cleanQueryPair(originalTrack, originalArtist)
+        val query = com.blackstack.beatbox.metadata.SongMetadataCoreMatcher
+            .buildCleanQuery(originalTrack, originalArtist)
+        if (query.isBlank()) return emptyList()
+        val targetSec = durationMs / 1000.0
+        val collected = mutableListOf<com.blackstack.beatbox.lyrics.LyricsCandidateItem>()
+        val seenIds = mutableSetOf<String>()
+
+        suspend fun collectFrom(list: List<LRCLIBResponse>) {
+            list.forEach { item ->
+                val raw = item.syncedLyrics?.takeIf { it.isNotBlank() }
+                    ?: item.plainLyrics?.takeIf { it.isNotBlank() }
+                    ?: return@forEach
+                val synced = !item.syncedLyrics.isNullOrBlank()
+                val key = "lrclib_${item.id ?: raw.hashCode()}"
+                if (!seenIds.add(key)) return@forEach
+                collected += com.blackstack.beatbox.lyrics.LyricsCandidateItem(
+                    id = key,
+                    title = item.trackName.orEmpty().ifBlank { cleanTrack },
+                    artist = item.artistName.orEmpty().ifBlank { cleanArtist.orEmpty() },
+                    album = item.albumName?.takeIf { it.isNotBlank() },
+                    durationSeconds = item.duration ?: 0.0,
+                    synced = synced,
+                    source = "LRCLIB",
+                    rawContent = raw,
+                )
+            }
+        }
+
+        try {
+            val byQuery = LyricsProviderSupport.withProviderTimeout {
+                lrclibApi.searchLyrics(query = query)
+            }
+            if (!byQuery.isNullOrEmpty()) collectFrom(byQuery)
+        } catch (e: Exception) {
+            LyricsProviderSupport.rethrowIfCancelled(e)
+        }
+
+        if (collected.size < 4 && !cleanArtist.isNullOrBlank()) {
+            try {
+                val byFields = LyricsProviderSupport.withProviderTimeout {
+                    lrclibApi.searchLyricsByFields(trackName = cleanTrack, artistName = cleanArtist)
+                }
+                if (!byFields.isNullOrEmpty()) collectFrom(byFields)
+            } catch (e: Exception) {
+                LyricsProviderSupport.rethrowIfCancelled(e)
+            }
+        }
+
+        return collected.sortedWith(
+            compareByDescending<com.blackstack.beatbox.lyrics.LyricsCandidateItem> { it.synced }
+                .thenBy {
+                    if (targetSec > 0.0 && it.durationSeconds > 0.0) {
+                        kotlin.math.abs(it.durationSeconds - targetSec)
+                    } else {
+                        Double.MAX_VALUE / 2.0
+                    }
+                }
+        ).take(20)
+    }
+
+    /**
      * Try fetching with different name variations
      */
     suspend fun fetchWithVariations(

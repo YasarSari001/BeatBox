@@ -99,6 +99,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import com.blackstack.beatbox.ui.components.AlbumArtCache
 import com.blackstack.beatbox.AppLanguage
+import com.blackstack.beatbox.AudioFile
 import com.blackstack.beatbox.BuildConfig
 import com.blackstack.beatbox.metadata.ArtistImageProvider
 import com.blackstack.beatbox.MainActivity
@@ -150,6 +151,7 @@ fun SettingsScreen(
     onOpenWrappedDialog: () -> Unit,
     onOpenHistoryDialog: () -> Unit,
     onClose: () -> Unit,
+    allSongs: List<AudioFile> = emptyList(),
 ) {
     var page by remember { mutableStateOf(SettingsPage.MAIN) }
     val navHaptic = rememberNavigationHaptic()
@@ -194,6 +196,7 @@ fun SettingsScreen(
             onOpenAppearance = { navHaptic(); page = SettingsPage.APPEARANCE },
             onOpenIntegrations = { navHaptic(); page = SettingsPage.INTEGRATIONS },
             onClose = onClose,
+            allSongs = allSongs,
         )
     }
 }
@@ -220,11 +223,13 @@ private fun MainSettingsPage(
     onOpenAppearance: () -> Unit,
     onOpenIntegrations: () -> Unit,
     onClose: () -> Unit,
+    allSongs: List<AudioFile> = emptyList(),
 ) {
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showDailyGoalDialog by remember { mutableStateOf(false) }
     var showConnectSheet by remember { mutableStateOf(false) }
+    var showBulkMetadataDialog by remember { mutableStateOf(false) }
     var dailyGoal by remember { mutableStateOf(prefs.getInt("daily_goal_plays", 10)) }
     var storageAccessGranted by remember { mutableStateOf(hasManageExternalStoragePermission(ctx)) }
     val cacheScope = rememberCoroutineScope()
@@ -341,6 +346,14 @@ private fun MainSettingsPage(
                                 autoMetadata = enabled
                                 prefs.edit { putBoolean("auto_song_metadata", enabled) }
                             },
+                        )
+                        SettingsDivider()
+                        SettingsActionRow(
+                            icon = Icons.Rounded.AutoAwesome,
+                            title = strings.get("metadata_bulk_title"),
+                            subtitle = strings.get("metadata_bulk_desc"),
+                            showChevron = true,
+                            onClick = { showBulkMetadataDialog = true },
                         )
                     }
                 }
@@ -562,6 +575,15 @@ private fun MainSettingsPage(
             strings = strings,
             prefs = prefs,
             onDismiss = { showConnectSheet = false },
+        )
+    }
+    if (showBulkMetadataDialog) {
+        MetadataBatchDialog(
+            context = ctx,
+            songs = allSongs,
+            strings = strings,
+            onApplied = { player.libraryRefreshTick++ },
+            onDismiss = { showBulkMetadataDialog = false },
         )
     }
 

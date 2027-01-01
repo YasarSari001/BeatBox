@@ -2853,5 +2853,181 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
         "pt" to "Backup e sincronização", "ru" to "Копия и синхронизация",
         "ja" to "バックアップと同期", "zh" to "备份与同步",
         "ar" to "النسخ الاحتياطي والمزامنة", "ko" to "백업 및 동기화"
+    ),
+    "metadata_autofill" to mapOf(
+        "en" to "Auto-fill from online", "tr" to "Bilgileri internetten doldur",
+        "es" to "Autocompletar en línea", "fr" to "Remplir automatiquement en ligne",
+        "de" to "Online automatisch ausfüllen", "it" to "Compila automaticamente online",
+        "pt" to "Preencher automaticamente online", "ru" to "Заполнить из интернета",
+        "ja" to "オンラインから自動入力", "zh" to "在线自动补全",
+        "ar" to "ملء تلقائي من الإنترنت", "ko" to "온라인에서 자동 채우기"
+    ),
+    "metadata_autofilled" to mapOf(
+        "en" to "Filled from %s — review and save", "tr" to "%s üzerinden dolduruldu — kontrol edip kaydedin",
+        "es" to "Completado desde %s — revisa y guarda", "fr" to "Rempli depuis %s — vérifiez et enregistrez",
+        "de" to "Von %s ausgefüllt — prüfen und speichern", "it" to "Compilato da %s — controlla e salva",
+        "pt" to "Preenchido via %s — revise e salve", "ru" to "Заполнено из %s — проверьте и сохраните",
+        "ja" to "%sから入力しました — 確認して保存してください", "zh" to "已从 %s 填充 — 请检查后保存",
+        "ar" to "تم الملء من %s — راجع ثم احفظ", "ko" to "%s에서 채워짐 — 확인 후 저장하세요"
+    ),
+    "metadata_not_found" to mapOf(
+        "en" to "No confident match found", "tr" to "Güvenilir bir eşleşme bulunamadı",
+        "es" to "No se encontró una coincidencia fiable", "fr" to "Aucune correspondance fiable trouvée",
+        "de" to "Keine zuverlässige Übereinstimmung gefunden", "it" to "Nessuna corrispondenza affidabile trovata",
+        "pt" to "Nenhuma correspondência confiável encontrada", "ru" to "Надёжное совпадение не найдено",
+        "ja" to "確実な一致が見つかりませんでした", "zh" to "未找到可靠匹配",
+        "ar" to "لم يُعثر على تطابق موثوق", "ko" to "신뢰할 수 있는 일치를 찾지 못했습니다"
+    ),
+    "metadata_bulk_title" to mapOf(
+        "en" to "Complete missing info", "tr" to "Eksik bilgileri tamamla",
+        "es" to "Completar información faltante", "fr" to "Compléter les infos manquantes",
+        "de" to "Fehlende Infos ergänzen", "it" to "Completa info mancanti",
+        "pt" to "Completar informações ausentes", "ru" to "Заполнить недостающие данные",
+        "ja" to "不足している情報を補完", "zh" to "补全缺失信息",
+        "ar" to "إكمال المعلومات الناقصة", "ko" to "누락된 정보 채우기"
+    ),
+    "metadata_bulk_desc" to mapOf(
+        "en" to "Scan missing artist, album, and cover art with preview", "tr" to "Eksik sanatçı, albüm ve kapakları önizlemeyle tara",
+        "es" to "Escanea artista, álbum y portadas faltantes con vista previa", "fr" to "Analyser artiste, album et pochettes manquants avec aperçu",
+        "de" to "Fehlende Künstler, Alben und Cover mit Vorschau suchen", "it" to "Cerca artista, album e copertine mancanti con anteprima",
+        "pt" to "Buscar artista, álbum e capas ausentes com prévia", "ru" to "Поиск исполнителя, альбома и обложек с предпросмотром",
+        "ja" to "不足したアーティスト・アルバム・カバーをプレビュー付きで検索", "zh" to "预览并补全缺失的歌手、专辑和封面",
+        "ar" to "فحص الفنان والألبوم والغلاف الناقص مع معاينة", "ko" to "누락된 아티스트, 앨범, 커버를 미리보기로 검색"
+    ),
+    "metadata_bulk_scanning" to mapOf(
+        "en" to "Scanning %1\$d / %2\$d…", "tr" to "Taranıyor %1\$d / %2\$d…",
+        "es" to "Escaneando %1\$d / %2\$d…", "fr" to "Analyse %1\$d / %2\$d…",
+        "de" to "Suche %1\$d / %2\$d…", "it" to "Scansione %1\$d / %2\$d…",
+        "pt" to "Analisando %1\$d / %2\$d…", "ru" to "Сканирование %1\$d / %2\$d…",
+        "ja" to "スキャン中 %1\$d / %2\$d…", "zh" to "正在扫描 %1\$d / %2\$d…",
+        "ar" to "جارٍ الفحص %1\$d / %2\$d…", "ko" to "검색 중 %1\$d / %2\$d…"
+    ),
+    "metadata_bulk_empty" to mapOf(
+        "en" to "No new matches found for missing items", "tr" to "Eksik kayıtlar için yeni eşleşme bulunamadı",
+        "es" to "No se encontraron nuevas coincidencias", "fr" to "Aucune nouvelle correspondance trouvée",
+        "de" to "Keine neuen Treffer für fehlende Einträge", "it" to "Nessuna nuova corrispondenza trovata",
+        "pt" to "Nenhuma nova correspondência encontrada", "ru" to "Новые совпадения не найдены",
+        "ja" to "不足項目に一致する候補が見つかりませんでした", "zh" to "未找到新的补全匹配",
+        "ar" to "لم يُعثر على تطابقات جديدة", "ko" to "누락 항목에 대한 새 일치가 없습니다"
+    ),
+    "metadata_bulk_cover" to mapOf(
+        "en" to "Cover art", "tr" to "Kapak",
+        "es" to "Portada", "fr" to "Pochette",
+        "de" to "Cover", "it" to "Copertina",
+        "pt" to "Capa", "ru" to "Обложка",
+        "ja" to "カバー", "zh" to "封面",
+        "ar" to "الغلاف", "ko" to "커버"
+    ),
+    "metadata_bulk_apply" to mapOf(
+        "en" to "Apply (%s)", "tr" to "Uygula (%s)",
+        "es" to "Aplicar (%s)", "fr" to "Appliquer (%s)",
+        "de" to "Übernehmen (%s)", "it" to "Applica (%s)",
+        "pt" to "Aplicar (%s)", "ru" to "Применить (%s)",
+        "ja" to "適用 (%s)", "zh" to "应用 (%s)",
+        "ar" to "تطبيق (%s)", "ko" to "적용 (%s)"
+    ),
+    "metadata_bulk_applied" to mapOf(
+        "en" to "Updated %s songs", "tr" to "%s şarkı güncellendi",
+        "es" to "%s canciones actualizadas", "fr" to "%s morceaux mis à jour",
+        "de" to "%s Titel aktualisiert", "it" to "%s brani aggiornati",
+        "pt" to "%s músicas atualizadas", "ru" to "Обновлено треков: %s",
+        "ja" to "%s曲を更新しました", "zh" to "已更新 %s 首歌曲",
+        "ar" to "تم تحديث %s أغنية", "ko" to "%s곡이 업데이트되었습니다"
+    ),
+    "lyrics_pick_version" to mapOf(
+        "en" to "Pick lyrics version", "tr" to "Başka söz sürümü seç",
+        "es" to "Elegir versión de letra", "fr" to "Choisir une version des paroles",
+        "de" to "Liedtext-Version wählen", "it" to "Scegli versione testo",
+        "pt" to "Escolher versão da letra", "ru" to "Выбрать версию текста",
+        "ja" to "歌詞のバージョンを選択", "zh" to "选择歌词版本",
+        "ar" to "اختر نسخة الكلمات", "ko" to "가사 버전 선택"
+    ),
+    "lyrics_badge_synced" to mapOf(
+        "en" to "SYNCED", "tr" to "SENKRON",
+        "es" to "SINCRON.", "fr" to "SYNCHRO",
+        "de" to "SYNCHRON", "it" to "SINCR.",
+        "pt" to "SINCRON.", "ru" to "СИНХР.",
+        "ja" to "同期", "zh" to "同步",
+        "ar" to "متزامن", "ko" to "동기화"
+    ),
+    "lyrics_badge_plain" to mapOf(
+        "en" to "PLAIN", "tr" to "DÜZ",
+        "es" to "PLANA", "fr" to "SIMPLE",
+        "de" to "EINFACH", "it" to "TESTO",
+        "pt" to "SIMPLES", "ru" to "ТЕКСТ",
+        "ja" to "通常", "zh" to "纯文本",
+        "ar" to "عادي", "ko" to "일반"
+    ),
+    "lyrics_tap_sync" to mapOf(
+        "en" to "Tap to sync", "tr" to "Vurarak eşitle",
+        "es" to "Sincronizar tocando", "fr" to "Synchroniser au rythme",
+        "de" to "Durch Tippen sync.", "it" to "Sincronizza toccando",
+        "pt" to "Sincronizar tocando", "ru" to "Синхр. нажатиями",
+        "ja" to "タップ同期", "zh" to "点击同步",
+        "ar" to "مزامنة بالنقر", "ko" to "탭하여 동기화"
+    ),
+    "lyrics_tap_sync_mark" to mapOf(
+        "en" to "Mark line", "tr" to "Satırı işaretle",
+        "es" to "Marcar línea", "fr" to "Marquer la ligne",
+        "de" to "Zeile markieren", "it" to "Segna riga",
+        "pt" to "Marcar linha", "ru" to "Отметить строку",
+        "ja" to "行をマーク", "zh" to "标记此行",
+        "ar" to "تحديد السطر", "ko" to "줄 표시"
+    ),
+    "lyrics_tap_sync_undo" to mapOf(
+        "en" to "Undo", "tr" to "Geri al",
+        "es" to "Deshacer", "fr" to "Annuler",
+        "de" to "Rückgängig", "it" to "Annulla",
+        "pt" to "Desfazer", "ru" to "Отменить",
+        "ja" to "戻す", "zh" to "撤销",
+        "ar" to "تراجع", "ko" to "실행 취소"
+    ),
+    "lyrics_tap_sync_done" to mapOf(
+        "en" to "All lines marked — save to apply", "tr" to "Tüm satırlar işaretlendi — kaydet",
+        "es" to "Todas las líneas marcadas — guardar", "fr" to "Toutes les lignes marquées — enregistrer",
+        "de" to "Alle Zeilen markiert — speichern", "it" to "Tutte le righe segnate — salva",
+        "pt" to "Todas as linhas marcadas — salvar", "ru" to "Все строки отмечены — сохраните",
+        "ja" to "全行マーク完了 — 保存して適用", "zh" to "已全部标记 — 保存以应用",
+        "ar" to "تم تحديد كل السطور — احفظ للتطبيق", "ko" to "모든 줄 표시 완료 — 저장하세요"
+    ),
+    "lyrics_tap_sync_saved" to mapOf(
+        "en" to "Synced lyrics saved", "tr" to "Senkron sözler kaydedildi",
+        "es" to "Letras sincronizadas guardadas", "fr" to "Paroles synchronisées enregistrées",
+        "de" to "Synchronisierte Texte gespeichert", "it" to "Testo sincronizzato salvato",
+        "pt" to "Letras sincronizadas salvas", "ru" to "Синхронизированный текст сохранён",
+        "ja" to "同期歌詞を保存しました", "zh" to "同步歌词已保存",
+        "ar" to "تم حفظ الكلمات المتزامنة", "ko" to "동기화된 가사가 저장되었습니다"
+    ),
+    "lyrics_export_lrc" to mapOf(
+        "en" to "Export .lrc", "tr" to ".lrc dışa aktar",
+        "es" to "Exportar .lrc", "fr" to "Exporter .lrc",
+        "de" to ".lrc exportieren", "it" to "Esporta .lrc",
+        "pt" to "Exportar .lrc", "ru" to "Экспорт .lrc",
+        "ja" to ".lrc を書き出し", "zh" to "导出 .lrc",
+        "ar" to "تصدير .lrc", "ko" to ".lrc 내보내기"
+    ),
+    "lyrics_export_saved" to mapOf(
+        "en" to ".lrc file saved", "tr" to ".lrc dosyası kaydedildi",
+        "es" to "Archivo .lrc guardado", "fr" to "Fichier .lrc enregistré",
+        "de" to ".lrc-Datei gespeichert", "it" to "File .lrc salvato",
+        "pt" to "Arquivo .lrc salvo", "ru" to "Файл .lrc сохранён",
+        "ja" to ".lrc ファイルを保存しました", "zh" to ".lrc 文件已保存",
+        "ar" to "تم حفظ ملف .lrc", "ko" to ".lrc 파일이 저장되었습니다"
+    ),
+    "lyrics_export_failed" to mapOf(
+        "en" to "Could not export .lrc", "tr" to ".lrc dışa aktarılamadı",
+        "es" to "No se pudo exportar .lrc", "fr" to "Impossible d'exporter .lrc",
+        "de" to ".lrc konnte nicht exportiert werden", "it" to "Impossibile esportare .lrc",
+        "pt" to "Não foi possível exportar .lrc", "ru" to "Не удалось экспортировать .lrc",
+        "ja" to ".lrc を書き出せませんでした", "zh" to "无法导出 .lrc",
+        "ar" to "تعذر تصدير .lrc", "ko" to ".lrc를 내보내지 못했습니다"
+    ),
+    "lyrics_intro_hint" to mapOf(
+        "en" to "Intro +%ss", "tr" to "Giriş +%ss",
+        "es" to "Intro +%ss", "fr" to "Intro +%ss",
+        "de" to "Intro +%ss", "it" to "Intro +%ss",
+        "pt" to "Intro +%ss", "ru" to "Интро +%ss",
+        "ja" to "前奏 +%ss", "zh" to "前奏 +%ss",
+        "ar" to "مقدمة +%ss", "ko" to "전주 +%ss"
     )
 )

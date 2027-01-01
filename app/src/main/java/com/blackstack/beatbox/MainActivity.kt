@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.palette.graphics.Palette
 import com.blackstack.beatbox.ui.theme.BeatBoxTheme
@@ -74,6 +75,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     private companion object {
         private const val SHAKE_THRESHOLD = 51f
         private const val SHAKE_DELAY_MS = 3000L
+        private const val AUTO_UPDATE_CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L
         private const val SLEEP_TIMER_INTERVAL_MS = 60000L
         private const val FADE_STEP = 0.05f
         private const val FADE_DELAY_MS = 1500L
@@ -86,6 +88,9 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     var uiActionPlayNext: (() -> Unit)? = null
     var uiActionPlayPrev: (() -> Unit)? = null
     var uiActionPlayPause: (() -> Unit)? = null
+    private var lastQueue: List<AudioFile> = emptyList()
+    private var lastShuffle: Boolean = false
+    private var lastRepeatMode: Int = 0
     /** Etiket düzenleme sonrası kitaplık yenilenmesi için sayaç. */
     var libraryRefreshTick by mutableIntStateOf(0)
     /** Kullanıcı onayı bekleyen etiket düzenlemesi. */
@@ -137,6 +142,15 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     private var fadeJob: Job? = null
     private var sleepTimerJob: Job? = null
     private lateinit var sensorManager: SensorManager
+    private var sensorRegistered = false
+    private var shakeToShuffleEnabled = true
+    private var activityResumed = false
+    private val prefsChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+        if (key == "shake_to_shuffle") {
+            shakeToShuffleEnabled = sp.getBoolean("shake_to_shuffle", true)
+            updateShakeSensorRegistration()
+        }
+    }
     private var acceleration = 10f
     private var currentAcceleration = SensorManager.GRAVITY_EARTH
     private var lastAcceleration = SensorManager.GRAVITY_EARTH
@@ -162,8 +176,12 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             isPlaying.value = musicService?.isPlaying() == true
             publishWidgetState()
 
+            musicService?.setUiForeground(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
             musicService?.onSongComplete = { onSongComplete?.invoke() }
             musicService?.onNaturalSongEnd = { onNaturalSongEnd?.invoke() }
+            if (lastQueue.isNotEmpty()) {
+                musicService?.setQueue(lastQueue, lastShuffle, lastRepeatMode)
+            }
             musicService?.skipCrossfadeOnCurrentEnd = sleepAfterCurrentSong
             musicService?.onPlaybackError = { audio, message ->
                 runOnUiThread { PlaybackErrorState.report(audio.id, message) }
@@ -279,6 +297,8 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         }
 
         prefs = getSharedPreferences("BeatBoxSettings", Context.MODE_PRIVATE)
+        shakeToShuffleEnabled = prefs.getBoolean("shake_to_shuffle", true)
+        prefs.registerOnSharedPreferenceChangeListener(prefsChangeListener)
         // Eski sürümlerin bıraktığı çevrim içi parça kayıtları artık kullanılmıyor.
         if (prefs.contains("online_tracks_v1")) prefs.edit { remove("online_tracks_v1") }
         if (prefs.getBoolean("keep_screen_on", false)) {
@@ -291,9 +311,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         // RECORD_AUDIO izni kaydini onServiceConnected icinde yapiliyor
 
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sensor ->
-            sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL)
-        }
+        // İvmeölçer yalnızca uygulama öndeyken ve ayar açıkken dinlenir (onResume/onPause).
         
         // Start sleep timer with proper lifecycle management
         startSleepTimer()
@@ -312,6 +330,10 @@ class MainActivity : ComponentActivity(), SensorEventListener {
      */
     private fun checkForUpdates() {
         if (updateCheckRunning || pendingUpdate != null || updateError != null) return
+        val now = System.currentTimeMillis()
+        val lastCheck = prefs.getLong("update_last_auto_check_ms", 0L)
+        if (now - lastCheck < AUTO_UPDATE_CHECK_INTERVAL_MS) return
+        prefs.edit { putLong("update_last_auto_check_ms", now) }
         updateCheckRunning = true
         lifecycleScope.launch {
             val info = UpdateChecker.fetch()
@@ -428,9 +450,9 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     }
 
     override fun onSensorChanged(event: SensorEvent?) {
-        if (event?.sensor?.type == Sensor.TYPE_ACCELEROMETER && 
-            event.accuracy >= SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM &&
-            prefs.getBoolean("shake_to_shuffle", true)) {
+        if (shakeToShuffleEnabled &&
+            event?.sensor?.type == Sensor.TYPE_ACCELEROMETER && 
+            event.accuracy >= SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM) {
             val x = event.values[0]; val y = event.values[1]; val z = event.values[2]
             lastAcceleration = currentAcceleration
             currentAcceleration = sqrt(x * x + y * y + z * z)
@@ -635,6 +657,13 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     /** İki yerel şarkıyı eş-zamanlı karıştırır. Başarısızsa "Yapılamaz" nedeni döner. */
     fun pauseAudio(audio: AudioFile?) { musicService?.pause() }
     fun resumeAudio(audio: AudioFile?) { musicService?.resume() }
+    fun syncPlaybackQueue(queue: List<AudioFile>, shuffle: Boolean, repeatMode: Int) {
+        if (queue.isEmpty()) return
+        lastQueue = queue
+        lastShuffle = shuffle
+        lastRepeatMode = repeatMode
+        musicService?.setQueue(queue, shuffle, repeatMode)
+    }
     fun seekTo(position: Int) { musicService?.seekTo(position) }
     fun getCurrentPosition(): Int = musicService?.getCurrentPosition() ?: 0
     fun getDuration(): Int = musicService?.getDuration() ?: 0
@@ -836,16 +865,38 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             emptyList()
         }
     }
+    private fun updateShakeSensorRegistration() {
+        val shouldListen = activityResumed && shakeToShuffleEnabled
+        if (shouldListen && !sensorRegistered) {
+            sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sensor ->
+                sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+                sensorRegistered = true
+            }
+        } else if (!shouldListen && sensorRegistered) {
+            try {
+                sensorManager.unregisterListener(this)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+            sensorRegistered = false
+        }
+    }
+
     override fun onPause() {
         super.onPause()
+        activityResumed = false
+        updateShakeSensorRegistration()
         // Pause visualizer to save battery when app is in background
-        musicService?.pauseVisualizer()
+        musicService?.setUiForeground(false)
     }
     
     override fun onResume() {
         super.onResume()
-        // Resume visualizer when app comes to foreground
-        musicService?.resumeVisualizer()
+        activityResumed = true
+        shakeToShuffleEnabled = prefs.getBoolean("shake_to_shuffle", true)
+        updateShakeSensorRegistration()
+        // Resume visualizer when app comes to foreground (only while playing)
+        musicService?.setUiForeground(true)
         
         if (prefs.getBoolean("keep_screen_on", false)) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -935,9 +986,17 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             serviceBound = false 
         }
         
-        // Unregister sensor listener
+        // Unregister sensor and preference listeners
         try {
-            sensorManager.unregisterListener(this)
+            prefs.unregisterOnSharedPreferenceChangeListener(prefsChangeListener)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        try {
+            if (sensorRegistered) {
+                sensorManager.unregisterListener(this)
+                sensorRegistered = false
+            }
         } catch (e: Exception) {
             e.printStackTrace()
         }

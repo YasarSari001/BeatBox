@@ -37,6 +37,12 @@ object DesktopBackup {
         entries["keep_screen_on"] = BackupValue.Bool(prefs.getBoolean("keep_screen_on", false))
         entries["performance_mode"] = BackupValue.Bool(prefs.getBoolean("performance_mode", false))
         entries["min_duration"] = BackupValue.IntVal(prefs.getInt("min_duration_seconds", 0))
+        // Şarkıya özel söz senkron kaymaları da yedeğe dahil edilir.
+        runCatching {
+            prefs.keys().filter { it.startsWith("lyrics_sync_offset_") }.forEach { key ->
+                entries[key] = BackupValue.LongVal(prefs.getLong(key, 0L))
+            }
+        }
 
         return BeatBoxBackup.encode(entries)
     }
@@ -62,7 +68,13 @@ object DesktopBackup {
                 "keep_screen_on" -> if (value is BackupValue.Bool) prefs.putBoolean("keep_screen_on", value.value)
                 "performance_mode" -> if (value is BackupValue.Bool) prefs.putBoolean("performance_mode", value.value)
                 "min_duration" -> if (value is BackupValue.IntVal) prefs.putInt("min_duration_seconds", value.value)
-                else -> extras[key] = value
+                else -> {
+                    if (key.startsWith("lyrics_sync_offset_") && value is BackupValue.LongVal) {
+                        prefs.putLong(key, value.value)
+                    } else {
+                        extras[key] = value
+                    }
+                }
             }
         }
         if (extras.isNotEmpty()) writeExtras(extrasFile, extras)

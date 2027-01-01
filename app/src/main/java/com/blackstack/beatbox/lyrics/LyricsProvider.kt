@@ -203,6 +203,44 @@ class LyricsProvider(
         }
     }
     
+    /** Çoklu sürüm seçici için çevrim içi söz adaylarını döndürür. */
+    suspend fun searchCandidates(audio: AudioFile): List<LyricsCandidateItem> =
+        withContext(Dispatchers.IO) {
+            if (!context.hasUsableNetwork()) return@withContext emptyList()
+            MultiProviderLyricsClient.searchCandidates(
+                originalTrack = audio.title,
+                originalArtist = audio.artist,
+                durationMs = audio.duration,
+            )
+        }
+
+    /** Seçilen sürümü ayrıştırır, önbelleğe yazar ve döndürür. */
+    suspend fun parseAndCacheCandidate(
+        songId: Long,
+        audio: AudioFile,
+        candidate: LyricsCandidateItem,
+    ): SyncedLyrics? = withContext(Dispatchers.IO) {
+        val raw = candidate.rawContent
+        if (raw.isBlank()) return@withContext null
+        val parsed = LRCParser.parse(raw).getOrNull()?.let {
+            it.copy(metadata = it.metadata.copy(source = candidate.source))
+        } ?: run {
+            val rawLines = raw.lines().map { it.trim() }.filter { it.isNotBlank() }
+            if (rawLines.isEmpty()) return@withContext null
+            SyncedLyrics(
+                lines = rawLines.map { SyncedLyricsLine(0L, it) },
+                metadata = LyricsMetadata(
+                    title = audio.title,
+                    artist = audio.artist,
+                    album = candidate.album,
+                    source = candidate.source,
+                ),
+            )
+        }
+        cacheLyrics(songId, parsed, candidate.source)
+        parsed
+    }
+
     /**
      * Önbellekteki sözleri siler; "önbelleği yok sayarak yeniden dene" için.
      */

@@ -140,6 +140,43 @@ class LyricsViewModel(
         loadLyrics(audio)
     }
 
+    /** Seçilen sürüm adayını ayrıştırır, önbelleğe yazar ve ekrana uygular. */
+    fun applyCandidate(audio: AudioFile, candidate: LyricsCandidateItem) {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            val provider = lyricsProvider ?: return@launch
+            _lyricsState.value = LyricsState.Loading
+            val parsed = provider.parseAndCacheCandidate(audio.id, audio, candidate)
+            if (parsed != null) {
+                _lyricsState.value = LyricsState.Success(parsed)
+            } else {
+                _lyricsState.value = LyricsState.Error(strings.get("lyrics_not_found"))
+            }
+        }
+    }
+
+    /** Kullanıcının Tap-to-Sync ile zamanladığı satırları önbelleğe kaydeder. */
+    fun saveManualSyncedLyrics(audio: AudioFile, lines: List<SyncedLyricsLine>, source: String = "manual") {
+        if (lines.isEmpty()) return
+        val updated = SyncedLyrics(
+            lines = lines,
+            metadata = LyricsMetadata(
+                title = audio.title,
+                artist = audio.artist,
+                album = audio.albumName,
+                source = source,
+            ),
+        )
+        _lyricsState.value = LyricsState.Success(updated)
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { lyricsProvider?.cacheLyrics(audio.id, updated, source) }
+        }
+    }
+
+    /** Çevrim içi aday listesini yükler (çoklu sürüm seçici). */
+    suspend fun loadCandidates(audio: AudioFile): List<LyricsCandidateItem> =
+        lyricsProvider?.searchCandidates(audio).orEmpty()
+
     /**
      * Önbelleği atlayarak sözleri yeniden getirir.
      *

@@ -2,12 +2,21 @@ package com.blackstack.beatbox.desktop
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,9 +61,39 @@ fun TagEditorDialog(
     var genre by remember(track.file) { mutableStateOf(initial.genre) }
     var year by remember(track.file) { mutableStateOf(initial.year) }
     var trackNumber by remember(track.file) { mutableStateOf(initial.trackNumber) }
+    var albumArtist by remember(track.file) { mutableStateOf(initial.albumArtist) }
+    var isrc by remember(track.file) { mutableStateOf(initial.isrc) }
     var error by remember(track.file) { mutableStateOf<String?>(null) }
+    var info by remember(track.file) { mutableStateOf<String?>(null) }
     var saving by remember(track.file) { mutableStateOf(false) }
+    var fetching by remember(track.file) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+
+    fun autoFill() {
+        if (fetching || saving) return
+        fetching = true
+        error = null
+        info = null
+        scope.launch {
+            val match = withContext(Dispatchers.IO) {
+                DesktopMetadataFetcher.searchBest(title, artist, track.durationSeconds)
+            }
+            fetching = false
+            if (match == null) {
+                error = strings.get("metadata_not_found")
+                return@launch
+            }
+            title = match.title
+            artist = match.artist
+            match.album?.let { album = it }
+            match.genre?.let { genre = it }
+            match.year?.let { year = it }
+            match.trackNumber?.let { trackNumber = it }
+            match.albumArtist?.let { albumArtist = it }
+            match.isrc?.let { isrc = it }
+            info = strings.get("metadata_autofilled").replace("%s", match.source)
+        }
+    }
 
     fun save() {
         if (saving) return
@@ -67,6 +106,8 @@ fun TagEditorDialog(
             genre = genre,
             year = year,
             trackNumber = trackNumber,
+            albumArtist = albumArtist,
+            isrc = isrc,
         )
         scope.launch {
             val result = withContext(Dispatchers.IO) { TagEditor.write(track.file, edited) }
@@ -109,13 +150,32 @@ fun TagEditorDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                OutlinedButton(
+                    onClick = { autoFill() },
+                    enabled = !fetching && !saving,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    if (fetching) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(strings.get("metadata_autofill"), fontSize = 12.sp)
+                }
                 TagField(strings.get("track_name"), title) { title = it }
                 TagField(strings.get("artist"), artist) { artist = it }
                 TagField(strings.dt("tag_album"), album) { album = it }
                 TagField(strings.dt("tag_genre"), genre) { genre = it }
                 TagField(strings.dt("tag_year"), year) { year = it }
                 TagField(strings.dt("tag_track_number"), trackNumber) { trackNumber = it }
+                if (isrc.isNotBlank()) {
+                    TagField("ISRC", isrc) { isrc = it }
+                }
 
+                info?.let {
+                    Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
+                }
                 error?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
                 }

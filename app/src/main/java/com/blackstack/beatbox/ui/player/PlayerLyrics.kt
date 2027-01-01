@@ -35,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -89,19 +90,23 @@ internal fun MetrolistLyrics(
     positionProvider: () -> Long,
     strings: Strings,
     onSeek: (Long) -> Unit,
-    onLongPress: (SyncedLyricsLine) -> Unit,
+    onLongPress: (Int, SyncedLyricsLine) -> Unit,
     modifier: Modifier = Modifier,
     /** Metrolist söz ayarları: yazı boyutu, satır aralığı, bulanıklaştırma, çeviri. */
     textSizeSp: Float = 36f,
     lineSpacing: Float = 1.3f,
     progressiveBlur: Boolean = true,
     showTranslation: Boolean = false,
-    showRomanization: Boolean = false
+    showRomanization: Boolean = false,
+    glowEnabled: Boolean = true,
+    clickToSeek: Boolean = true,
+    scrollSpeed: Float = 1f,
+    synced: Boolean = true
 ) {
     if (lines.isEmpty()) return
 
     val listState = rememberLazyListState()
-    var autoScroll by remember(lines) { mutableStateOf(true) }
+    var autoScroll by remember(lines, synced) { mutableStateOf(synced) }
     val dragged by listState.interactionSource.collectIsDraggedAsState()
 
     // Elle kaydırma başlayınca otomatik takip durur.
@@ -115,13 +120,15 @@ internal fun MetrolistLyrics(
     LaunchedEffect(
         activeIndex,
         autoScroll,
+        synced,
         lines.size,
         showTranslation,
         showRomanization,
         textSizeSp,
-        lineSpacing
+        lineSpacing,
+        scrollSpeed
     ) {
-        if (!autoScroll) return@LaunchedEffect
+        if (!synced || !autoScroll) return@LaunchedEffect
         val target = activeIndex.coerceIn(lines.indices)
         val viewport = snapshotFlow {
             listState.layoutInfo.viewportEndOffset - listState.layoutInfo.viewportStartOffset
@@ -142,16 +149,17 @@ internal fun MetrolistLyrics(
             listState.layoutInfo.viewportStartOffset + viewport / 2f
         val delta = (item.offset + item.size / 2f) - viewportCenter
         if (abs(delta) >= 1f) {
-            // Yumuşak yay: hedefe yaklaşırken yavaşlar, zıplamaz.
+            // Yumuşak yay: scrollSpeed kaydırma tepki hızını ölçekler.
+            val stiffness = (90f * scrollSpeed).coerceIn(30f, 360f)
             listState.animateScrollBy(
                 value = delta,
-                animationSpec = spring(dampingRatio = 1f, stiffness = 90f)
+                animationSpec = spring(dampingRatio = 1f, stiffness = stiffness)
             )
         }
     }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val half = maxHeight / 2f
+        val half = if (synced) maxHeight / 2f else 64.dp
         val fadeTop = minOf(130.dp, maxHeight / 4)
         val fadeBottom = minOf(160.dp, maxHeight / 4)
 
@@ -172,17 +180,20 @@ internal fun MetrolistLyrics(
                 ) { index, line ->
                     MetrolistLyricLine(
                         line = line,
-                        isActive = index == activeIndex.coerceIn(lines.indices),
-                        distance = abs(index - activeIndex),
+                        isActive = synced && index == activeIndex.coerceIn(lines.indices),
+                        distance = if (synced) abs(index - activeIndex) else 0,
+                        synced = synced,
                         positionProvider = positionProvider,
+                        clickToSeek = clickToSeek && synced,
+                        glowEnabled = glowEnabled,
                         onClick = {
                             autoScroll = true
                             onSeek(line.timestampMs)
                         },
-                        onLongClick = { onLongPress(line) },
+                        onLongClick = { onLongPress(index, line) },
                         textSizeSp = textSizeSp,
                         lineSpacing = lineSpacing,
-                        progressiveBlur = progressiveBlur,
+                        progressiveBlur = progressiveBlur && synced,
                         showTranslation = showTranslation,
                         showRomanization = showRomanization,
                         modifier = Modifier.padding(bottom = 16.dp)
@@ -192,7 +203,7 @@ internal fun MetrolistLyrics(
         }
 
         AnimatedVisibility(
-            visible = !autoScroll,
+            visible = synced && !autoScroll,
             enter = fadeIn() + slideInVertically { it },
             exit = fadeOut() + slideOutVertically { it },
             modifier = Modifier
@@ -289,7 +300,10 @@ private fun MetrolistLyricLine(
     line: SyncedLyricsLine,
     isActive: Boolean,
     distance: Int,
+    synced: Boolean,
     positionProvider: () -> Long,
+    clickToSeek: Boolean,
+    glowEnabled: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     textSizeSp: Float,
@@ -300,14 +314,19 @@ private fun MetrolistLyricLine(
     modifier: Modifier = Modifier
 ) {
     // Metrolist: etkin satır %100 beyaz, diğerleri %35 beyaz.
-    val targetAlpha = if (isActive) 1f else 0.35f
+    // Zaman damgasız (unsynced) sözlerde tüm satırlar okunaklı kalır.
+    val targetAlpha = when {
+        !synced -> 0.88f
+        isActive -> 1f
+        else -> 0.35f
+    }
     val alpha by animateFloatAsState(
         targetValue = targetAlpha,
         animationSpec = tween(durationMillis = 650),
         label = "lyrics_line_alpha"
     )
     // Metrolist: uzaklığa göre küçülen satırlar.
-    val targetScale = if (isActive) {
+    val targetScale = if (!synced || isActive) {
         1f
     } else {
         when (distance) {
@@ -332,7 +351,21 @@ private fun MetrolistLyricLine(
     } else {
         0.dp
     }
-    val textStyle = remember(textSizeSp, lineSpacing) {
+    val primary = MaterialTheme.colorScheme.primary
+    val textStyle = remember(textSizeSp, lineSpacing, isActive, glowEnabled, primary) {
+        val shadow = if (isActive && glowEnabled) {
+            Shadow(
+                color = primary.copy(alpha = 0.62f),
+                offset = androidx.compose.ui.geometry.Offset.Zero,
+                blurRadius = 22f
+            )
+        } else {
+            Shadow(
+                color = Color.Black.copy(alpha = 0.35f),
+                offset = androidx.compose.ui.geometry.Offset(0f, 2f),
+                blurRadius = 8f
+            )
+        }
         TextStyle(
             fontSize = textSizeSp.sp,
             fontWeight = FontWeight.Bold,
@@ -340,11 +373,7 @@ private fun MetrolistLyricLine(
             letterSpacing = (-0.5).sp,
             textAlign = TextAlign.Center,
             fontFeatureSettings = "liga 0",
-            shadow = Shadow(
-                color = Color.Black.copy(alpha = 0.35f),
-                offset = androidx.compose.ui.geometry.Offset(0f, 2f),
-                blurRadius = 8f
-            ),
+            shadow = shadow,
             lineHeightStyle = LineHeightStyle(
                 alignment = LineHeightStyle.Alignment.Center,
                 trim = LineHeightStyle.Trim.Both
@@ -364,7 +393,7 @@ private fun MetrolistLyricLine(
             .combinedClickable(
                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                 indication = null,
-                onClick = onClick,
+                onClick = { if (clickToSeek) onClick() },
                 onLongClick = onLongClick
             )
             .padding(horizontal = 8.dp),

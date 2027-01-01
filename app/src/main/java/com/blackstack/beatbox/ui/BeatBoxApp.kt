@@ -262,6 +262,12 @@ fun BeatBoxApp(
     }
     player.uiActionPlayNext = playNext; player.uiActionPlayPrev = playPrev; player.uiActionPlayPause = togglePlayPause
 
+    // Aktivite arka plandan silinse bile servisin sonraki/önceki parçayı seçebilmesi için kuyruğu eşitle.
+    LaunchedEffect(currentPlaylist, allAudioList, isShuffle, repeatMode) {
+        val listToUse = if (currentPlaylist.isNotEmpty()) currentPlaylist else allAudioList
+        player.syncPlaybackQueue(listToUse, isShuffle, repeatMode)
+    }
+
     BackHandler(overlays.hasFullScreenOverlay) { overlays.closeTopmost() }
 
     // Menü ve ekran geçişlerinde kısa titreşim. Tek noktadan dinlenir:

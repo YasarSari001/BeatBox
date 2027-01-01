@@ -114,7 +114,8 @@ fun BeatBoxOverlays(
                 onOpenFolderDialog = { overlays.showFolder = true },
                 onOpenWrappedDialog = { overlays.showWrapped = true },
                 onOpenHistoryDialog = { overlays.showHistory = true },
-                onClose = { overlays.showSettings = false }
+                onClose = { overlays.showSettings = false },
+                allSongs = allAudioList
             )
         }
 

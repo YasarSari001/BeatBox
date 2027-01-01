@@ -7,6 +7,8 @@ import android.content.SharedPreferences
 import android.widget.Toast
 import java.util.Locale
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -30,9 +32,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.FullscreenExit
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -74,10 +81,13 @@ import androidx.compose.ui.unit.sp
 import com.blackstack.beatbox.ui.theme.AuroraBlack
 import com.blackstack.beatbox.AudioFile
 import com.blackstack.beatbox.auth.findActivity
+import com.blackstack.beatbox.lyrics.IntroSilenceEstimator
+import com.blackstack.beatbox.lyrics.LrcSerializer
 import com.blackstack.beatbox.lyrics.LyricsPreferences
 import com.blackstack.beatbox.lyrics.LyricsState
 import com.blackstack.beatbox.lyrics.LyricsViewModel
 import com.blackstack.beatbox.lyrics.SyncedLyricsLine
+import com.blackstack.beatbox.playback.WaveformExtractor
 import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.ui.player.PlayerBackdrop
 import com.blackstack.beatbox.ui.player.PlayerBottomBar
@@ -123,7 +133,9 @@ fun LyricsScreen(
     /** Dalga formu çubuğunu canlı genlikle besler; verilmezse boş veri kullanılır. */
     visualizerState: VisualizerState? = null,
     /** Sıra düğmesi: verilirse sıra listesini açar. */
-    onOpenQueue: (() -> Unit)? = null
+    onOpenQueue: (() -> Unit)? = null,
+    /** Uyku zamanlayıcısı: verilirse alt çubukta görünür. */
+    onOpenSleepTimer: (() -> Unit)? = null
 ) {
     val fallbackVisualizer = remember { VisualizerState() }
     val vizState = visualizerState ?: fallbackVisualizer
@@ -150,12 +162,17 @@ fun LyricsScreen(
     var showOptions by remember { mutableStateOf(false) }
     var showShareCard by remember { mutableStateOf(false) }
     var showLineSearch by remember { mutableStateOf(false) }
+    var showVersionPicker by remember { mutableStateOf(false) }
+    var showTapToSync by remember { mutableStateOf(false) }
+    var silenceHintDismissed by remember(audio.id) { mutableStateOf(false) }
+    var suggestedIntroOffsetMs by remember(audio.id) { mutableStateOf(0L) }
     var fullScreen by remember { mutableStateOf(initialFullScreen || lyricsPrefs.fullScreen) }
     var syncOffsetMs by remember(audio.id) {
         mutableStateOf(LyricsPreferences.loadSyncOffset(prefs, audio.id))
     }
-    // Uzun basılan satır için işlem sayfası.
-    var lineAction by remember { mutableStateOf<SyncedLyricsLine?>(null) }
+    // Uzun basılan satır için işlem sayfası (indeks ve satır birlikte tutulur;
+    // aynı zaman damgalı satırlarda doğru paylaşım kartı satırı açılır).
+    var lineAction by remember { mutableStateOf<Pair<Int, SyncedLyricsLine>?>(null) }
     // Paylaşım kartının açılacağı satır; null ise aktif satır kullanılır.
     var shareCardLineIndex by remember { mutableStateOf<Int?>(null) }
 
@@ -163,6 +180,43 @@ fun LyricsScreen(
     val baseLyrics = (lyricsState as? LyricsState.Success)?.lyrics
     val displayLyrics = remember(baseLyrics, syncOffsetMs) {
         baseLyrics?.let { shiftLyrics(it, syncOffsetMs) }
+    }
+    val isSyncedLyrics = remember(displayLyrics) {
+        displayLyrics?.lines?.let { lines ->
+            lines.size <= 1 || lines.any { it.timestampMs > 0L }
+        } ?: true
+    }
+    LaunchedEffect(audio.id, audio.uri, durationMs) {
+        val env = WaveformExtractor.load(ctx, audio.id, audio.uri, durationMs)
+        suggestedIntroOffsetMs = if (env != null) {
+            IntroSilenceEstimator.estimateLeadingSilenceMs(env, durationMs)
+        } else 0L
+    }
+    val lrcExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        if (uri != null) {
+            val base = (lyricsState as? LyricsState.Success)?.lyrics
+            val lrc = base?.let {
+                LrcSerializer.serialize(
+                    lines = it.lines.map { line -> line.timestampMs to line.text },
+                    offsetMs = syncOffsetMs,
+                    title = audio.title,
+                    artist = audio.artist,
+                    album = audio.albumName,
+                )
+            }.orEmpty()
+            val ok = lrc.isNotBlank() && runCatching {
+                ctx.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(lrc.toByteArray(Charsets.UTF_8))
+                } != null
+            }.getOrDefault(false)
+            Toast.makeText(
+                ctx,
+                strings.get(if (ok) "lyrics_export_saved" else "lyrics_export_failed"),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
     }
     // Kaydırılmış listeye göre aktif satır indeksi.
     val displayLineIndex = remember(displayLyrics, currentPositionMs, currentLineIndex) {
@@ -254,13 +308,17 @@ fun LyricsScreen(
                                     positionProvider = { positionState.value },
                                     strings = strings,
                                     onSeek = { ms -> seekTo(ms) },
-                                    onLongPress = { line -> lineAction = line },
+                                    onLongPress = { idx, line -> lineAction = idx to line },
                                     modifier = Modifier.fillMaxSize(),
                                     textSizeSp = lyricsPrefs.textSizeSp,
                                     lineSpacing = lyricsPrefs.lineSpacing,
                                     progressiveBlur = lyricsPrefs.progressiveBlur,
                                     showTranslation = lyricsPrefs.showTranslation,
-                                    showRomanization = lyricsPrefs.showRomanization
+                                    showRomanization = lyricsPrefs.showRomanization,
+                                    glowEnabled = lyricsPrefs.glowEnabled,
+                                    clickToSeek = lyricsPrefs.clickToSeek,
+                                    scrollSpeed = lyricsPrefs.scrollSpeed,
+                                    synced = isSyncedLyrics
                                 )
                             }
                         }
@@ -330,12 +388,12 @@ fun LyricsScreen(
                         isShuffle = isShuffle,
                         repeatMode = repeatMode,
                         isLyricsActive = true,
-                        isSleepTimerAvailable = false,
+                        isSleepTimerAvailable = onOpenSleepTimer != null,
                         strings = strings,
                         onQueue = {
                             if (onOpenQueue != null) onOpenQueue() else showOptions = true
                         },
-                        onSleepTimer = {},
+                        onSleepTimer = { onOpenSleepTimer?.invoke() },
                         onShuffle = { onShuffle?.invoke() },
                         onLyrics = {
                             fullScreen = true
@@ -347,13 +405,21 @@ fun LyricsScreen(
 
                     Spacer(Modifier.height(10.dp))
                 } else {
-                    // Tam ekran söz modundan çıkış düğmesi.
-                    Box(
+                    // Tam ekran söz modunda hızlı oynat/duraklat ve çıkış düğmesi.
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 10.dp),
-                        contentAlignment = Alignment.CenterEnd
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
+                        if (onPlayPause != null) {
+                            PlayerSquareButton(
+                                icon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = if (isPlaying) strings.get("pause") else strings.get("play"),
+                                onClick = { onPlayPause.invoke() }
+                            )
+                        }
                         PlayerSquareButton(
                             icon = Icons.Rounded.FullscreenExit,
                             contentDescription = strings.get("lyrics_fullscreen_exit"),
@@ -366,15 +432,91 @@ fun LyricsScreen(
                 }
             }
 
-            // Normal modda sağ üstte kapat düğmesi. Column'dan sonra çizilir;
-            // böylece söz listesi dokunuşu engellemez.
+            // Normal modda üst çubuk: solda kaynak/senkron rozeti, sağda arama ve kapat.
+            // Column'dan sonra çizilir; böylece söz listesi dokunuşu engellemez.
             if (!fullScreen) {
-                Box(
+                Row(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
                         .statusBarsPadding()
-                        .padding(top = 8.dp, end = 18.dp)
+                        .padding(top = 8.dp, start = 18.dp, end = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val sourceLabel = displayLyrics?.metadata?.source?.takeIf { it.isNotBlank() }
+                    if (sourceLabel != null) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color.Black.copy(alpha = 0.38f))
+                                .clickable { showOptions = true }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = sourceLabel,
+                                color = Color.White.copy(alpha = 0.78f),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    if (syncOffsetMs != 0L && isSyncedLyrics) {
+                        Spacer(Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(primaryColor.copy(alpha = 0.25f))
+                                .clickable { showOptions = true }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = String.format(Locale.US, "%+.2fs", syncOffsetMs / 1000f),
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    } else if (!silenceHintDismissed && isSyncedLyrics && suggestedIntroOffsetMs >= 800L &&
+                        (baseLyrics?.lines?.firstOrNull()?.timestampMs ?: Long.MAX_VALUE) < 500L
+                    ) {
+                        Spacer(Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(primaryColor.copy(alpha = 0.28f))
+                                .clickable {
+                                    syncOffsetMs = suggestedIntroOffsetMs
+                                    LyricsPreferences.saveSyncOffset(prefs, audio.id, suggestedIntroOffsetMs)
+                                    silenceHintDismissed = true
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = strings.get("lyrics_intro_hint")
+                                    .replace("%s", String.format(Locale.US, "%.1f", suggestedIntroOffsetMs / 1000f)),
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (!displayLyrics?.lines.isNullOrEmpty()) {
+                        PlayerSquareButton(
+                            icon = Icons.Rounded.Search,
+                            contentDescription = strings.get("lyrics_search_in"),
+                            onClick = { showLineSearch = true },
+                            size = 40.dp,
+                            iconSize = 20.dp,
+                            radius = 14.dp,
+                            containerColor = Color.Black.copy(alpha = 0.35f)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
                     PlayerSquareButton(
                         icon = Icons.Rounded.Close,
                         contentDescription = strings.get("close"),
@@ -434,6 +576,19 @@ fun LyricsScreen(
                 showOptions = false
                 showLineSearch = true
             },
+            onPickVersion = {
+                showOptions = false
+                showVersionPicker = true
+            },
+            onTapToSync = {
+                showOptions = false
+                showTapToSync = true
+            },
+            onExportLrc = {
+                showOptions = false
+                val safeName = audio.title.replace(Regex("""[\\/:*?"<>|]"""), "_").ifBlank { "lyrics" }
+                lrcExportLauncher.launch("$safeName.lrc")
+            },
             syncOffsetMs = syncOffsetMs,
             onSyncOffsetChange = { value ->
                 syncOffsetMs = value
@@ -449,7 +604,7 @@ fun LyricsScreen(
     }
 
     // Uzun basılan satıra dokununca çıkan işlem sayfası.
-    lineAction?.let { line ->
+    lineAction?.let { (lineIdx, line) ->
         val artistLabel = audio.artist.takeIf { it.isNotBlank() && it != "<unknown>" }
             ?: strings.get("unknown_artist")
         LyricsLineActionSheet(
@@ -473,13 +628,39 @@ fun LyricsScreen(
                 lineAction = null
             },
             onShareCard = {
-                shareCardLineIndex = displayLyrics?.lines
-                    ?.indexOfFirst { it.timestampMs == line.timestampMs }
-                    ?.takeIf { it >= 0 }
+                shareCardLineIndex = lineIdx
                 lineAction = null
                 showShareCard = true
             },
             onDismiss = { lineAction = null }
+        )
+    }
+
+    if (showVersionPicker) {
+        LyricsCandidatesDialog(
+            audio = audio,
+            viewModel = viewModel,
+            strings = strings,
+            onSelect = { candidate ->
+                showVersionPicker = false
+                viewModel.applyCandidate(audio, candidate)
+            },
+            onDismiss = { showVersionPicker = false }
+        )
+    }
+
+    if (showTapToSync) {
+        TapToSyncDialog(
+            initialLines = baseLyrics?.lines.orEmpty(),
+            positionProvider = { positionState.value },
+            strings = strings,
+            onSave = { stamped ->
+                viewModel.saveManualSyncedLyrics(audio, stamped, source = "manual")
+                syncOffsetMs = 0L
+                LyricsPreferences.saveSyncOffset(prefs, audio.id, 0L)
+                Toast.makeText(ctx, strings.get("lyrics_tap_sync_saved"), Toast.LENGTH_SHORT).show()
+            },
+            onDismiss = { showTapToSync = false }
         )
     }
 
@@ -701,6 +882,9 @@ private fun LyricsOptionsSheet(
     onCopy: () -> Unit,
     onShareCard: () -> Unit,
     onSearchLines: () -> Unit,
+    onPickVersion: () -> Unit,
+    onTapToSync: () -> Unit,
+    onExportLrc: () -> Unit,
     syncOffsetMs: Long,
     onSyncOffsetChange: (Long) -> Unit,
     fullScreen: Boolean,
@@ -931,30 +1115,44 @@ private fun LyricsOptionsSheet(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 OutlinedButton(
                     onClick = { onSyncOffsetChange(syncOffsetMs - SYNC_OFFSET_STEP_MS) },
-                    contentPadding = PaddingValues(horizontal = 10.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("-0,25", fontSize = 12.sp, maxLines = 1)
+                    Text("-0,25", fontSize = 11.sp, maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = { onSyncOffsetChange(syncOffsetMs - 100L) },
+                    contentPadding = PaddingValues(horizontal = 6.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("-0,10", fontSize = 11.sp, maxLines = 1)
                 }
                 Text(
                     text = strings.get("lyrics_sync_value")
                         .replace("%s", String.format(java.util.Locale.US, "%+.2f", syncOffsetMs / 1000f)),
                     color = Color.White,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1.4f)
+                    modifier = Modifier.weight(1.3f)
                 )
                 OutlinedButton(
-                    onClick = { onSyncOffsetChange(syncOffsetMs + SYNC_OFFSET_STEP_MS) },
-                    contentPadding = PaddingValues(horizontal = 10.dp),
+                    onClick = { onSyncOffsetChange(syncOffsetMs + 100L) },
+                    contentPadding = PaddingValues(horizontal = 6.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("+0,25", fontSize = 12.sp, maxLines = 1)
+                    Text("+0,10", fontSize = 11.sp, maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = { onSyncOffsetChange(syncOffsetMs + SYNC_OFFSET_STEP_MS) },
+                    contentPadding = PaddingValues(horizontal = 6.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("+0,25", fontSize = 11.sp, maxLines = 1)
                 }
             }
             if (syncOffsetMs != 0L) {
@@ -1038,6 +1236,49 @@ private fun LyricsOptionsSheet(
                     Spacer(Modifier.width(6.dp))
                     Text(strings.get("lyrics_search_in"), fontSize = 12.sp, maxLines = 1)
                 }
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onPickVersion,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.LibraryMusic,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(strings.get("lyrics_pick_version"), fontSize = 11.sp, maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = onTapToSync,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.TouchApp,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(strings.get("lyrics_tap_sync"), fontSize = 11.sp, maxLines = 1)
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            OutlinedButton(
+                onClick = onExportLrc,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.SaveAlt,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(strings.get("lyrics_export_lrc"), fontSize = 12.sp, maxLines = 1)
             }
         }
     }

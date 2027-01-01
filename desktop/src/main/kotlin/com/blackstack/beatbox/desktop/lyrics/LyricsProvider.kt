@@ -110,6 +110,98 @@ object LyricsProvider {
         }
 
     /**
+     * Çoklu sürüm seçici için LRCLIB adaylarını süre farkına göre sıralı döndürür.
+     */
+    suspend fun searchCandidates(request: LyricsRequest): List<com.blackstack.beatbox.lyrics.LyricsCandidateItem> =
+        withContext(Dispatchers.IO) {
+            val query = com.blackstack.beatbox.metadata.SongMetadataCoreMatcher
+                .buildCleanQuery(request.title, request.artist)
+            if (query.isBlank()) return@withContext emptyList()
+            val body = runCatching {
+                get("https://lrclib.net/api/search?q=${encode(query)}")
+            }.getOrNull() ?: return@withContext emptyList()
+            parseLrclibCandidateList(body, request.durationSeconds)
+        }
+
+    /** Seçilen adayı disk önbelleğine kaydeder ve çözümlenmiş sözleri döndürür. */
+    fun saveCandidate(
+        request: LyricsRequest,
+        candidate: com.blackstack.beatbox.lyrics.LyricsCandidateItem,
+    ): SyncedLyrics? {
+        val raw = candidate.rawContent
+        if (raw.isBlank()) return null
+        val songKey = request.songKey()
+        LyricsCache.put(CachedLyrics(songKey, raw, candidate.source, System.currentTimeMillis()))
+        return fromText(raw, candidate.source)
+    }
+
+    /** LRCLIB JSON dizisini aday listesine dönüştürür (regex kullanmaz). */
+    internal fun parseLrclibCandidateList(
+        json: String,
+        targetDurationSeconds: Double,
+    ): List<com.blackstack.beatbox.lyrics.LyricsCandidateItem> {
+        val objects = splitTopLevelObjects(json)
+        val out = mutableListOf<com.blackstack.beatbox.lyrics.LyricsCandidateItem>()
+        objects.forEachIndexed { idx, obj ->
+            val syncedText = jsonStrings(obj, "syncedLyrics").firstOrNull()?.takeIf { it.isNotBlank() }
+            val plainText = jsonStrings(obj, "plainLyrics").firstOrNull()?.takeIf { it.isNotBlank() }
+            val raw = syncedText ?: plainText ?: return@forEachIndexed
+            val title = jsonStrings(obj, "trackName").firstOrNull().orEmpty()
+            val artist = jsonStrings(obj, "artistName").firstOrNull().orEmpty()
+            val album = jsonStrings(obj, "albumName").firstOrNull()?.takeIf { it.isNotBlank() }
+            val duration = Regex(""""duration"\s*:\s*(-?\d+(?:\.\d+)?)""").find(obj)
+                ?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
+            out += com.blackstack.beatbox.lyrics.LyricsCandidateItem(
+                id = "desktop_lrclib_$idx",
+                title = title,
+                artist = artist,
+                album = album,
+                durationSeconds = duration,
+                synced = syncedText != null,
+                source = "LRCLIB",
+                rawContent = raw,
+            )
+        }
+        return out.sortedWith(
+            compareByDescending<com.blackstack.beatbox.lyrics.LyricsCandidateItem> { it.synced }
+                .thenBy {
+                    if (targetDurationSeconds > 0.0 && it.durationSeconds > 0.0) {
+                        kotlin.math.abs(it.durationSeconds - targetDurationSeconds)
+                    } else Double.MAX_VALUE / 2.0
+                }
+        ).take(20)
+    }
+
+    private fun splitTopLevelObjects(json: String): List<String> {
+        val result = mutableListOf<String>()
+        var depth = 0
+        var start = -1
+        var inString = false
+        var escape = false
+        for (i in json.indices) {
+            val c = json[i]
+            if (escape) { escape = false; continue }
+            if (c == '\\' && inString) { escape = true; continue }
+            if (c == '"') { inString = !inString; continue }
+            if (inString) continue
+            when (c) {
+                '{' -> {
+                    if (depth == 0) start = i
+                    depth++
+                }
+                '}' -> {
+                    depth--
+                    if (depth == 0 && start >= 0) {
+                        result += json.substring(start, i + 1)
+                        start = -1
+                    }
+                }
+            }
+        }
+        return result
+    }
+
+    /**
      * Ham metni senkronize ya da düz söze çevirir.
      */
     fun fromText(raw: String, source: String): SyncedLyrics? =

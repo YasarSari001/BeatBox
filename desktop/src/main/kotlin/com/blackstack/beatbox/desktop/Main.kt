@@ -1033,7 +1033,7 @@ private fun BeatBoxDesktop(
             val left = until - System.currentTimeMillis()
             if (left <= 0) break
             sleepRemaining = left
-            delay(500)
+            delay(1_000)
         }
         engine.pause()
         isPlaying = false

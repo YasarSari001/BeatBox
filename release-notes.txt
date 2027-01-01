@@ -1,10 +1,9 @@
-BeatBox 3.9.52
-• Uzun JSON alanlarında masaüstü açılışını çökertebilen regex StackOverflowError hatası düzeltildi (DesktopUpdate, ListeningHistory, ConnectProtocol)
-• Masaüstünde BeatBox Connect yerel ağ sunucusu ve ayarlar bölümü eklendi (aç/kapat, adres/port, PIN yenileme)
-• Masaüstünde yedek dışa ve içe aktarma desteği eklendi (beatbox-yedek.json)
-• Masaüstünde "Özel" ekolayzer (düşük, orta, tiz -10..+10 dB) ve sarsınca karıştır (pencere sürükleme hareketi) desteği eklendi
-• Masaüstü kuyruk sayfasına M3U çalma listesi içe ve dışa aktarma eklendi
-• Masaüstü ses odağı yönetimi eklendi; ortak ReplayGain çarpanı paylaşılan çekirdek modüle bağlandı
-• Masaüstü güncelleyiciye SHA-256 doğrulaması ve güvenli başlatıcı argümanları eklendi
-• Fotoğraf ve video görüntüleyicilerdeki sabit Türkçe metinler ve yeni ayar metinleri yerelleştirildi, AutoMirrored simgeler kullanıldı
-• Masaüstü ses odağı, yedekleme, Connect sunucusu, sarsma algılayıcı, güncelleyici ve çeviri için yeni birim testleri eklendi
+BeatBox 3.9.53
+• Arka plandan (son uygulamalardan) silinince bile çalmaya devam etme düzeltildi: başlatılmış ön plan servisi, WAKE_LOCK, stopWithTask="false", isPreparing koruması ve aktivite kapansa da sonraki/önceki parçayı sürdüren yedek kuyruk eklendi
+• Pil, CPU ve bellek optimizasyonları yapıldı: Visualizer yalnızca uygulama öndeyken ve çalarken açık, çift tamponlu tahsissiz dalga biçimi, uyarlanabilir crossfade izleme, olay güdümlü istatistik sayacı, ivmeölçer yalnızca öndeyken aktif ve 6 saatlik otomatik güncelleme kontrol aralığı
+• Şarkı sözleri ve tam ekran oynatıcı iyileştirildi: parlama, dokununca atlama ve kaydırma hızı ayarları bağlandı; aynı zaman damgalı satır seçimi, zaman damgasız söz görünümü, üst kaynak/arama/senkron rozetleri, tam ekran oynat/duraklat düğmesi ve uyku zamanlayıcısı rozeti eklendi
+• Tam ekran oynatıcıda paylaşım kartı artık aktif söz satırından açılıyor; araç paneli fiziksel ses tuşlarını canlı izliyor, dalga biçiminde A–B döngü işaretleri çiziliyor, sıra listesi aktif parçaya kayıyor ve şarkı bilgisi penceresi albüm adını gösteriyor
+• Şarkı sözleri senkronizasyonu güçlendirildi: çoklu sürüm seçici (Android ve masaüstü), canlı "Vurarak eşitle" (Tap-to-Sync) modu, [offset] başlığıyla .lrc dışa aktarma, ±0.10 sn ince ayar, giriş sessizliği önerisi ve masaüstü↔Android senkron kayması yedek eşitlemesi eklendi
+• Şarkı bilgisi otomatik tamamlama geliştirildi: dosya adı/etiket temizleyici ve eşleştirici :core modülünde birleştirildi; yıl, tür, parça no, albüm sanatçısı ve ISRC alanları eklendi
+• Masaüstü etiket düzenleyicisine "Bilgileri internetten doldur", Android Ayarlar → Kütüphane ekranına güven puanlı önizlemeli "Eksik bilgileri tamamla" aracı eklendi
+• 22 yeni arayüz metni 12 dile eklendi; çekirdek ve masaüstü birim testleri genişletildi

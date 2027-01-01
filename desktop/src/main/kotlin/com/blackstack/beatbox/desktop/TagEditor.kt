@@ -20,6 +20,8 @@ data class EditableTags(
     val genre: String = "",
     val year: String = "",
     val trackNumber: String = "",
+    val albumArtist: String = "",
+    val isrc: String = "",
 )
 
 /**
@@ -60,6 +62,8 @@ object TagEditor {
             genre = tag.readField(FieldKey.GENRE),
             year = tag.readField(FieldKey.YEAR),
             trackNumber = tag.readField(FieldKey.TRACK),
+            albumArtist = tag.readField(FieldKey.ALBUM_ARTIST),
+            isrc = tag.readField(FieldKey.ISRC),
         )
     }.getOrNull()
 
@@ -73,6 +77,8 @@ object TagEditor {
         tag.writeField(tags.genre, FieldKey.GENRE)
         tag.writeField(tags.year, FieldKey.YEAR)
         tag.writeField(tags.trackNumber, FieldKey.TRACK)
+        if (tags.albumArtist.isNotBlank()) tag.writeField(tags.albumArtist, FieldKey.ALBUM_ARTIST)
+        if (tags.isrc.isNotBlank()) tag.writeField(tags.isrc, FieldKey.ISRC)
         audio.commit()
         Unit
     }

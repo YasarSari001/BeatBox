@@ -68,6 +68,94 @@ object SongMetadataRepository {
             .joinToString("") { "%02x".format(it.toInt() and 0xFF) }
     }
 
+    /** Toplu bilgi tamamlama önizleme satırı. */
+    data class MetadataProposal(
+        val audio: AudioFile,
+        val candidate: SongMetadataCandidate,
+        val confidencePercent: Int,
+        val fillsArtist: Boolean,
+        val fillsAlbum: Boolean,
+        val fillsArtwork: Boolean,
+    )
+
+    /** Eksik sanatçı, albüm veya kapak bilgisi olan şarkıları bulur. */
+    fun findMissingTargets(songs: List<AudioFile>): List<AudioFile> = songs.filter { song ->
+        SongMetadataMatcher.isUnknownArtist(song.artist) ||
+            SongMetadataMatcher.isMissingAlbum(song.albumName) ||
+            song.artworkPath.isNullOrBlank()
+    }
+
+    /**
+     * Toplu önizleme için adayları tarar; hiçbir veriyi otomatik değiştirmez.
+     */
+    suspend fun scanCandidates(
+        context: Context,
+        songs: List<AudioFile>,
+        maxItems: Int = 40,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): List<MetadataProposal> = withContext(Dispatchers.IO) {
+        val targets = findMissingTargets(songs).take(maxItems)
+        if (targets.isEmpty()) return@withContext emptyList()
+        val proposals = mutableListOf<MetadataProposal>()
+        targets.forEachIndexed { index, song ->
+            val knownArtist = song.artist.takeUnless { SongMetadataMatcher.isUnknownArtist(it) }
+            val candidates = SongMetadataProvider.search(song.title, knownArtist).getOrDefault(emptyList())
+            val best = SongMetadataMatcher.pickBest(
+                queryTitle = song.title,
+                queryArtist = knownArtist,
+                queryDurationMs = song.duration,
+                candidates = candidates,
+            )
+            if (best != null) {
+                val fillsArtist = SongMetadataMatcher.isUnknownArtist(song.artist) && best.artist.isNotBlank()
+                val fillsAlbum = SongMetadataMatcher.isMissingAlbum(song.albumName) && !best.album.isNullOrBlank()
+                val fillsArtwork = song.artworkPath.isNullOrBlank() && !best.artworkUrl.isNullOrBlank()
+                if (fillsArtist || fillsAlbum || fillsArtwork) {
+                    val conf = (SongMetadataMatcher.score(song.title, knownArtist, song.duration, best) * 100.0)
+                        .toInt()
+                        .coerceIn(0, 100)
+                    proposals += MetadataProposal(
+                        audio = song,
+                        candidate = best,
+                        confidencePercent = conf,
+                        fillsArtist = fillsArtist,
+                        fillsAlbum = fillsAlbum,
+                        fillsArtwork = fillsArtwork,
+                    )
+                }
+            }
+            withContext(Dispatchers.Main) { onProgress(index + 1, targets.size) }
+            delay(100)
+        }
+        proposals
+    }
+
+    /** Kullanıcı tarafından onaylanan öneriyi önbelleğe yazar ve kapağı indirir. */
+    suspend fun applyProposal(context: Context, proposal: MetadataProposal): String? =
+        withContext(Dispatchers.IO) {
+            val prefs = preferences(context)
+            val key = cacheKey(proposal.audio)
+            val match = proposal.candidate
+            prefs.edit {
+                if (proposal.fillsArtist) putString("artist_$key", match.artist)
+                if (proposal.fillsAlbum && !match.album.isNullOrBlank()) putString("album_$key", match.album)
+                match.year?.takeIf { it.isNotBlank() }?.let { putString("year_$key", it) }
+                match.genre?.takeIf { it.isNotBlank() }?.let { putString("genre_$key", it) }
+                match.isrc?.takeIf { it.isNotBlank() }?.let { putString("isrc_$key", it) }
+                remove("artist_miss_$key")
+                remove("art_miss_$key")
+            }
+            val artworkPath = if (proposal.fillsArtwork && !match.artworkUrl.isNullOrBlank()) {
+                SongMetadataProvider.downloadArtwork(context, match.artworkUrl!!, key)?.also { path ->
+                    prefs.edit { putString("art_$key", path) }
+                    withContext(Dispatchers.Main) { resolvedArtwork[proposal.audio.id] = path }
+                }
+            } else {
+                proposal.audio.artworkPath
+            }
+            artworkPath
+        }
+
     /**
      * Daha önce çözülen sanatçı ve kapakları listedeki şarkılara uygular.
      * Ana iş parçacığından çağrılmalıdır.

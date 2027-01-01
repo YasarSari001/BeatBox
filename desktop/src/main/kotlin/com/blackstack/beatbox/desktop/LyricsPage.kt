@@ -1,8 +1,10 @@
 package com.blackstack.beatbox.desktop
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,33 +21,60 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SaveAlt
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.blackstack.beatbox.lyrics.LrcSerializer
+import com.blackstack.beatbox.lyrics.LyricsCandidateItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.awt.Toolkit
+import java.awt.datatransfer.StringSelection
+import java.io.File
+import java.security.MessageDigest
+import java.util.Locale
+import java.util.prefs.Preferences
+import javax.swing.JFileChooser
+import javax.swing.filechooser.FileNameExtensionFilter
 import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.desktop.lyrics.LyricsProvider
 import com.blackstack.beatbox.desktop.lyrics.LyricsRequest
@@ -69,12 +98,40 @@ fun LyricsPage(
     onSeek: (Double) -> Unit,
 ) {
     val accent = MaterialTheme.colorScheme.primary
+    val prefs = remember { Preferences.userNodeForPackage(LyricsProvider::class.java) }
+    val offsetKey = remember(track?.file) {
+        track?.file?.absolutePath?.let { path ->
+            val sha = MessageDigest.getInstance("SHA-1").digest(path.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }.take(16)
+            "lyrics_sync_offset_$sha"
+        }
+    }
     var refreshToken by remember { mutableStateOf(0) }
     var state by remember(track?.file) {
         mutableStateOf<LyricsState>(if (track == null) LyricsState.Idle else LyricsState.Loading)
     }
-    var offsetMs by remember(track?.file) { mutableStateOf(0L) }
+    var offsetMs by remember(track?.file) {
+        mutableStateOf(offsetKey?.let { prefs.getLong(it, 0L) } ?: 0L)
+    }
+    fun updateOffset(next: Long) {
+        offsetMs = next
+        offsetKey?.let {
+            if (next == 0L) prefs.remove(it) else prefs.putLong(it, next)
+        }
+    }
     var shareOpen by remember(track?.file) { mutableStateOf(false) }
+    var versionPickerOpen by remember(track?.file) { mutableStateOf(false) }
+    var searchOpen by remember(track?.file) { mutableStateOf(false) }
+    var searchQuery by remember(track?.file) { mutableStateOf("") }
+    var statusNotice by remember(track?.file) { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(statusNotice) {
+        if (statusNotice != null) {
+            kotlinx.coroutines.delay(1_800)
+            statusNotice = null
+        }
+    }
 
     LaunchedEffect(track?.file, refreshToken) {
         val current = track ?: return@LaunchedEffect
@@ -124,18 +181,93 @@ fun LyricsPage(
             val lyrics = (state as? LyricsState.Success)?.lyrics
             if (lyrics != null) {
                 if (lyrics.synced) {
-                    OffsetButton("−0.5s") { offsetMs -= 500 }
+                    OffsetButton("−0.5") { updateOffset(offsetMs - 500) }
+                    Spacer(Modifier.width(4.dp))
+                    OffsetButton("−0.1") { updateOffset(offsetMs - 100) }
                     Text(
                         text = offsetLabel(offsetMs),
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 8.dp),
+                        fontWeight = if (offsetMs != 0L) FontWeight.Bold else FontWeight.Normal,
+                        color = if (offsetMs != 0L) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .clickable(enabled = offsetMs != 0L) { updateOffset(0L) }
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
                     )
-                    OffsetButton("+0.5s") { offsetMs += 500 }
-                    Spacer(Modifier.width(10.dp))
+                    OffsetButton("+0.1") { updateOffset(offsetMs + 100) }
+                    Spacer(Modifier.width(4.dp))
+                    OffsetButton("+0.5") { updateOffset(offsetMs + 500) }
+                    Spacer(Modifier.width(8.dp))
                 }
                 SourceChip(lyrics.metadata.source ?: strings.dt("lyrics_source"))
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(4.dp))
+                IconButton(onClick = { versionPickerOpen = true }, enabled = track != null) {
+                    Icon(
+                        Icons.Rounded.LibraryMusic,
+                        contentDescription = strings.get("lyrics_pick_version"),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = {
+                    searchOpen = !searchOpen
+                    if (!searchOpen) searchQuery = ""
+                }) {
+                    Icon(
+                        imageVector = if (searchOpen) Icons.Rounded.Close else Icons.Rounded.Search,
+                        contentDescription = strings.get("lyrics_search_in"),
+                        tint = if (searchOpen) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = {
+                    val currentTrack = track ?: return@IconButton
+                    val lrc = LrcSerializer.serialize(
+                        lines = lyrics.lines.map { it.timestampMs to it.text },
+                        offsetMs = offsetMs,
+                        title = currentTrack.title,
+                        artist = currentTrack.artist,
+                        album = currentTrack.album,
+                    )
+                    scope.launch {
+                        val saved = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val chooser = JFileChooser().apply {
+                                    fileFilter = FileNameExtensionFilter("LRC (*.lrc)", "lrc")
+                                    val safe = currentTrack.title.replace(Regex("""[\\/:*?"<>|]"""), "_").ifBlank { "lyrics" }
+                                    selectedFile = File(currentTrack.file.parentFile, "$safe.lrc")
+                                }
+                                if (chooser.showSaveDialog(null) == JFileChooser.APPROVE_OPTION) {
+                                    val target = chooser.selectedFile.let { f ->
+                                        if (f.extension.equals("lrc", true)) f else File(f.parentFile, "${f.name}.lrc")
+                                    }
+                                    target.writeText(lrc, Charsets.UTF_8)
+                                    true
+                                } else false
+                            }.getOrDefault(false)
+                        }
+                        if (saved) statusNotice = strings.get("lyrics_export_saved")
+                    }
+                }) {
+                    Icon(
+                        Icons.Rounded.SaveAlt,
+                        contentDescription = strings.get("lyrics_export_lrc"),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = {
+                    val plain = lyrics.lines.joinToString("\n") { it.text }
+                    if (plain.isNotBlank()) {
+                        runCatching {
+                            Toolkit.getDefaultToolkit().systemClipboard
+                                .setContents(StringSelection(plain), null)
+                            statusNotice = strings.get("lyrics_copied")
+                        }
+                    }
+                }) {
+                    Icon(
+                        Icons.Rounded.ContentCopy,
+                        contentDescription = strings.get("lyrics_copy"),
+                        tint = if (statusNotice == strings.get("lyrics_copied")) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 IconButton(onClick = { shareOpen = true }) {
                     Icon(
                         Icons.Rounded.Share,
@@ -154,7 +286,38 @@ fun LyricsPage(
             }
         }
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(12.dp))
+
+        AnimatedVisibility(visible = searchOpen && state is LyricsState.Success) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text(strings.get("lyrics_search_in")) },
+                singleLine = true,
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Rounded.Close, contentDescription = strings.get("close"))
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+                shape = RoundedCornerShape(14.dp),
+            )
+        }
+
+        statusNotice?.let { notice ->
+            Text(
+                text = notice,
+                fontSize = 12.sp,
+                color = accent,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
 
         when (val snapshot = state) {
             LyricsState.Idle -> CenterMessage(strings.dt("lyrics_find_hint"), null)
@@ -175,6 +338,8 @@ fun LyricsPage(
             is LyricsState.Success -> LyricsBody(
                 lyrics = snapshot.lyrics,
                 positionMs = (positionSeconds * 1000).toLong() + offsetMs,
+                searchQuery = searchQuery,
+                autoScrollLabel = strings.get("lyrics_auto_scroll"),
                 onSeek = onSeek,
                 unsyncedLabel = strings.dt("lyrics_unsynced"),
             )
@@ -191,72 +356,196 @@ fun LyricsPage(
             onDismiss = { shareOpen = false },
         )
     }
+
+    if (versionPickerOpen && track != null) {
+        val request = remember(track.file) {
+            LyricsRequest(
+                title = track.title,
+                artist = track.artist,
+                album = track.album,
+                durationSeconds = track.durationSeconds,
+                file = track.file,
+            )
+        }
+        var loading by remember(track.file) { mutableStateOf(true) }
+        var candidates by remember(track.file) { mutableStateOf<List<LyricsCandidateItem>>(emptyList()) }
+        LaunchedEffect(track.file) {
+            loading = true
+            candidates = LyricsProvider.searchCandidates(request)
+            loading = false
+        }
+        AlertDialog(
+            onDismissRequest = { versionPickerOpen = false },
+            title = { Text(strings.get("lyrics_pick_version"), fontWeight = FontWeight.Bold) },
+            text = {
+                when {
+                    loading -> Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(modifier = Modifier.size(26.dp), strokeWidth = 2.dp)
+                    }
+                    candidates.isEmpty() -> Text(strings.dt("lyrics_not_found"), fontSize = 13.sp)
+                    else -> LazyColumn(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        itemsIndexed(candidates, key = { _, c -> c.id }) { _, c ->
+                            val delta = if (track.durationSeconds > 0.0 && c.durationSeconds > 0.0) {
+                                c.durationSeconds - track.durationSeconds
+                            } else null
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color.White.copy(alpha = 0.06f))
+                                    .clickable {
+                                        LyricsProvider.saveCandidate(request, c)?.let { saved ->
+                                            state = LyricsState.Success(saved)
+                                        }
+                                        versionPickerOpen = false
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(c.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        listOfNotNull(c.artist.takeIf { it.isNotBlank() }, c.album).joinToString(" · "),
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(
+                                        if (c.synced) strings.get("lyrics_badge_synced") else strings.get("lyrics_badge_plain"),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (c.synced) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    if (delta != null) {
+                                        Text(
+                                            String.format(Locale.US, "%+.1fs", delta),
+                                            fontSize = 10.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { versionPickerOpen = false }) { Text(strings.get("close")) }
+            },
+        )
+    }
 }
 
 @Composable
 private fun LyricsBody(
     lyrics: SyncedLyrics,
     positionMs: Long,
+    searchQuery: String,
+    autoScrollLabel: String,
     onSeek: (Double) -> Unit,
     unsyncedLabel: String,
 ) {
     val listState = rememberLazyListState()
     val accent = MaterialTheme.colorScheme.primary
     val normal = MaterialTheme.colorScheme.onSurfaceVariant
+    var autoScroll by remember(lyrics) { mutableStateOf(lyrics.synced) }
+    val dragged by listState.interactionSource.collectIsDraggedAsState()
+    val query = searchQuery.trim()
+    val filteredLines = remember(lyrics, query) {
+        if (query.isEmpty()) {
+            lyrics.lines.mapIndexed { idx, line -> idx to line }
+        } else {
+            val lower = query.lowercase(Locale.ROOT)
+            lyrics.lines.mapIndexedNotNull { idx, line ->
+                if (line.text.lowercase(Locale.ROOT).contains(lower)) idx to line else null
+            }
+        }
+    }
     val currentIndex = remember(lyrics, positionMs) {
         if (lyrics.synced) currentLineIndex(lyrics.lines, positionMs) else -1
     }
 
-    LaunchedEffect(currentIndex, lyrics) {
-        if (lyrics.synced && currentIndex >= 0) {
+    LaunchedEffect(dragged) {
+        if (dragged) autoScroll = false
+    }
+
+    LaunchedEffect(currentIndex, lyrics, autoScroll, query) {
+        if (lyrics.synced && autoScroll && query.isEmpty() && currentIndex >= 0) {
             listState.animateScrollToItem((currentIndex - 2).coerceAtLeast(0))
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        if (!lyrics.synced) {
-            Text(
-                text = unsyncedLabel,
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 10.dp),
-            )
-        }
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            itemsIndexed(lyrics.lines) { index, line ->
-                val isCurrent = index == currentIndex
-                val baseColor = when {
-                    !lyrics.synced -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f)
-                    isCurrent -> accent
-                    line.timestampMs <= positionMs -> normal.copy(alpha = 0.75f)
-                    else -> normal.copy(alpha = 0.45f)
-                }
-
-                val content: AnnotatedString = if (isCurrent && line.words.isNotEmpty()) {
-                    buildKaraokeLine(line, positionMs, accent, normal)
-                } else {
-                    AnnotatedString(line.text)
-                }
-
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            if (!lyrics.synced) {
                 Text(
-                    text = content,
-                    fontSize = if (isCurrent) 21.sp else 17.sp,
-                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
-                    color = baseColor,
-                    textAlign = TextAlign.Start,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = lyrics.synced) {
-                            onSeek(line.timestampMs / 1000.0)
-                        }
-                        .padding(vertical = 7.dp, horizontal = 4.dp),
+                    text = unsyncedLabel,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 10.dp),
                 )
             }
-            item { Spacer(Modifier.height(120.dp)) }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                itemsIndexed(
+                    items = filteredLines,
+                    key = { _, (origIndex, line) -> "${line.timestampMs}_$origIndex" },
+                ) { _, (origIndex, line) ->
+                    val isCurrent = origIndex == currentIndex
+                    val baseColor = when {
+                        !lyrics.synced -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f)
+                        isCurrent -> accent
+                        line.timestampMs <= positionMs -> normal.copy(alpha = 0.75f)
+                        else -> normal.copy(alpha = 0.45f)
+                    }
+
+                    val content: AnnotatedString = if (isCurrent && line.words.isNotEmpty()) {
+                        buildKaraokeLine(line, positionMs, accent, normal)
+                    } else {
+                        AnnotatedString(line.text)
+                    }
+
+                    Text(
+                        text = content,
+                        fontSize = if (isCurrent) 21.sp else 17.sp,
+                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                        color = baseColor,
+                        textAlign = TextAlign.Start,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = lyrics.synced) {
+                                autoScroll = true
+                                onSeek(line.timestampMs / 1000.0)
+                            }
+                            .padding(vertical = 7.dp, horizontal = 4.dp),
+                    )
+                }
+                item { Spacer(Modifier.height(120.dp)) }
+            }
+        }
+
+        if (lyrics.synced && !autoScroll && query.isEmpty()) {
+            FilledTonalButton(
+                onClick = { autoScroll = true },
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 16.dp),
+            ) {
+                Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(autoScrollLabel)
+            }
         }
     }
 }
@@ -350,5 +639,5 @@ private fun CenterMessage(message: String, trailing: (@Composable () -> Unit)? =
 private fun offsetLabel(offsetMs: Long): String {
     val seconds = offsetMs / 1000.0
     val sign = if (seconds >= 0) "+" else "−"
-    return "%.1fs".format(kotlin.math.abs(seconds)).let { "$sign$it" }
+    return String.format(Locale.ROOT, "%.1fs", kotlin.math.abs(seconds)).let { "$sign$it" }
 }
