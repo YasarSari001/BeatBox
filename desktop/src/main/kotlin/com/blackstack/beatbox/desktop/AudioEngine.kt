@@ -436,6 +436,7 @@ private class EqChain(sampleRate: Float, private val channels: Int, preset: EQPr
             EQPreset.VOCAL -> Triple(-4.0, 6.0, 1.5)
             EQPreset.TREBLE -> Triple(0.0, 1.0, 8.0)
             EQPreset.LOUDNESS -> Triple(5.0, 3.0, 5.0)
+            EQPreset.CUSTOM -> Triple(0.0, 0.0, 0.0)
         }
         return listOf(
             Array(channels) { Biquad().lowShelf(fs, 110.0, low) },
