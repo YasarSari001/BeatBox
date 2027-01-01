@@ -21,6 +21,13 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -101,6 +108,11 @@ import com.blackstack.beatbox.ui.components.AlbumArtCache
 import com.blackstack.beatbox.AppLanguage
 import com.blackstack.beatbox.AudioFile
 import com.blackstack.beatbox.BuildConfig
+import com.blackstack.beatbox.audio.VisualizerStyle
+import com.blackstack.beatbox.ui.components.PREF_AMBIENT_EDGE_AURA
+import com.blackstack.beatbox.ui.components.PREF_VINYL_MODE
+import com.blackstack.beatbox.ui.components.PREF_VISUALIZER_STYLE
+import com.blackstack.beatbox.ui.components.loadVisualizerStyle
 import com.blackstack.beatbox.metadata.ArtistImageProvider
 import com.blackstack.beatbox.MainActivity
 import com.blackstack.beatbox.Strings
@@ -116,13 +128,22 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.blackstack.beatbox.ui.components.iconButtonShadow
 import com.blackstack.beatbox.ui.components.rememberNavigationHaptic
-import com.blackstack.beatbox.ui.theme.ThemeConfig
+import com.blackstack.beatbox.ui.theme.BeatBoxMotion
 import com.blackstack.beatbox.ui.theme.DeviceProfile
+import com.blackstack.beatbox.ui.theme.LocalReducedMotion
+import com.blackstack.beatbox.ui.theme.ThemeConfig
 
 private enum class SettingsPage {
     MAIN,
     APPEARANCE,
     INTEGRATIONS,
+}
+
+private fun visualizerStyleLabel(strings: Strings, style: VisualizerStyle): String = when (style) {
+    VisualizerStyle.BARS -> strings.get("viz_style_bars")
+    VisualizerStyle.AURORA_WAVE -> strings.get("viz_style_wave")
+    VisualizerStyle.RADIAL_RING -> strings.get("viz_style_radial")
+    VisualizerStyle.MINIMAL_LINE -> strings.get("viz_style_line")
 }
 
 /**
@@ -162,42 +183,61 @@ fun SettingsScreen(
         page = SettingsPage.MAIN
     }
 
-    when (page) {
-        SettingsPage.APPEARANCE -> AppearanceSettingsScreen(
-            strings = strings,
-            themeConfig = themeConfig,
-            onThemeConfigChange = onThemeConfigChange,
-            onBack = { page = SettingsPage.MAIN },
-        )
+    val reducedMotion = LocalReducedMotion.current
+    AnimatedContent(
+        targetState = page,
+        transitionSpec = {
+            if (reducedMotion) {
+                fadeIn(tween(BeatBoxMotion.Instant)) togetherWith fadeOut(tween(BeatBoxMotion.Instant))
+            } else {
+                val forward = targetState != SettingsPage.MAIN
+                val enterOffset: (Int) -> Int = { if (forward) it / 4 else -it / 4 }
+                val exitOffset: (Int) -> Int = { if (forward) -it / 4 else it / 4 }
+                (slideInHorizontally(tween(BeatBoxMotion.Standard, easing = BeatBoxMotion.ExpressiveEasing), enterOffset) +
+                    fadeIn(tween(BeatBoxMotion.Standard))) togetherWith
+                    (slideOutHorizontally(tween(BeatBoxMotion.Quick, easing = BeatBoxMotion.StandardEasing), exitOffset) +
+                        fadeOut(tween(BeatBoxMotion.Quick)))
+            }
+        },
+        label = "settings_subpage"
+    ) { activePage ->
+        when (activePage) {
+            SettingsPage.APPEARANCE -> AppearanceSettingsScreen(
+                strings = strings,
+                themeConfig = themeConfig,
+                onThemeConfigChange = onThemeConfigChange,
+                onBack = { page = SettingsPage.MAIN },
+            )
 
-        SettingsPage.INTEGRATIONS -> IntegrationsScreen(
-            strings = strings,
-            prefs = prefs,
-            onBack = { page = SettingsPage.MAIN },
-        )
+            SettingsPage.INTEGRATIONS -> IntegrationsScreen(
+                strings = strings,
+                prefs = prefs,
+                onBack = { page = SettingsPage.MAIN },
+            )
 
-        SettingsPage.MAIN -> MainSettingsPage(
-            strings = strings,
-            userProfile = userProfile,
-            avatarIcons = avatarIcons,
-            themeConfig = themeConfig,
-            currentLang = currentLang,
-            onLangChange = onLangChange,
-            tempoViz = tempoViz,
-            onTempoVizChange = onTempoVizChange,
-            prefs = prefs,
-            ctx = ctx,
-            player = player,
-            micLauncher = micLauncher,
-            onProfileClick = onProfileClick,
-            onOpenFolderDialog = onOpenFolderDialog,
-            onOpenWrappedDialog = onOpenWrappedDialog,
-            onOpenHistoryDialog = onOpenHistoryDialog,
-            onOpenAppearance = { navHaptic(); page = SettingsPage.APPEARANCE },
-            onOpenIntegrations = { navHaptic(); page = SettingsPage.INTEGRATIONS },
-            onClose = onClose,
-            allSongs = allSongs,
-        )
+            SettingsPage.MAIN -> MainSettingsPage(
+                strings = strings,
+                userProfile = userProfile,
+                avatarIcons = avatarIcons,
+                themeConfig = themeConfig,
+                currentLang = currentLang,
+                onLangChange = onLangChange,
+                tempoViz = tempoViz,
+                onTempoVizChange = onTempoVizChange,
+                prefs = prefs,
+                ctx = ctx,
+                player = player,
+                micLauncher = micLauncher,
+                onProfileClick = onProfileClick,
+                onOpenFolderDialog = onOpenFolderDialog,
+                onOpenWrappedDialog = onOpenWrappedDialog,
+                onOpenHistoryDialog = onOpenHistoryDialog,
+                onOpenAppearance = { navHaptic(); page = SettingsPage.APPEARANCE },
+                onOpenIntegrations = { navHaptic(); page = SettingsPage.INTEGRATIONS },
+                onClose = onClose,
+                allSongs = allSongs,
+            )
+        }
     }
 }
 
@@ -230,6 +270,10 @@ private fun MainSettingsPage(
     var showDailyGoalDialog by remember { mutableStateOf(false) }
     var showConnectSheet by remember { mutableStateOf(false) }
     var showBulkMetadataDialog by remember { mutableStateOf(false) }
+    var showVisualizerStyleDialog by remember { mutableStateOf(false) }
+    var visualizerStyle by remember { mutableStateOf(loadVisualizerStyle(prefs)) }
+    var vinylMode by remember { mutableStateOf(prefs.getBoolean(PREF_VINYL_MODE, false)) }
+    var edgeAuraEnabled by remember { mutableStateOf(prefs.getBoolean(PREF_AMBIENT_EDGE_AURA, true)) }
     var dailyGoal by remember { mutableStateOf(prefs.getInt("daily_goal_plays", 10)) }
     var storageAccessGranted by remember { mutableStateOf(hasManageExternalStoragePermission(ctx)) }
     val cacheScope = rememberCoroutineScope()
@@ -378,6 +422,35 @@ private fun MainSettingsPage(
                                     onTempoVizChange(false)
                                     prefs.edit { putBoolean("tempo_visualization", false) }
                                 }
+                            },
+                        )
+                        SettingsDivider()
+                        SettingsActionRow(
+                            icon = Icons.Rounded.GraphicEq,
+                            title = strings.get("visualizer_style"),
+                            value = visualizerStyleLabel(strings, visualizerStyle),
+                            showChevron = true,
+                            onClick = { showVisualizerStyleDialog = true },
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            icon = Icons.Rounded.Palette,
+                            title = strings.get("vinyl_mode"),
+                            checked = vinylMode,
+                            onCheckedChange = {
+                                vinylMode = it
+                                prefs.edit { putBoolean(PREF_VINYL_MODE, it) }
+                            },
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            icon = Icons.Rounded.AutoAwesome,
+                            title = strings.get("ambient_edge_aura"),
+                            subtitle = strings.get("ambient_edge_aura_desc"),
+                            checked = edgeAuraEnabled,
+                            onCheckedChange = {
+                                edgeAuraEnabled = it
+                                prefs.edit { putBoolean(PREF_AMBIENT_EDGE_AURA, it) }
                             },
                         )
                         SettingsDivider()
@@ -584,6 +657,23 @@ private fun MainSettingsPage(
             strings = strings,
             onApplied = { player.libraryRefreshTick++ },
             onDismiss = { showBulkMetadataDialog = false },
+        )
+    }
+    if (showVisualizerStyleDialog) {
+        SettingsChoiceDialog(
+            title = strings.get("visualizer_style"),
+            choices = VisualizerStyle.entries.map { style ->
+                SettingsChoice(id = style.name, label = visualizerStyleLabel(strings, style))
+            },
+            selectedId = visualizerStyle.name,
+            strings = strings,
+            onSelect = { id ->
+                val chosen = runCatching { VisualizerStyle.valueOf(id) }.getOrDefault(VisualizerStyle.BARS)
+                visualizerStyle = chosen
+                prefs.edit { putString(PREF_VISUALIZER_STYLE, chosen.name) }
+                showVisualizerStyleDialog = false
+            },
+            onDismiss = { showVisualizerStyleDialog = false },
         )
     }
 

@@ -1,8 +1,16 @@
 package com.blackstack.beatbox.desktop
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -113,14 +121,25 @@ fun MiniPlayer(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(
-                        text = track.title,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    AnimatedContent(
+                        targetState = track.title,
+                        transitionSpec = {
+                            (fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                                slideInVertically(tween(220)) { it / 2 }) togetherWith
+                                (fadeOut(tween(130)) +
+                                    slideOutVertically(tween(150)) { -it / 2 })
+                        },
+                        label = "desktop_mini_title",
+                    ) { title ->
+                        Text(
+                            text = title,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     Text(
                         text = listOfNotNull(
                             track.artist.takeIf { it.isNotBlank() },
@@ -133,11 +152,20 @@ fun MiniPlayer(
                     )
                 }
                 IconButton(onClick = onTogglePlay) {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = strings.get(if (isPlaying) "pause" else "play"),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
+                    AnimatedContent(
+                        targetState = isPlaying,
+                        transitionSpec = {
+                            (scaleIn(initialScale = 0.7f, animationSpec = tween(160)) + fadeIn(tween(130))) togetherWith
+                                (scaleOut(targetScale = 0.7f, animationSpec = tween(120)) + fadeOut(tween(100)))
+                        },
+                        label = "desktop_mini_play_morph",
+                    ) { playing ->
+                        Icon(
+                            imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = strings.get(if (playing) "pause" else "play"),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                 }
                 IconButton(onClick = onNext) {
                     Icon(

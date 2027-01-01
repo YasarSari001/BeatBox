@@ -1,8 +1,17 @@
 package com.blackstack.beatbox.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -214,14 +223,20 @@ fun MiniPlayerBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (audio != null) {
-                    AlbumArtImage(
-                        a = audio,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .onGloballyPositioned { onArtBoundsChange(it.boundsInRoot()) }
-                            .clip(RoundedCornerShape(15.dp)),
-                        isHQ = true
-                    )
+                    Crossfade(
+                        targetState = audio,
+                        animationSpec = if (reducedMotion) snap() else tween(260),
+                        label = "mini_player_art"
+                    ) { current ->
+                        AlbumArtImage(
+                            a = current,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .onGloballyPositioned { onArtBoundsChange(it.boundsInRoot()) }
+                                .clip(RoundedCornerShape(15.dp)),
+                            isHQ = true
+                        )
+                    }
                 } else {
                     Box(
                         modifier = Modifier
@@ -242,30 +257,47 @@ fun MiniPlayerBar(
                 Spacer(Modifier.width(11.dp))
 
                 Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = audio?.title ?: "BeatBox",
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        if (audio?.isExplicit == true) {
-                            Spacer(Modifier.width(6.dp))
-                            ExplicitBadge()
+                    AnimatedContent(
+                        targetState = audio,
+                        transitionSpec = {
+                            if (reducedMotion) {
+                                fadeIn(snap()) togetherWith fadeOut(snap())
+                            } else {
+                                (fadeIn(tween(220, easing = BeatBoxMotion.ExpressiveEasing)) +
+                                    slideInVertically(tween(240, easing = BeatBoxMotion.ExpressiveEasing)) { it / 2 }) togetherWith
+                                    (fadeOut(tween(140)) +
+                                        slideOutVertically(tween(160)) { -it / 2 })
+                            }
+                        },
+                        label = "mini_player_title"
+                    ) { current ->
+                        Column(Modifier.fillMaxWidth()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = current?.title ?: "BeatBox",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    fontSize = 14.sp,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                if (current?.isExplicit == true) {
+                                    Spacer(Modifier.width(6.dp))
+                                    ExplicitBadge()
+                                }
+                            }
+                            Spacer(Modifier.height(1.dp))
+                            Text(
+                                text = current?.artist?.takeIf { it.isNotBlank() } ?: strings.get("unknown_artist"),
+                                fontSize = 11.5.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.64f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = FontWeight.Medium
+                            )
                         }
                     }
-                    Spacer(Modifier.height(1.dp))
-                    Text(
-                        text = audio?.artist?.takeIf { it.isNotBlank() } ?: strings.get("unknown_artist"),
-                        fontSize = 11.5.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.64f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        fontWeight = FontWeight.Medium
-                    )
                 }
 
                 Spacer(Modifier.width(4.dp))
@@ -322,18 +354,33 @@ fun MiniPlayerBar(
                         .clickable(enabled = enabled, onClick = onPlayPause),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = null,
-                        tint = if (enabled) MaterialTheme.colorScheme.onPrimary
-                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f),
-                        modifier = Modifier
-                            .size(25.dp)
-                            .graphicsLayer {
-                                scaleX = iconScale
-                                scaleY = iconScale
+                    AnimatedContent(
+                        targetState = playing,
+                        transitionSpec = {
+                            if (reducedMotion) {
+                                fadeIn(snap()) togetherWith fadeOut(snap())
+                            } else {
+                                (scaleIn(initialScale = 0.68f, animationSpec = tween(180, easing = BeatBoxMotion.ExpressiveEasing)) +
+                                    fadeIn(tween(140))) togetherWith
+                                    (scaleOut(targetScale = 0.68f, animationSpec = tween(140)) +
+                                        fadeOut(tween(120)))
                             }
-                    )
+                        },
+                        label = "mini_player_play_morph"
+                    ) { isNowPlaying ->
+                        Icon(
+                            imageVector = if (isNowPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = null,
+                            tint = if (enabled) MaterialTheme.colorScheme.onPrimary
+                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f),
+                            modifier = Modifier
+                                .size(25.dp)
+                                .graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                }
+                        )
+                    }
                 }
 
                 IconButton(

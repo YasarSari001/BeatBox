@@ -3029,5 +3029,69 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
         "pt" to "Intro +%ss", "ru" to "Интро +%ss",
         "ja" to "前奏 +%ss", "zh" to "前奏 +%ss",
         "ar" to "مقدمة +%ss", "ko" to "전주 +%ss"
+    ),
+    "visualizer_style" to mapOf(
+        "en" to "Visualizer style", "tr" to "Görselleştirici stili",
+        "es" to "Estilo de visualizador", "fr" to "Style de visualiseur",
+        "de" to "Visualizer-Stil", "it" to "Stile visualizzatore",
+        "pt" to "Estilo do visualizador", "ru" to "Стиль визуализатора",
+        "ja" to "ビジュアライザースタイル", "zh" to "可视化样式",
+        "ar" to "نمط المرئيات", "ko" to "비주얼라이저 스타일"
+    ),
+    "viz_style_bars" to mapOf(
+        "en" to "Spectrum bars", "tr" to "Spektrum çubukları",
+        "es" to "Barras de espectro", "fr" to "Barres de spectre",
+        "de" to "Spektrumbalken", "it" to "Barre spettro",
+        "pt" to "Barras de espectro", "ru" to "Спектр",
+        "ja" to "スペクトラムバー", "zh" to "频谱柱",
+        "ar" to "أشرطة الطيف", "ko" to "스펙트럼 바"
+    ),
+    "viz_style_wave" to mapOf(
+        "en" to "Aurora wave", "tr" to "Aurora dalgası",
+        "es" to "Onda aurora", "fr" to "Onde aurore",
+        "de" to "Aurora-Welle", "it" to "Onda aurora",
+        "pt" to "Onda aurora", "ru" to "Волна аврора",
+        "ja" to "オーロラウェーブ", "zh" to "极光波浪",
+        "ar" to "موجة أورورا", "ko" to "오로라 웨이브"
+    ),
+    "viz_style_radial" to mapOf(
+        "en" to "Radial halo", "tr" to "Dairesel hale",
+        "es" to "Halo radial", "fr" to "Halo radial",
+        "de" to "Radiales Halo", "it" to "Alone radiale",
+        "pt" to "Halo radial", "ru" to "Круговое сияние",
+        "ja" to "ラジアルハロー", "zh" to "环形光晕",
+        "ar" to "هالة دائرية", "ko" to "방사형 헤일로"
+    ),
+    "viz_style_line" to mapOf(
+        "en" to "Minimal line", "tr" to "Minimal çizgi",
+        "es" to "Línea minimalista", "fr" to "Ligne minimale",
+        "de" to "Minimale Linie", "it" to "Linea minimale",
+        "pt" to "Linha minimalista", "ru" to "Минимальная линия",
+        "ja" to "ミニマルライン", "zh" to "极简线条",
+        "ar" to "خط بسيط", "ko" to "미니멀 라인"
+    ),
+    "vinyl_mode" to mapOf(
+        "en" to "Vinyl deck mode", "tr" to "Plak görünümü",
+        "es" to "Modo vinilo", "fr" to "Mode vinyle",
+        "de" to "Schallplatten-Modus", "it" to "Modalità vinile",
+        "pt" to "Modo vinil", "ru" to "Режим винила",
+        "ja" to "レコードモード", "zh" to "黑胶唱片模式",
+        "ar" to "وضع الفينيل", "ko" to "바이닐 턴테이블 모드"
+    ),
+    "ambient_edge_aura" to mapOf(
+        "en" to "Ambient edge aura", "tr" to "Kenar aurora ışığı",
+        "es" to "Aura ambiental en bordes", "fr" to "Aura ambiante sur les bords",
+        "de" to "Rand-Aurora-Leuchten", "it" to "Aura ambientale ai bordi",
+        "pt" to "Aura ambiente nas bordas", "ru" to "Подсветка краёв",
+        "ja" to "エッジオーロラ", "zh" to "边缘极光氛围灯",
+        "ar" to "هالة الحواف المحيطية", "ko" to "가장자리 오로라 조명"
+    ),
+    "ambient_edge_aura_desc" to mapOf(
+        "en" to "Subtle beat-reactive glow along player edges", "tr" to "Oynatıcı kenarlarında ritme duyarlı yumuşak ışık",
+        "es" to "Brillo sutil al ritmo en los bordes del reproductor", "fr" to "Lueur subtile au rythme sur les bords du lecteur",
+        "de" to "Dezentes taktsynchrones Leuchten an den Rändern", "it" to "Bagliore soffuso a ritmo lungo i bordi del player",
+        "pt" to "Brilho suave no ritmo nas bordas do player", "ru" to "Мягкое свечение по краям плеера в такт музыке",
+        "ja" to "プレーヤー端がビートに合わせて柔らかく光ります", "zh" to "播放器边缘随节拍柔和发光",
+        "ar" to "توهج خفيف متفاعل مع الإيقاع على حواف المشغل", "ko" to "플레이어 가장자리가 비트에 맞춰 부드럽게 빛납니다"
     )
 )

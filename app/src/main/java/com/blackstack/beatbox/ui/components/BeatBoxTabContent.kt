@@ -127,7 +127,14 @@ fun BeatBoxTabContent(
                     },
                     onPlayArtist = { songs ->
                         if (songs.isNotEmpty()) {
-                            onCurrentPlaylistChange(songs)
+                            // Tek şarkılık raf kartlarında ("Yeniden dinle" / single) çalma
+                            // bittiğinde durmaması için tüm kütüphaneyi devam sırası olarak ekle.
+                            val queue = if (songs.size <= 1 && allAudioList.size > 1) {
+                                (songs + allAudioList).distinctBy { it.id }
+                            } else {
+                                songs
+                            }
+                            onCurrentPlaylistChange(queue)
                             onCurrentAudioChange(songs.first())
                             player.playAudio(songs.first())
                             updateSongStats(prefs, songs.first())

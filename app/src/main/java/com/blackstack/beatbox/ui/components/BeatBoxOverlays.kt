@@ -12,14 +12,20 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.blackstack.beatbox.ui.theme.BeatBoxMotion
 import com.blackstack.beatbox.ui.dialogs.AddToPlaylistDialog
 import com.blackstack.beatbox.ui.dialogs.CreatePlaylistDialog
 import com.blackstack.beatbox.ui.dialogs.DeleteSongDialog
@@ -95,7 +101,15 @@ fun BeatBoxOverlays(
     onUpdateSongStats: (AudioFile) -> Unit,
 ) {
         // Settings Screen
-        AnimatedVisibility(overlays.showSettings, enter = slideInHorizontally { it } + fadeIn(), exit = slideOutHorizontally { it } + fadeOut()) {
+        AnimatedVisibility(
+            overlays.showSettings,
+            enter = slideInHorizontally(tween(320, easing = BeatBoxMotion.ExpressiveEasing)) { it / 2 } +
+                scaleIn(initialScale = 0.96f, animationSpec = tween(320, easing = BeatBoxMotion.ExpressiveEasing)) +
+                fadeIn(tween(240)),
+            exit = slideOutHorizontally(tween(240, easing = BeatBoxMotion.StandardEasing)) { it / 2 } +
+                scaleOut(targetScale = 0.97f, animationSpec = tween(240)) +
+                fadeOut(tween(180))
+        ) {
             SettingsScreen(
                 strings = strings,
                 userProfile = userProfile,
@@ -141,24 +155,36 @@ fun BeatBoxOverlays(
             )
         }
 
-        // Playlist View
-        overlays.playlistDetail?.let { pl ->
-            PlaylistDetailScreen(
-                playlist = pl,
-                allAudioList = allAudioList,
-                strings = strings,
-                currentAudioId = currentAudio?.id,
-                isPlaying = isPlaying,
-                favoriteIds = favoriteIds,
-                onBack = { overlays.playlistDetail = null },
-                onPlayAll = { songs ->
-                    onPlayPlaylist(songs)
-                    overlays.showPlayer = true
-                },
-                onFavClick = { a -> onToggleFavorite(a) },
-                onDelete = { overlays.songToDelete = it; overlays.showDelete = true },
-                onSongClick = { a, songs -> onPlaySong(a, songs) }
-            )
+        // Playlist View (kapanış animasyonunda son içerik korunur)
+        var lastPlaylistDetail by remember { mutableStateOf<Playlist?>(null) }
+        if (overlays.playlistDetail != null) lastPlaylistDetail = overlays.playlistDetail
+        AnimatedVisibility(
+            visible = overlays.playlistDetail != null,
+            enter = slideInHorizontally(tween(320, easing = BeatBoxMotion.ExpressiveEasing)) { it / 3 } +
+                scaleIn(initialScale = 0.96f, animationSpec = tween(320, easing = BeatBoxMotion.ExpressiveEasing)) +
+                fadeIn(tween(240)),
+            exit = slideOutHorizontally(tween(220, easing = BeatBoxMotion.StandardEasing)) { it / 3 } +
+                scaleOut(targetScale = 0.97f, animationSpec = tween(220)) +
+                fadeOut(tween(180))
+        ) {
+            lastPlaylistDetail?.let { pl ->
+                PlaylistDetailScreen(
+                    playlist = pl,
+                    allAudioList = allAudioList,
+                    strings = strings,
+                    currentAudioId = currentAudio?.id,
+                    isPlaying = isPlaying,
+                    favoriteIds = favoriteIds,
+                    onBack = { overlays.playlistDetail = null },
+                    onPlayAll = { songs ->
+                        onPlayPlaylist(songs)
+                        overlays.showPlayer = true
+                    },
+                    onFavClick = { a -> onToggleFavorite(a) },
+                    onDelete = { overlays.songToDelete = it; overlays.showDelete = true },
+                    onSongClick = { a, songs -> onPlaySong(a, songs) }
+                )
+            }
         }
 
         // Full Screen Player

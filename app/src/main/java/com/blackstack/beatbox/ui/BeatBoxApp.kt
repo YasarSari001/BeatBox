@@ -211,7 +211,11 @@ fun BeatBoxApp(
     }
 
     val playNext: () -> Unit = {
-        val listToUse = if (currentPlaylist.isNotEmpty()) currentPlaylist else allAudioList
+        val listToUse = when {
+            currentPlaylist.size > 1 -> currentPlaylist
+            allAudioList.isNotEmpty() -> allAudioList
+            else -> currentPlaylist
+        }
         // Tercih her seferinde okunur; ayar değişince eski değer kalmaz.
         val next = if (isShuffle && prefs.getBoolean("shuffle_least_played", false)) {
             weightedShuffleNext(listToUse, currentAudio?.id, loadPlayCounts())
@@ -221,12 +225,16 @@ fun BeatBoxApp(
         next?.let { next ->
             animationDirection = 1
             currentAudio = next
-            player.playAudio(next)
+            player.playAudio(next, restartIfSame = true)
         }
     }
 
     val playPrev: () -> Unit = {
-        val listToUse = if (currentPlaylist.isNotEmpty()) currentPlaylist else allAudioList
+        val listToUse = when {
+            currentPlaylist.size > 1 -> currentPlaylist
+            allAudioList.isNotEmpty() -> allAudioList
+            else -> currentPlaylist
+        }
         val prev = if (isShuffle && prefs.getBoolean("shuffle_least_played", false)) {
             weightedShuffleNext(listToUse, currentAudio?.id, loadPlayCounts())
         } else {
@@ -235,7 +243,7 @@ fun BeatBoxApp(
         prev?.let { prev ->
             animationDirection = -1
             currentAudio = prev
-            player.playAudio(prev)
+            player.playAudio(prev, restartIfSame = true)
         }
     }
 
@@ -245,7 +253,7 @@ fun BeatBoxApp(
         animationDirection = 1
         if (repeatMode == 2) {
             // Repeat One: replay current track from start
-            currentAudio?.let { player.playAudio(it) }
+            currentAudio?.let { player.playAudio(it, restartIfSame = true) }
         } else {
             playNext()
         }

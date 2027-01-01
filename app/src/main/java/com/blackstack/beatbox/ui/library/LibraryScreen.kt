@@ -408,13 +408,17 @@ fun LibraryScreen(
                             }
                         } else {
                             items(albums, key = { it.key }) { album ->
-                                LibraryAlbumRow(
-                                    album = album,
-                                    strings = strings,
-                                    onClick = {
-                                        onSongClick(album.songs.first(), album.songs)
-                                    }
-                                )
+                                androidx.compose.foundation.layout.Box(
+                                    if (reducedMotion) Modifier else Modifier.animateItem()
+                                ) {
+                                    LibraryAlbumRow(
+                                        album = album,
+                                        strings = strings,
+                                        onClick = {
+                                            onSongClick(album.songs.first(), album.songs)
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -429,14 +433,18 @@ fun LibraryScreen(
                             }
                         } else {
                             items(artists, key = { "artist-${it.key}" }) { entry ->
-                                LibraryArtistRow(
-                                    name = entry.key,
-                                    songs = entry.value,
-                                    strings = strings,
-                                    onClick = {
-                                        onSongClick(entry.value.first(), entry.value)
-                                    }
-                                )
+                                androidx.compose.foundation.layout.Box(
+                                    if (reducedMotion) Modifier else Modifier.animateItem()
+                                ) {
+                                    LibraryArtistRow(
+                                        name = entry.key,
+                                        songs = entry.value,
+                                        strings = strings,
+                                        onClick = {
+                                            onSongClick(entry.value.first(), entry.value)
+                                        }
+                                    )
+                                }
                             }
                         }
                     }

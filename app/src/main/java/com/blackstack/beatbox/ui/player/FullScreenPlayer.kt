@@ -76,6 +76,8 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.blackstack.beatbox.ui.components.AlbumArtImage
+import com.blackstack.beatbox.ui.components.PREF_AMBIENT_EDGE_AURA
+import com.blackstack.beatbox.ui.components.PREF_VINYL_MODE
 import com.blackstack.beatbox.lyrics.LyricsDatabase
 import com.blackstack.beatbox.lyrics.LyricsPreferences
 import com.blackstack.beatbox.lyrics.LyricsProvider
@@ -145,6 +147,23 @@ fun FullScreenPlayer(
     var showSpeedDialog by remember { mutableStateOf(false) }
     var showTagEditDialog by remember { mutableStateOf(false) }
     var showCarMode by remember { mutableStateOf(false) }
+    var vinylMode by remember {
+        mutableStateOf(player.prefs.getBoolean(PREF_VINYL_MODE, false))
+    }
+    var edgeAuraEnabled by remember {
+        mutableStateOf(player.prefs.getBoolean(PREF_AMBIENT_EDGE_AURA, true))
+    }
+    DisposableEffect(player.prefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+            if (key == PREF_AMBIENT_EDGE_AURA) {
+                edgeAuraEnabled = sp.getBoolean(PREF_AMBIENT_EDGE_AURA, true)
+            } else if (key == PREF_VINYL_MODE) {
+                vinylMode = sp.getBoolean(PREF_VINYL_MODE, false)
+            }
+        }
+        player.prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { player.prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
     // A–B döngüsü: şarkı değiştiğinde sıfırlanır.
     var loopStartMs by remember(a.id) { mutableStateOf<Long?>(null) }
     var loopEndMs by remember(a.id) { mutableStateOf<Long?>(null) }
@@ -353,7 +372,11 @@ fun FullScreenPlayer(
                 interactionSource = remember { MutableInteractionSource() }
             ) { }
     ) {
-        PlayerBackdrop(a)
+        PlayerBackdrop(
+            audio = a,
+            beatPulseProvider = { visualizerState.beatPulse },
+            edgeAuraEnabled = edgeAuraEnabled,
+        )
 
         Column(
             modifier = Modifier
@@ -376,15 +399,30 @@ fun FullScreenPlayer(
                     iconSize = 26.dp,
                     modifier = Modifier.align(Alignment.CenterStart)
                 )
-                Text(
-                    text = strings.get("now_playing_badge"),
-                    color = Color.White.copy(alpha = 0.78f),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.sp,
-                    maxLines = 1,
-                    modifier = Modifier.align(Alignment.Center)
-                )
+                Column(
+                    modifier = Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = strings.get("now_playing_badge"),
+                        color = Color.White.copy(alpha = 0.78f),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 2.sp,
+                        maxLines = 1,
+                    )
+                    val bpm = visualizerState.estimatedBpm
+                    if (isPlaying && bpm in 50..220) {
+                        Text(
+                            text = "$bpm BPM",
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.90f),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp,
+                            maxLines = 1,
+                        )
+                    }
+                }
                 PlayerScaleIconButton(
                     icon = Icons.Rounded.MoreVert,
                     contentDescription = strings.get("tools_title"),
@@ -438,6 +476,14 @@ fun FullScreenPlayer(
                                 audio = song,
                                 size = artSize,
                                 alphaProvider = { morph.value },
+                                isPlaying = isPlaying && song.id == a.id,
+                                vinylMode = vinylMode,
+                                beatPulseProvider = { visualizerState.beatPulse },
+                                onToggleVinylMode = {
+                                    val next = !vinylMode
+                                    vinylMode = next
+                                    player.prefs.edit().putBoolean(PREF_VINYL_MODE, next).apply()
+                                },
                                 onBoundsChange = { rect -> artBounds = rect },
                                 onNext = onNext,
                                 onPrev = onPrev,
@@ -1721,6 +1767,10 @@ private fun PlayerArtwork(
     modifier: Modifier = Modifier,
     /** Hero morph ilerlemesi; 1 iken kapak tam görünür. */
     alphaProvider: () -> Float = { 1f },
+    isPlaying: Boolean = false,
+    vinylMode: Boolean = false,
+    beatPulseProvider: () -> Float = { 0f },
+    onToggleVinylMode: () -> Unit = {},
     onBoundsChange: (Rect) -> Unit = {}
 ) {
     var totalDragX by remember { mutableFloatStateOf(0f) }
@@ -1793,7 +1843,26 @@ private fun PlayerArtwork(
         }
     }
 
-    val shape = RoundedCornerShape(26.dp)
+    val vinylAngle = remember { Animatable(0f) }
+    LaunchedEffect(vinylMode, isPlaying, reducedMotion, performanceMode) {
+        if (!vinylMode || !isPlaying || reducedMotion || performanceMode) return@LaunchedEffect
+        while (true) {
+            vinylAngle.animateTo(
+                targetValue = vinylAngle.value + 360f,
+                animationSpec = tween(durationMillis = 8_000, easing = LinearEasing)
+            )
+            vinylAngle.snapTo(vinylAngle.value % 360f)
+        }
+    }
+    val tonearmAngle by animateFloatAsState(
+        targetValue = if (vinylMode && isPlaying) 24f else 0f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 220f),
+        label = "tonearm_angle"
+    )
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val secondaryColor = MaterialTheme.colorScheme.secondary
+
+    val shape = if (vinylMode) CircleShape else RoundedCornerShape(26.dp)
     Box(
         modifier = modifier
             .size(size)
@@ -1801,9 +1870,10 @@ private fun PlayerArtwork(
             .graphicsLayer {
                 // Durum katman aşamasında okunur; sürükleme recomposition tetiklemez.
                 val progress = (dismissDrag / dismissThreshold).coerceIn(0f, 1f)
+                val pulse = if (!reducedMotion && !performanceMode) beatPulseProvider().coerceIn(0f, 1f) else 0f
                 alpha = alphaProvider() * (1f - 0.18f * progress)
                 translationY = dismissDrag
-                val dragScale = 1f - 0.06f * progress
+                val dragScale = (1f - 0.06f * progress) * (1f + pulse * 0.032f)
                 scaleX = dragScale
                 scaleY = dragScale
                 // Parallax: en fazla 5-6 derece dönüş, hafif kayma.
@@ -1812,6 +1882,14 @@ private fun PlayerArtwork(
                 translationX = coverTiltY * 6.dp.toPx()
                 cameraDistance = 16f * density
             }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {
+                    haptic()
+                    onToggleVinylMode()
+                }
+            )
             .pointerInput(audio.id) {
                 detectDragGestures(
                     onDragStart = {
@@ -1863,12 +1941,147 @@ private fun PlayerArtwork(
             .shadow(24.dp, shape, spotColor = Color.Black)
             .clip(shape)
     ) {
-        AlbumArtImage(audio, Modifier.fillMaxSize(), true)
-        Box(
-            Modifier
-                .fillMaxSize()
-                .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
-        )
+        if (vinylMode) {
+            // Plak / CD modu: oluklu vinil disk, dönen merkez kapak ve pikap kolu.
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { rotationZ = vinylAngle.value }
+                ) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val r = this.size.minDimension / 2f
+                        val c = Offset(this.size.width / 2f, this.size.height / 2f)
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                listOf(Color(0xFF1A1B22), Color(0xFF0A0A0E), Color(0xFF16171E))
+                            ),
+                            radius = r,
+                            center = c,
+                        )
+                        // İnce ışık yansıması.
+                        drawArc(
+                            color = Color.White.copy(alpha = 0.08f),
+                            startAngle = -35f,
+                            sweepAngle = 55f,
+                            useCenter = true,
+                            topLeft = Offset(c.x - r, c.y - r),
+                            size = Size(r * 2f, r * 2f),
+                        )
+                        drawArc(
+                            color = Color.White.copy(alpha = 0.06f),
+                            startAngle = 145f,
+                            sweepAngle = 55f,
+                            useCenter = true,
+                            topLeft = Offset(c.x - r, c.y - r),
+                            size = Size(r * 2f, r * 2f),
+                        )
+                        // Vinil oluk çizgileri.
+                        val grooveCount = 12
+                        for (g in 1..grooveCount) {
+                            val gr = r * (0.44f + (g / grooveCount.toFloat()) * 0.52f)
+                            drawCircle(
+                                color = Color.White.copy(alpha = if (g % 3 == 0) 0.09f else 0.04f),
+                                radius = gr,
+                                center = c,
+                                style = Stroke(width = 1.dp.toPx()),
+                            )
+                        }
+                        drawCircle(
+                            color = primaryColor.copy(alpha = 0.35f),
+                            radius = r - 1.dp.toPx(),
+                            center = c,
+                            style = Stroke(width = 1.5.dp.toPx()),
+                        )
+                    }
+                    // Dönen merkez albüm kapağı etiketi.
+                    AlbumArtImage(
+                        audio,
+                        Modifier
+                            .size(size * 0.44f)
+                            .align(Alignment.Center)
+                            .clip(CircleShape)
+                            .border(2.dp, Color.White.copy(alpha = 0.25f), CircleShape),
+                        true,
+                    )
+                    // Plak merkez mili.
+                    Box(
+                        Modifier
+                            .size(14.dp)
+                            .align(Alignment.Center)
+                            .clip(CircleShape)
+                            .background(Color(0xFF0A0A0E))
+                            .border(1.5.dp, Color.White.copy(alpha = 0.45f), CircleShape)
+                    )
+                }
+                // Pikap kolu (çalınca plağın üzerine iner, duraklatınca kalkar).
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.86f, 0.14f)
+                            rotationZ = tonearmAngle
+                        }
+                ) {
+                    val pivot = Offset(this.size.width * 0.86f, this.size.height * 0.14f)
+                    val tip = Offset(this.size.width * 0.72f, this.size.height * 0.52f)
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.82f),
+                        start = pivot,
+                        end = tip,
+                        strokeWidth = 3.5.dp.toPx(),
+                        cap = StrokeCap.Round,
+                    )
+                    drawCircle(
+                        color = Color(0xFF232530),
+                        radius = 10.dp.toPx(),
+                        center = pivot,
+                    )
+                    drawCircle(
+                        color = primaryColor,
+                        radius = 4.dp.toPx(),
+                        center = pivot,
+                    )
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.92f),
+                        topLeft = Offset(tip.x - 5.dp.toPx(), tip.y - 2.dp.toPx()),
+                        size = Size(10.dp.toPx(), 14.dp.toPx()),
+                        cornerRadius = CornerRadius(2.dp.toPx()),
+                    )
+                }
+            }
+        } else {
+            AlbumArtImage(audio, Modifier.fillMaxSize(), true)
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
+            )
+        }
+        // Beat-reactive dış hale: bas vuruşunda kapak/plak çevresinde parlar.
+        if (!reducedMotion && !performanceMode) {
+            Canvas(Modifier.fillMaxSize()) {
+                val pulse = beatPulseProvider().coerceIn(0f, 1f)
+                if (pulse > 0.02f) {
+                    val strokeW = (2.dp.toPx() + pulse * 4.5.dp.toPx())
+                    if (vinylMode) {
+                        drawCircle(
+                            brush = Brush.sweepGradient(listOf(primaryColor, secondaryColor, primaryColor)),
+                            radius = size.toPx() / 2f - strokeW / 2f,
+                            style = Stroke(width = strokeW),
+                            alpha = pulse * 0.62f,
+                        )
+                    } else {
+                        drawRoundRect(
+                            brush = Brush.linearGradient(listOf(primaryColor, secondaryColor)),
+                            cornerRadius = CornerRadius(26.dp.toPx()),
+                            style = Stroke(width = strokeW),
+                            alpha = pulse * 0.55f,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

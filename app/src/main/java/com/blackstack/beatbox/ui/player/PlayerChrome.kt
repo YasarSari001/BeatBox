@@ -118,9 +118,15 @@ import kotlinx.coroutines.withContext
  * olarak kalır ve tema renklerinden bir gradyan devreye girer.
  */
 @Composable
-internal fun PlayerBackdrop(audio: AudioFile, modifier: Modifier = Modifier) {
+internal fun PlayerBackdrop(
+    audio: AudioFile,
+    modifier: Modifier = Modifier,
+    beatPulseProvider: () -> Float = { 0f },
+    edgeAuraEnabled: Boolean = true,
+) {
     val primary = MaterialTheme.colorScheme.primary
     val secondary = MaterialTheme.colorScheme.secondary
+    val tertiary = MaterialTheme.colorScheme.tertiary
     // Tam ekran blur en pahalı efekt; performans modunda ve eski cihazlarda
     // atlanır, yerine yarı saydam kapak dokusu kullanılır.
     val performanceMode = rememberPerformanceMode()
@@ -191,27 +197,38 @@ internal fun PlayerBackdrop(audio: AudioFile, modifier: Modifier = Modifier) {
             Modifier
                 .fillMaxSize()
                 .drawBehind {
-                    // Faz yalnızca çizim aşamasında okunur; her karede
+                    // Faz ve beat yalnızca çizim aşamasında okunur; her karede
                     // recomposition olmaz, sadece bu katman yeniden çizilir.
                     val drift = auroraPhase.value
+                    val pulse = if (animateAurora) beatPulseProvider().coerceIn(0f, 1f) else 0f
                     drawRect(
                         Brush.radialGradient(
-                            colors = listOf(primary.copy(alpha = 0.32f), Color.Transparent),
+                            colors = listOf(primary.copy(alpha = 0.30f + pulse * 0.16f), Color.Transparent),
                             center = Offset(
-                                size.width * (0.5f + 0.10f * drift),
-                                size.height * (0.2f + 0.06f * drift)
+                                size.width * (0.48f + 0.14f * drift),
+                                size.height * (0.18f + 0.08f * drift)
                             ),
-                            radius = size.width * (1f - 0.08f * drift)
+                            radius = size.width * (0.95f - 0.08f * drift + pulse * 0.12f)
                         )
                     )
                     drawRect(
                         Brush.radialGradient(
-                            colors = listOf(secondary.copy(alpha = 0.16f), Color.Transparent),
+                            colors = listOf(secondary.copy(alpha = 0.18f + pulse * 0.12f), Color.Transparent),
                             center = Offset(
-                                size.width * (0.1f + 0.14f * (1f - drift)),
-                                size.height * (0.8f - 0.08f * drift)
+                                size.width * (0.12f + 0.16f * (1f - drift)),
+                                size.height * (0.78f - 0.10f * drift)
                             ),
-                            radius = size.width * (0.9f + 0.1f * drift)
+                            radius = size.width * (0.88f + 0.10f * drift + pulse * 0.10f)
+                        )
+                    )
+                    drawRect(
+                        Brush.radialGradient(
+                            colors = listOf(tertiary.copy(alpha = 0.14f + pulse * 0.10f), Color.Transparent),
+                            center = Offset(
+                                size.width * (0.86f - 0.18f * drift),
+                                size.height * (0.52f + 0.16f * (1f - drift))
+                            ),
+                            radius = size.width * (0.72f + pulse * 0.14f)
                         )
                     )
                     drawRect(
@@ -221,6 +238,45 @@ internal fun PlayerBackdrop(audio: AudioFile, modifier: Modifier = Modifier) {
                             1f to Color.Black.copy(alpha = 0.84f)
                         )
                     )
+                    // Ambient Edge Aura: ekran kenarlarında tempoya duyarlı ince ışık.
+                    if (animateAurora && edgeAuraEnabled) {
+                        val edgeAlpha = (0.08f + pulse * 0.28f).coerceIn(0f, 0.40f)
+                        val edgeDepth = 26.dp.toPx() + pulse * 24.dp.toPx()
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(primary.copy(alpha = edgeAlpha), Color.Transparent),
+                                startY = 0f,
+                                endY = edgeDepth,
+                            ),
+                            size = androidx.compose.ui.geometry.Size(size.width, edgeDepth),
+                        )
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(Color.Transparent, secondary.copy(alpha = edgeAlpha)),
+                                startY = size.height - edgeDepth,
+                                endY = size.height,
+                            ),
+                            topLeft = Offset(0f, size.height - edgeDepth),
+                            size = androidx.compose.ui.geometry.Size(size.width, edgeDepth),
+                        )
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(primary.copy(alpha = edgeAlpha * 0.8f), Color.Transparent),
+                                startX = 0f,
+                                endX = edgeDepth * 0.8f,
+                            ),
+                            size = androidx.compose.ui.geometry.Size(edgeDepth * 0.8f, size.height),
+                        )
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(Color.Transparent, secondary.copy(alpha = edgeAlpha * 0.8f)),
+                                startX = size.width - edgeDepth * 0.8f,
+                                endX = size.width,
+                            ),
+                            topLeft = Offset(size.width - edgeDepth * 0.8f, 0f),
+                            size = androidx.compose.ui.geometry.Size(edgeDepth * 0.8f, size.height),
+                        )
+                    }
                 }
         )
     }

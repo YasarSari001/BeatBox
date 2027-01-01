@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import com.blackstack.beatbox.ui.theme.LocalReducedMotion
+import com.blackstack.beatbox.ui.theme.entranceAnimation
 import com.blackstack.beatbox.ui.theme.scrollMotionBlur
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -167,12 +169,14 @@ fun PlaylistDetailScreen(
                 contentPadding = PaddingValues(bottom = 132.dp)
             ) {
                 item(key = "playlist_header") {
-                    PlaylistDetailHeader(
-                        playlist = pl,
-                        songs = songs,
-                        strings = strings,
-                        onPlayAll = onPlayAll
-                    )
+                    Box(Modifier.entranceAnimation(index = 0)) {
+                        PlaylistDetailHeader(
+                            playlist = pl,
+                            songs = songs,
+                            strings = strings,
+                            onPlayAll = onPlayAll
+                        )
+                    }
                 }
 
                 if (songs.isEmpty()) {
@@ -181,21 +185,24 @@ fun PlaylistDetailScreen(
                     }
                 } else {
                     itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
-                        BeatBoxSongRow(
-                            audio = song,
-                            strings = strings,
-                            isCurrent = currentAudioId == song.id,
-                            isPlaying = isPlaying,
-                            isFavorite = favoriteIds.contains(song.id.toString()),
-                            isSelected = false,
-                            selectionMode = false,
-                            compact = false,
-                            index = index,
-                            onFavClick = { onFavClick(song) },
-                            onDelete = { onDelete(song) },
-                            onRowClick = { onSongClick(song, songs) },
-                            onRowLongClick = { onFavClick(song) }
-                        )
+                        val reduced = LocalReducedMotion.current
+                        Box(if (reduced) Modifier else Modifier.animateItem()) {
+                            BeatBoxSongRow(
+                                audio = song,
+                                strings = strings,
+                                isCurrent = currentAudioId == song.id,
+                                isPlaying = isPlaying,
+                                isFavorite = favoriteIds.contains(song.id.toString()),
+                                isSelected = false,
+                                selectionMode = false,
+                                compact = false,
+                                index = index,
+                                onFavClick = { onFavClick(song) },
+                                onDelete = { onDelete(song) },
+                                onRowClick = { onSongClick(song, songs) },
+                                onRowLongClick = { onFavClick(song) }
+                            )
+                        }
                     }
                 }
             }

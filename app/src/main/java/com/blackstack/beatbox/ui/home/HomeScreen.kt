@@ -3,6 +3,7 @@ package com.blackstack.beatbox.ui.home
 import android.content.Context
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,6 +22,7 @@ import com.blackstack.beatbox.ui.components.VisualizerState
 import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.groupSongsByArtist
 import com.blackstack.beatbox.ui.components.PullToRefresh
+import com.blackstack.beatbox.ui.theme.entranceAnimation
 import com.blackstack.beatbox.ui.theme.scrollMotionBlur
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -122,16 +124,25 @@ fun HomeScreen(
                 }
                 .entries
                 .take(8)
-                .map { (album, songs) ->
-                    val first = songs.first()
+                .map { (album, historySongs) ->
+                    val first = historySongs.first()
+                    // Geçmişte yalnızca tek parça dinlenmiş olsa bile aynı albümün/klasörün
+                    // diğer şarkılarını sıraya dahil et; böylece tek şarkıda takılıp durmaz.
+                    val matchingAlbumSongs = allAudioList.filter { candidate ->
+                        val key = candidate.albumName
+                            ?.takeIf { it.isNotBlank() && !it.equals("<unknown>", ignoreCase = true) }
+                            ?: candidate.folderName
+                        key.ifBlank { strings.get("unknown_album") } == album
+                    }
+                    val shelfSongs = (historySongs + matchingAlbumSongs).distinctBy { it.id }
                     HomeAlbumShelfItem(
                         key = album,
                         title = album,
                         artist = first.albumArtist
                             ?.takeIf { it.isNotBlank() && !it.equals("<unknown>", ignoreCase = true) }
                             ?: first.artist,
-                        coverSong = songs.maxByOrNull { it.artworkPath != null } ?: first,
-                        songs = songs
+                        coverSong = shelfSongs.maxByOrNull { it.artworkPath != null } ?: first,
+                        songs = shelfSongs
                     )
                 }
             // "Kaldığın yerden devam": oynatıcının kaydettiği son konum.
@@ -227,47 +238,55 @@ fun HomeScreen(
 
             if (listenAgain.isNotEmpty()) {
                 item(key = "listen_again") {
-                    HomeListenAgainSection(
-                        albums = listenAgain,
-                        currentAudioId = currentAudioId,
-                        strings = strings,
-                        onPlayAlbum = onPlayArtist
-                    )
+                    Box(Modifier.entranceAnimation(index = 1)) {
+                        HomeListenAgainSection(
+                            albums = listenAgain,
+                            currentAudioId = currentAudioId,
+                            strings = strings,
+                            onPlayAlbum = onPlayArtist
+                        )
+                    }
                 }
             }
 
             if (topSongs.isNotEmpty()) {
                 item(key = "for_you") {
-                    HomeForYouSection(
-                        songs = topSongs,
-                        currentAudioId = currentAudioId,
-                        isPlaying = isPlaying,
-                        visualizerState = visualizerState,
-                        strings = strings,
-                        onPlaySong = onPlaySong
-                    )
+                    Box(Modifier.entranceAnimation(index = 2)) {
+                        HomeForYouSection(
+                            songs = topSongs,
+                            currentAudioId = currentAudioId,
+                            isPlaying = isPlaying,
+                            visualizerState = visualizerState,
+                            strings = strings,
+                            onPlaySong = onPlaySong
+                        )
+                    }
                 }
             }
 
             if (recentlyPlayed.size >= 2) {
                 item(key = "recently_played") {
-                    HomeRecentlyPlayedSection(
-                        songs = recentlyPlayed,
-                        currentAudioId = currentAudioId,
-                        strings = strings,
-                        onPlaySong = onPlaySong
-                    )
+                    Box(Modifier.entranceAnimation(index = 3)) {
+                        HomeRecentlyPlayedSection(
+                            songs = recentlyPlayed,
+                            currentAudioId = currentAudioId,
+                            strings = strings,
+                            onPlaySong = onPlaySong
+                        )
+                    }
                 }
             }
 
             if (recentlyAdded.isNotEmpty()) {
                 item(key = "recently_added") {
-                    HomeRecentlyAddedSection(
-                        songs = recentlyAdded,
-                        currentAudioId = currentAudioId,
-                        strings = strings,
-                        onPlaySong = onPlaySong
-                    )
+                    Box(Modifier.entranceAnimation(index = 4)) {
+                        HomeRecentlyAddedSection(
+                            songs = recentlyAdded,
+                            currentAudioId = currentAudioId,
+                            strings = strings,
+                            onPlaySong = onPlaySong
+                        )
+                    }
                 }
             }
 

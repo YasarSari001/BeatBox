@@ -51,6 +51,7 @@ import com.blackstack.beatbox.AudioFile
 import com.blackstack.beatbox.EQPreset
 import com.blackstack.beatbox.MainActivity
 import com.blackstack.beatbox.Strings
+import com.blackstack.beatbox.audio.BeatSpectrumAnalyzer
 import com.blackstack.beatbox.audio.ReplayGain
 import com.blackstack.beatbox.i18n.appLanguageOf
 import com.blackstack.beatbox.library.LibraryCache
@@ -133,16 +134,23 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
     private var loudnessEnhancer: LoudnessEnhancer? = null
     private var visualizer: Visualizer? = null
     
-    // Real-time audio visualization data
-    @Volatile
-    private var currentLevel: Float = 0f
+    // Real-time audio visualization data (FFT + AGC + peak-hold + beat pulse)
+    private val spectrumAnalyzer = BeatSpectrumAnalyzer(bandCount = 15)
+    @Volatile private var currentLevel: Float = 0f
+    @Volatile private var currentBeatPulse: Float = 0f
+    @Volatile private var currentEstimatedBpm: Int = 0
+    @Volatile private var lastFftTimestampMs: Long = 0L
     private val waveformBuffers = arrayOf(FloatArray(15), FloatArray(15))
+    private val peakBuffers = arrayOf(FloatArray(15), FloatArray(15))
     private var waveformWriteIndex = 0
-    @Volatile
-    private var currentWaveform: FloatArray = waveformBuffers[0]
+    @Volatile private var currentWaveform: FloatArray = waveformBuffers[0]
+    @Volatile private var currentPeaks: FloatArray = peakBuffers[0]
     
     fun getCurrentLevel(): Float = currentLevel
     fun getCurrentWaveform(): FloatArray = currentWaveform.copyOf()
+    fun getCurrentPeaks(): FloatArray = currentPeaks.copyOf()
+    fun getCurrentBeatPulse(): Float = currentBeatPulse
+    fun getEstimatedBpm(): Int = currentEstimatedBpm
     
     var currentPreset: EQPreset = EQPreset.NONE
     @Volatile var customEqLowDb: Float = 0f
@@ -178,9 +186,14 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
     private val headsetReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
             if (intent?.action == Intent.ACTION_HEADSET_PLUG) {
-                when (intent.getIntExtra("state", -1)) {
-                    1 -> if (currentAudio != null && !isPlaying()) resume()
-                    0 -> pause()
+                val state = intent.getIntExtra("state", -1)
+                val previous = lastHeadsetState
+                lastHeadsetState = state
+                // Kayıt anındaki yapışkan state=0 yayını çalmayı duraklatmasın.
+                if (previous == null) return
+                when {
+                    previous == 0 && state == 1 -> if (currentAudio != null && !isPlaying()) resume()
+                    previous == 1 && state == 0 -> pause()
                 }
             }
         }
@@ -188,6 +201,8 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
 
     private var noisyRegistered = false
     private var headsetRegistered = false
+    private var lastHeadsetState: Int? = null
+    @Volatile private var playbackIntended: Boolean = false
     private var volumeObserver: ContentObserver? = null
     private var lastVolume = -1
     var playbackSpeed: Float = 1.0f
@@ -346,9 +361,16 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
         val action = intent?.action
         val activeAudio = currentAudio
         if (activeAudio != null) {
-            startForegroundSafe(buildNotification(activeAudio, isPlaying()))
-        } else if (action != null) {
+            startForegroundSafe(buildNotification(activeAudio, isPlaying() || isPreparing || playbackIntended))
+        } else {
             startForegroundSafe(buildIdleNotification())
+        }
+
+        // MainActivity.playAudio() / resumeAudio() servisi ön plan olarak başlattıysa
+        // play() birkaç milisaniye içinde çağrılacağı için hemen stopSelf() yapma.
+        if (action == ACTION_KEEP_ALIVE) {
+            playbackIntended = true
+            return START_STICKY
         }
 
         if (Intent.ACTION_MEDIA_BUTTON == action) {
@@ -371,6 +393,7 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
             ACTION_NEXT -> if (currentAudio == null) resumeFromCache(1) else handleSkipNext()
             ACTION_PREV -> if (currentAudio == null) resumeFromCache(-1) else handleSkipPrevious()
             ACTION_STOP -> {
+                playbackIntended = false
                 pause()
                 try { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) } catch (_: Exception) {}
                 stopSelf()
@@ -408,6 +431,7 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
             return START_NOT_STICKY
         }
         if (currentAudio == null && action == null) {
+            try { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) } catch (_: Exception) {}
             stopSelf()
             return START_NOT_STICKY
         }
@@ -437,7 +461,7 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
         }
         if (allowRepeatOne && repeatMode == 2) {
             currentAudio?.let {
-                play(it, crossfade = false, startPositionMs = 0)
+                play(it, crossfade = false, startPositionMs = 0, restartIfSame = true)
             }
             return
         }
@@ -454,7 +478,11 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
     }
 
     private fun playFallbackTrack(stepDelta: Int) {
-        val queue = fallbackQueue.ifEmpty { LibraryCache.load(this)?.songs.orEmpty() }
+        val queue = if (fallbackQueue.size > 1) {
+            fallbackQueue
+        } else {
+            LibraryCache.load(this)?.songs?.takeIf { it.isNotEmpty() } ?: fallbackQueue
+        }
         if (queue.isEmpty()) return
         val currentId = currentAudio?.id
         val target = if (stepDelta >= 0) {
@@ -464,18 +492,20 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
         } ?: return
         val crossfade = getSharedPreferences("BeatBoxSettings", Context.MODE_PRIVATE)
             .getBoolean("crossfade_enabled", true)
-        play(target, crossfade = crossfade, startPositionMs = 0)
+        play(target, crossfade = crossfade, startPositionMs = 0, restartIfSame = true)
     }
 
     private fun ensureStartedForPlayback() {
-        val serviceIntent = Intent(this, MediaPlaybackService::class.java)
+        val serviceIntent = Intent(this, MediaPlaybackService::class.java).apply {
+            action = ACTION_KEEP_ALIVE
+        }
         try {
-            startService(serviceIntent)
-        } catch (_: Exception) {
+            ContextCompat.startForegroundService(this, serviceIntent)
+        } catch (e: Exception) {
             try {
-                ContextCompat.startForegroundService(this, serviceIntent)
-            } catch (e: Exception) {
-                Log.w("BeatBox", "Could not self-start playback service: ${e.message}")
+                startService(serviceIntent)
+            } catch (inner: Exception) {
+                Log.w("BeatBox", "Could not self-start playback service: ${e.message} / ${inner.message}")
             }
         }
     }
@@ -495,14 +525,16 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
         saveResumePoint()
-        if (!isPlaying() && !isPreparing) {
+        val keepAlive = isPlaying() || isPreparing || playbackIntended
+        Log.i("BeatBox", "onTaskRemoved: keepAlive=$keepAlive playing=${isPlaying()} preparing=$isPreparing intended=$playbackIntended")
+        if (!keepAlive) {
             try { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) } catch (_: Exception) {}
             stopSelf()
         } else {
             // Görev son uygulamalardan silindiğinde çalan şarkı ön plan servisi olarak sürer.
             currentAudio?.let { audio ->
                 startForegroundSafe(buildNotification(audio, true))
-                ensureStartedForPlayback()
+                updateMediaSession(audio, isPlaying() || isPreparing)
             }
         }
     }
@@ -530,11 +562,17 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
         }
     }
 
-    fun play(audio: AudioFile, crossfade: Boolean = false, startPositionMs: Int = 0) {
+    fun play(
+        audio: AudioFile,
+        crossfade: Boolean = false,
+        startPositionMs: Int = 0,
+        restartIfSame: Boolean = false,
+    ) {
         android.util.Log.d("MediaPlaybackService", "play() called for: ${audio.title}, crossfade: $crossfade")
         
         if (!requestAudioFocus()) {
             android.util.Log.e("MediaPlaybackService", "Failed to get audio focus!")
+            playbackIntended = false
             return
         }
         
@@ -549,8 +587,9 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
                 scrobbleJob?.cancel()
                 scrobbleJob = null
                 isPreparing = true
-                // Start foreground with loading notification and promote to started service
-                startForegroundSafe(buildNotification(audio, false))
+                playbackIntended = true
+                // Start foreground immediately as ongoing mediaPlayback so Android 14–16 never drops it
+                startForegroundSafe(buildNotification(audio, true))
                 ensureStartedForPlayback()
             }
             
@@ -689,11 +728,32 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
                 // ✅ Album art loading moved to onPrepared callback
             } else { 
                 mediaPlayer?.let { player ->
+                    if (restartIfSame) {
+                        // Tekrar/otomatik geçiş sırasında aynı şarkı seçildiyse
+                        // crossfade bitişinde duraklatmak yerine baştan çalmaya devam et.
+                        stopCrossfadeMonitoring()
+                        playbackIntended = true
+                        try {
+                            player.seekTo(startPositionMs.coerceAtLeast(0))
+                            if (!player.isPlaying) player.start()
+                            startForegroundSafe(buildNotification(audio, true))
+                            ensureStartedForPlayback()
+                            updateMediaSession(audio, true)
+                            onPlaybackStateChanged?.invoke(true)
+                            startStatsTracking()
+                            updateVisualizerState(true)
+                            startCrossfadeMonitoring(player)
+                        } catch (e: Exception) {
+                            e.printStackTrace()
+                        }
+                        return
+                    }
                     if (player.isPlaying) { 
                         pause()
                         return 
                     } else {
                         try { 
+                            playbackIntended = true
                             player.start()
                             startForegroundSafe(buildNotification(audio, true))
                             ensureStartedForPlayback()
@@ -723,6 +783,7 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
             }
         } catch (e: Exception) {
             isPreparing = false
+            playbackIntended = false
             android.util.Log.e("BeatBox", "Play error", e)
             // Çalınmaya çalışılan parça gerçekten açılamadı.
             onPlaybackError?.invoke(audio, e.message ?: e.javaClass.simpleName)
@@ -828,49 +889,41 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
                             waveform: ByteArray?,
                             samplingRate: Int
                         ) {
+                            // Bazı cihazlarda FFT akışı gecikirse yedek olarak genel RMS tutulur.
                             if (waveform == null || waveform.isEmpty()) return
-                            
-                            // Calculate overall level (RMS)
+                            val now = SystemClock.elapsedRealtime()
+                            if (now - lastFftTimestampMs < 400L) return
                             var sum = 0f
                             for (b in waveform) {
                                 val v = (b.toInt() and 0xFF) - 128
                                 sum += v * v
                             }
-                            val mean = sum / waveform.size
-                            val rms = kotlin.math.sqrt(mean)
+                            val rms = kotlin.math.sqrt(sum / waveform.size)
                             val normalized = (rms / 50f).coerceIn(0f, 1f)
                             currentLevel = (currentLevel * 0.5f) + (normalized * 0.5f)
-                            
-                            // Calculate per-bar levels for visualizer (15 bars) without per-frame allocation
+
                             val barCount = 15
                             val samplesPerBar = waveform.size / barCount
                             val prevWaveform = currentWaveform
                             val nextIndex = waveformWriteIndex xor 1
                             val newWaveform = waveformBuffers[nextIndex]
-                            
+                            val newPeaks = peakBuffers[nextIndex]
                             for (i in 0 until barCount) {
                                 val startIdx = i * samplesPerBar
                                 val endIdx = kotlin.math.min(startIdx + samplesPerBar, waveform.size)
                                 var barSum = 0f
-                                
                                 for (j in startIdx until endIdx) {
                                     val v = (waveform[j].toInt() and 0xFF) - 128
                                     barSum += kotlin.math.abs(v).toFloat()
                                 }
-                                
-                                val barMean = barSum / (endIdx - startIdx)
-                                // Reduce sensitivity - only strong sounds trigger bars
-                                val barNormalized = (barMean / 80f).coerceIn(0f, 1f)
-                                
-                                // Apply threshold - ignore very quiet sounds
+                                val barNormalized = ((barSum / (endIdx - startIdx).coerceAtLeast(1)) / 80f).coerceIn(0f, 1f)
                                 val thresholded = if (barNormalized < 0.05f) 0f else (barNormalized - 0.05f) / 0.95f
-                                
-                                // Responsive smoothing (0.5/0.5)
                                 newWaveform[i] = (prevWaveform[i] * 0.5f) + (thresholded * 0.5f)
+                                newPeaks[i] = maxOf(newWaveform[i], currentPeaks[i] * 0.94f)
                             }
-                            
                             waveformWriteIndex = nextIndex
                             currentWaveform = newWaveform
+                            currentPeaks = newPeaks
                         }
 
                         override fun onFftDataCapture(
@@ -878,12 +931,26 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
                             fft: ByteArray?,
                             samplingRate: Int
                         ) {
-                            // Şimdilik FFT kullanılmıyor
+                            if (fft == null || fft.size < 8) return
+                            val now = SystemClock.elapsedRealtime()
+                            lastFftTimestampMs = now
+                            val frame = spectrumAnalyzer.processAndroidFft(fft, samplingRate, now)
+                            val nextIndex = waveformWriteIndex xor 1
+                            val nextBands = waveformBuffers[nextIndex]
+                            val nextPeaks = peakBuffers[nextIndex]
+                            frame.bands.copyInto(nextBands)
+                            frame.peaks.copyInto(nextPeaks)
+                            waveformWriteIndex = nextIndex
+                            currentWaveform = nextBands
+                            currentPeaks = nextPeaks
+                            currentLevel = frame.level
+                            currentBeatPulse = frame.beatPulse
+                            currentEstimatedBpm = frame.estimatedBpm
                         }
                     },
                     desiredRate,
                     true,
-                    false
+                    true
                 )
                 enabled = uiForeground && isPlaying()
                 android.util.Log.d("BeatBox", "Visualizer configured (enabled=$enabled)")
@@ -1120,6 +1187,7 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
 
     fun pause() {
         isPreparing = false
+        playbackIntended = false
         stopCrossfadeMonitoring()
         stopStatsTracking()
         updateVisualizerState(false)
@@ -1148,6 +1216,7 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
     fun resume() {
         if (requestAudioFocus()) {
             try {
+                playbackIntended = true
                 mediaPlayer?.start()
                 onPlaybackStateChanged?.invoke(true)
                 startStatsTracking()
@@ -1277,6 +1346,10 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
 
     private fun updateVisualizerState(playing: Boolean = isPlaying()) {
         val shouldEnable = uiForeground && playing
+        if (!shouldEnable) {
+            currentBeatPulse = 0f
+            spectrumAnalyzer.reset()
+        }
         try {
             if (visualizer?.enabled != shouldEnable) {
                 visualizer?.enabled = shouldEnable
@@ -1349,6 +1422,8 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
                 )
             )
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setShowWhen(false)
@@ -1380,7 +1455,7 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
                 ).build()
             )
             .setDeleteIntent(actionIntent(ACTION_STOP))
-            .setOngoing(playing)
+            .setOngoing(playing || isPreparing || playbackIntended)
             .build()
     }
 
@@ -1515,7 +1590,12 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
         }
     }
 
-    private fun actionIntent(action: String) = PendingIntent.getService(this, action.hashCode(), Intent(this, MediaPlaybackService::class.java).apply { this.action = action }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    private fun actionIntent(action: String) = PendingIntent.getForegroundService(
+        this,
+        action.hashCode(),
+        Intent(this, MediaPlaybackService::class.java).apply { this.action = action },
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
@@ -1524,7 +1604,9 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
 
     override fun onDestroy() {
         super.onDestroy()
+        Log.i("BeatBox", "MediaPlaybackService onDestroy")
         isPreparing = false
+        playbackIntended = false
         headsetClickHandler.removeCallbacks(headsetClickRunnable)
         
         // Cancel monitoring and stats jobs
@@ -1601,5 +1683,6 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
         const val ACTION_SPEED = "com.blackstack.beatbox.SPEED"
         const val ACTION_EQ = "com.blackstack.beatbox.EQ"
         const val ACTION_TOGGLE = "com.blackstack.beatbox.TOGGLE"
+        const val ACTION_KEEP_ALIVE = "com.blackstack.beatbox.KEEP_ALIVE"
     }
 }

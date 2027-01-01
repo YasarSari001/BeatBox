@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import com.blackstack.beatbox.AppLanguage
 import com.blackstack.beatbox.EQPreset
 import com.blackstack.beatbox.Strings
+import com.blackstack.beatbox.audio.VisualizerStyle
 import java.io.File
 
 /** Hakkında ekranındaki güncelleme denetiminin durumu. */
@@ -94,6 +95,8 @@ fun SettingsPage(
     onThemeChange: (DesktopTheme) -> Unit,
     visualizerEnabled: Boolean,
     onVisualizerChange: (Boolean) -> Unit,
+    visualizerStyle: VisualizerStyle = VisualizerStyle.BARS,
+    onVisualizerStyleChange: (VisualizerStyle) -> Unit = {},
     closeToTray: Boolean,
     onCloseToTrayChange: (Boolean) -> Unit,
     glassEnabled: Boolean,
@@ -254,6 +257,30 @@ fun SettingsPage(
                 subtitle = strings.dt("visualizer_desc"),
             ) {
                 Switch(checked = visualizerEnabled, onCheckedChange = onVisualizerChange)
+            }
+            if (visualizerEnabled) {
+                SettingsDivider()
+                SettingsRow(
+                    icon = Icons.Rounded.Tune,
+                    title = strings.get("visualizer_style"),
+                    subtitle = "",
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        VisualizerStyle.entries.forEach { style ->
+                            val label = when (style) {
+                                VisualizerStyle.BARS -> strings.get("viz_style_bars")
+                                VisualizerStyle.AURORA_WAVE -> strings.get("viz_style_wave")
+                                VisualizerStyle.RADIAL_RING -> strings.get("viz_style_radial")
+                                VisualizerStyle.MINIMAL_LINE -> strings.get("viz_style_line")
+                            }
+                            Chip(
+                                text = label,
+                                selected = visualizerStyle == style,
+                                onClick = { onVisualizerStyleChange(style) },
+                            )
+                        }
+                    }
+                }
             }
             SettingsDivider()
             SettingsRow(

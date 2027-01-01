@@ -109,6 +109,7 @@ import androidx.compose.ui.window.rememberWindowState
 import com.blackstack.beatbox.AppLanguage
 import com.blackstack.beatbox.EQPreset
 import com.blackstack.beatbox.Strings
+import com.blackstack.beatbox.audio.VisualizerStyle
 import com.blackstack.beatbox.connect.ConnectAction
 import com.blackstack.beatbox.connect.ConnectState
 import com.blackstack.beatbox.playlist.M3uEntry
@@ -538,6 +539,13 @@ private fun BeatBoxDesktop(
         runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrDefault("BeatBox-PC")
     }
     var visualizerEnabled by remember { mutableStateOf(prefs.getBoolean("visualizer", true)) }
+    var visualizerStyle by remember {
+        val raw = prefs.get("visualizer_style", VisualizerStyle.BARS.name)
+        mutableStateOf(
+            runCatching { VisualizerStyle.valueOf(raw ?: VisualizerStyle.BARS.name) }
+                .getOrDefault(VisualizerStyle.BARS)
+        )
+    }
     var folder by remember {
         mutableStateOf(prefs.get("folder", null)?.let { File(it) }?.takeIf { it.isDirectory })
     }
@@ -1142,6 +1150,7 @@ private fun BeatBoxDesktop(
                             isPlaying = isPlaying,
                             engine = engine,
                             visualizerEnabled = visualizerEnabled,
+                            visualizerStyle = visualizerStyle,
                             performanceMode = performanceMode,
                             audioCount = audioTracks.size,
                             videoCount = tracks.count { it.kind == MediaKind.VIDEO },
@@ -1305,6 +1314,11 @@ private fun BeatBoxDesktop(
                             onVisualizerChange = {
                                 visualizerEnabled = it
                                 prefs.putBoolean("visualizer", it)
+                            },
+                            visualizerStyle = visualizerStyle,
+                            onVisualizerStyleChange = {
+                                visualizerStyle = it
+                                prefs.put("visualizer_style", it.name)
                             },
                             closeToTray = closeToTray,
                             onCloseToTrayChange = onCloseToTrayChange,
@@ -1552,6 +1566,7 @@ private fun BeatBoxDesktop(
                 duration = duration,
                 engine = engine,
                 visualizerEnabled = visualizerEnabled,
+                visualizerStyle = visualizerStyle,
                 performanceMode = performanceMode,
                 volume = volume,
                 eqPreset = eqPreset,
@@ -1819,6 +1834,7 @@ private fun HomePage(
     isPlaying: Boolean,
     engine: AudioEngine,
     visualizerEnabled: Boolean,
+    visualizerStyle: VisualizerStyle = VisualizerStyle.BARS,
     performanceMode: Boolean,
     audioCount: Int,
     videoCount: Int,
@@ -1888,6 +1904,7 @@ private fun HomePage(
                         accent = MaterialTheme.colorScheme.primary,
                         secondary = MaterialTheme.colorScheme.secondary,
                         performanceMode = performanceMode,
+                        style = visualizerStyle,
                         modifier = Modifier.width(220.dp).height(64.dp),
                     )
                 }
@@ -2262,6 +2279,7 @@ private fun NowPlayingPanel(
     duration: Double,
     engine: AudioEngine,
     visualizerEnabled: Boolean,
+    visualizerStyle: VisualizerStyle = VisualizerStyle.BARS,
     performanceMode: Boolean,
     volume: Float,
     eqPreset: EQPreset,
@@ -2332,6 +2350,7 @@ private fun NowPlayingPanel(
                 accent = accent,
                 secondary = MaterialTheme.colorScheme.secondary,
                 performanceMode = performanceMode,
+                style = visualizerStyle,
                 modifier = Modifier.fillMaxWidth().height(86.dp),
             )
         } else {

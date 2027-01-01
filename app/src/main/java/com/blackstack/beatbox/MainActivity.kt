@@ -488,21 +488,25 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         // modda ~3 FPS'te güncellenir.
         val performanceMode = com.blackstack.beatbox.ui.theme.rememberPerformanceMode()
 
-        // Optimized polling: Only polls when playing, saving CPU & eliminating background lag
+        // Optimized polling: ~20 FPS for crisp beat-reactive Canvas, ~3.5 FPS in performance mode
         LaunchedEffect(isPlaying.value, performanceMode) {
             if (isPlaying.value) {
                 withContext(Dispatchers.Default) {
                     while (isActive && isPlaying.value) {
                         try {
-                            val level = musicService?.getCurrentLevel() ?: 0f
-                            val waveform = musicService?.getCurrentWaveform()
+                            val svc = musicService
+                            val level = svc?.getCurrentLevel() ?: 0f
+                            val waveform = svc?.getCurrentWaveform()
                                 ?: FloatArray(VISUALIZER_BUCKETS)
-                            // Snapshot durumu ana iş parçacığına geçmeden yazılır.
-                            visualizerState.update(level, waveform)
+                            val peaks = svc?.getCurrentPeaks()
+                                ?: FloatArray(VISUALIZER_BUCKETS)
+                            val beatPulse = svc?.getCurrentBeatPulse() ?: 0f
+                            val bpm = svc?.getEstimatedBpm() ?: 0
+                            visualizerState.update(level, waveform, peaks, beatPulse, bpm)
                         } catch (e: Exception) {
                             // Ignore errors silently
                         }
-                        delay(if (performanceMode) 300 else 120)
+                        delay(if (performanceMode) 280 else 50)
                     }
                 }
             } else {
@@ -644,19 +648,36 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         }
     }
 
+    private fun promotePlaybackServiceForeground() {
+        val serviceIntent = Intent(this, MediaPlaybackService::class.java).apply {
+            action = MediaPlaybackService.ACTION_KEEP_ALIVE
+        }
+        try {
+            androidx.core.content.ContextCompat.startForegroundService(this, serviceIntent)
+        } catch (e: Exception) {
+            Log.w("MainActivity", "startForegroundService failed: ${e.message}")
+        }
+    }
+
     /** [startPositionMs] verilirse şarkı o konumdan başlar (devam kartı). */
-    fun playAudio(audio: AudioFile, startPositionMs: Int = 0) {
+    fun playAudio(audio: AudioFile, startPositionMs: Int = 0, restartIfSame: Boolean = false) {
         // Yeni parça denenirken önceki şarkının hata işareti kapakta kalmaz.
         PlaybackErrorState.clear()
         android.util.Log.d("MainActivity", "playAudio called for: ${audio.title}")
         android.util.Log.d("MainActivity", "musicService is null: ${musicService == null}")
         android.util.Log.d("MainActivity", "serviceBound: $serviceBound")
-        musicService?.play(audio, prefs.getBoolean("crossfade_enabled", true), startPositionMs)
+        // Android 14–16'da servisin arka plandan silinmemesi için ön plandaki
+        // Activity üzerinden startForegroundService() ile başlatılmış duruma geçir.
+        promotePlaybackServiceForeground()
+        musicService?.play(audio, prefs.getBoolean("crossfade_enabled", true), startPositionMs, restartIfSame)
     }
 
     /** İki yerel şarkıyı eş-zamanlı karıştırır. Başarısızsa "Yapılamaz" nedeni döner. */
     fun pauseAudio(audio: AudioFile?) { musicService?.pause() }
-    fun resumeAudio(audio: AudioFile?) { musicService?.resume() }
+    fun resumeAudio(audio: AudioFile?) {
+        promotePlaybackServiceForeground()
+        musicService?.resume()
+    }
     fun syncPlaybackQueue(queue: List<AudioFile>, shuffle: Boolean, repeatMode: Int) {
         if (queue.isEmpty()) return
         lastQueue = queue
