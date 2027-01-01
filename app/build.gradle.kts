@@ -24,17 +24,25 @@ android {
     compileSdk = 37
 
     /*
-     * Tüm derlemeler aynı anahtarla imzalanır. Anahtar depoda tutulur çünkü
-     * APK yalnızca GitHub Releases üzerinden dağıtılıyor; GitHub runner'ları her
-     * çalışmada yeni bir debug anahtarı ürettiği için her sürüm farklı imzayla
-     * çıkıyor ve güncellemeler "paket çakışıyor" hatasıyla kurulamıyordu.
+     * Tüm derlemeler aynı anahtarla imzalanır. Önce ortam değişkenleri /
+     * Gradle özellikleri okunur; tanımlı değilse GitHub Releases üzerinden
+     * güncelleme uyumluluğunu korumak için depodaki anahtara düşülür.
+     * Depo herkese açıksa anahtarı GitHub Secrets'a taşıyıp depodan kaldırın.
      */
     signingConfigs {
         create("beatbox") {
-            storeFile = rootProject.file("keystore/beatbox.jks")
-            storePassword = "beatbox"
-            keyAlias = "beatbox"
-            keyPassword = "beatbox"
+            val customStore = System.getenv("BEATBOX_KEYSTORE_PATH")
+                ?: (project.findProperty("beatbox.keystore.path") as? String)
+            val customStorePass = System.getenv("BEATBOX_KEYSTORE_PASSWORD")
+                ?: (project.findProperty("beatbox.keystore.password") as? String)
+            val customAlias = System.getenv("BEATBOX_KEY_ALIAS")
+                ?: (project.findProperty("beatbox.key.alias") as? String)
+            val customKeyPass = System.getenv("BEATBOX_KEY_PASSWORD")
+                ?: (project.findProperty("beatbox.key.password") as? String)
+            storeFile = if (!customStore.isNullOrBlank()) file(customStore) else rootProject.file("keystore/beatbox.jks")
+            storePassword = customStorePass ?: "beatbox"
+            keyAlias = customAlias ?: "beatbox"
+            keyPassword = customKeyPass ?: "beatbox"
         }
     }
 

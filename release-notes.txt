@@ -1,6 +1,13 @@
-BeatBox 3.9.50
-• Faz 6 başladı: Ayarlar > Kişiselleştirme'de günlük hedef seçilebilir (Kapalı, 5, 10, 20, 40 çalma)
-• Dinleme özetinin Genel sekmesinde bugünkü hedef ilerlemesi ve kalan çalma sayısı görünür
-• Simge çizgilerinin çizimi önbelleğe alındı; her karede daha az hesap yapılır
-• Kullanılmayan eski logo dosyası kaldırıldı
-• Yol haritasına Faz 6 taslağı eklendi: yeni özellikler, cihaz testi, yayın sonrası izleme
+BeatBox 3.9.51
+• Çalma listeleri M3U dosyası olarak dışa aktarılabilir ve M3U dosyasından içe aktarılabilir
+• Akıllı listeler eklendi: favoriler, en yüksek puanlılar ve kural ile süzülen kendi listelerin
+• Kütüphanede kopya şarkıları bulma süzgeci eklendi
+• Ekolayzere "Özel" ayarı eklendi; düşük, orta ve tiz ayarların kaydedilir
+• Uyku zamanlayıcısına "şarkı bitince dur" seçeneği eklendi
+• Ayarlardan yedek alınıp geri yüklenebilir (beatbox-yedek.json)
+• BeatBox Connect eklendi: telefon ve masaüstü aynı ağda eşleşir; uzaktan oynatma, yedek eşitleme
+• Oynatıcıda dalga biçimi ilerleme çubuğu ve ReplayGain ses dengesi eklendi
+• Dinleme özetinde söz paylaşım kartı: seçilen sözlerden resim veya video kaydetme ve paylaşma
+• Yeni özelliklerin metinleri 12 dile eklendi
+• Masaüstü güncelleyici EXE dosyasını SHA-256 özetiyle doğrular; sürüm imza bilgileri ortam değişkeninden okunabilir
+• Test ve lint adımları CI'ya eklendi; çekirdek modüle birim testleri eklendi

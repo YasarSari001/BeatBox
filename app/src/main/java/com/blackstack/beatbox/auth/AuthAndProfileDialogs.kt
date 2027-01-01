@@ -29,8 +29,8 @@ fun ProfileDialog(
     onSaveProfile: (UserProfile) -> Unit,
     onLogout: () -> Unit
 ) {
-    var displayName by remember { mutableStateOf(user.displayName) }
-    var bio by remember { mutableStateOf(user.bio) }
+    var displayName by remember { mutableStateOf(user.displayName.ifBlank { strings.get("listener") }) }
+    var bio by remember { mutableStateOf(user.bio.ifBlank { strings.get("default_bio") }) }
     var email by remember { mutableStateOf(user.email) }
     var phone by remember { mutableStateOf(user.phoneNumber) }
     var avatarId by remember { mutableIntStateOf(user.avatarId) }
@@ -81,7 +81,7 @@ fun ProfileDialog(
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(strings.get("edit_profile"), fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    Text("${strings.get("session")}: ${user.authProvider.label}", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                    Text("${strings.get("session")}: ${user.authProvider.localizedLabel(strings)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
                 }
             }
         },

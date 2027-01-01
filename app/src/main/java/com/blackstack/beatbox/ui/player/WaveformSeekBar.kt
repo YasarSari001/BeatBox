@@ -1,5 +1,6 @@
 package com.blackstack.beatbox.ui.player
 
+import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -10,9 +11,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import com.blackstack.beatbox.playback.WaveformExtractor
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -57,11 +61,25 @@ fun WaveformSeekBar(
     contentDescription: String,
     onScrub: (Float) -> Unit,
     onScrubFinished: (Float) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Gerçek dalga formu çıkarımı için ses dosyası adresi. */
+    audioUri: Uri? = null
 ) {
+    val context = LocalContext.current
     var scrubFraction by remember { mutableStateOf<Float?>(null) }
     val shown = (scrubFraction ?: progress).coerceIn(0f, 1f)
-    val envelope = remember(audioKey) { waveformEnvelope(audioKey) }
+    val fallbackEnvelope = remember(audioKey) { waveformEnvelope(audioKey) }
+    val envelope by produceState(
+        initialValue = fallbackEnvelope,
+        key1 = audioKey,
+        key2 = audioUri
+    ) {
+        value = fallbackEnvelope
+        val uri = audioUri ?: return@produceState
+        WaveformExtractor.load(context, audioKey, uri, durationMs)?.let { real ->
+            value = real
+        }
+    }
     val liveWaveform = visualizerState.waveform
 
     val energy = remember(liveWaveform, isPlaying) {

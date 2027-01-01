@@ -169,8 +169,6 @@ fun OnboardingScreen(strings: Strings, onFinish: () -> Unit) {
         ) { pageIndex ->
             val page = pages[pageIndex]
             val accent = if (page.demo == OnboardingDemo.THEME) demoAccent else page.accentColor
-            // Sayfa kayarken içerik biraz daha yavaş kayar (parallax).
-            val offset = (pagerState.currentPage - pageIndex) + pagerState.currentPageOffsetFraction
 
             Column(
                 modifier = Modifier
@@ -178,6 +176,9 @@ fun OnboardingScreen(strings: Strings, onFinish: () -> Unit) {
                     .padding(horizontal = 32.dp, vertical = 60.dp)
                     .graphicsLayer {
                         if (!reducedMotion) {
+                            // Sayfa kayarken içerik biraz daha yavaş kayar (parallax).
+                            val offset = (pagerState.currentPage - pageIndex) +
+                                pagerState.currentPageOffsetFraction
                             translationX = -offset * 56.dp.toPx()
                             alpha = (1f - abs(offset) * 0.45f).coerceIn(0.2f, 1f)
                         }

@@ -1018,402 +1018,1036 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
         "ar" to "التشغيل", "ko" to "재생"
     ),
     "integrations" to mapOf(
-        "en" to "Integrations", "tr" to "Entegrasyonlar"
+        "en" to "Integrations", "tr" to "Entegrasyonlar",
+        "es" to "Integraciones", "fr" to "Intégrations",
+        "de" to "Integrationen", "it" to "Integrazioni",
+        "pt" to "Integrações", "ru" to "Интеграции",
+        "ja" to "連携", "zh" to "集成",
+        "ar" to "التكاملات", "ko" to "연동"
     ),
     "integrations_desc" to mapOf(
-        "en" to "Scrobbling and lyrics sources", "tr" to "Scrobble ve şarkı sözü kaynakları"
+        "en" to "Scrobbling and lyrics sources", "tr" to "Scrobble ve şarkı sözü kaynakları",
+        "es" to "Scrobbling y fuentes de letras", "fr" to "Scrobbling et sources de paroles",
+        "de" to "Scrobbling und Songtextquellen", "it" to "Scrobbling e fonti dei testi",
+        "pt" to "Scrobbling e fontes de letras", "ru" to "Скробблинг и источники текстов",
+        "ja" to "スクロブルと歌詞ソース", "zh" to "记录播放与歌词来源",
+        "ar" to "مزامنة الاستماع ومصادر كلمات الأغاني", "ko" to "스크로블링 및 가사 소스"
     ),
     "listenbrainz" to mapOf(
-        "en" to "ListenBrainz", "tr" to "ListenBrainz"
+        "en" to "ListenBrainz", "tr" to "ListenBrainz",
+        "es" to "ListenBrainz", "fr" to "ListenBrainz",
+        "de" to "ListenBrainz", "it" to "ListenBrainz",
+        "pt" to "ListenBrainz", "ru" to "ListenBrainz",
+        "ja" to "ListenBrainz", "zh" to "ListenBrainz",
+        "ar" to "ListenBrainz", "ko" to "ListenBrainz"
     ),
     "listenbrainz_enabled" to mapOf(
-        "en" to "Scrobble to ListenBrainz", "tr" to "ListenBrainz'e scrobble et"
+        "en" to "Scrobble to ListenBrainz", "tr" to "ListenBrainz'e scrobble et",
+        "es" to "Hacer scrobble en ListenBrainz", "fr" to "Scrobbler sur ListenBrainz",
+        "de" to "An ListenBrainz scrobbeln", "it" to "Scrobbla su ListenBrainz",
+        "pt" to "Fazer scrobble no ListenBrainz", "ru" to "Скробблить в ListenBrainz",
+        "ja" to "ListenBrainzにスクロブル", "zh" to "向 ListenBrainz 记录播放",
+        "ar" to "مزامنة الاستماع مع ListenBrainz", "ko" to "ListenBrainz에 스크로블"
     ),
     "listenbrainz_desc" to mapOf(
-        "en" to "Send your listening history with a personal token", "tr" to "Dinleme geçmişini kişisel token ile gönder"
+        "en" to "Send your listening history with a personal token", "tr" to "Dinleme geçmişini kişisel token ile gönder",
+        "es" to "Envía tu historial de escucha con un token personal", "fr" to "Envoyez votre historique d'écoute avec un jeton personnel",
+        "de" to "Sende deinen Hörverlauf mit einem persönlichen Token", "it" to "Invia la tua cronologia di ascolto con un token personale",
+        "pt" to "Envie seu histórico de audição com um token pessoal", "ru" to "Отправляйте историю прослушиваний с помощью личного токена",
+        "ja" to "個人トークンで再生履歴を送信します", "zh" to "使用个人令牌发送你的收听历史",
+        "ar" to "أرسل سجل استماعك باستخدام رمز شخصي", "ko" to "개인 토큰으로 청취 기록을 전송합니다"
     ),
     "listenbrainz_token" to mapOf(
-        "en" to "ListenBrainz token", "tr" to "ListenBrainz token'ı"
+        "en" to "ListenBrainz token", "tr" to "ListenBrainz token'ı",
+        "es" to "Token de ListenBrainz", "fr" to "Jeton ListenBrainz",
+        "de" to "ListenBrainz-Token", "it" to "Token ListenBrainz",
+        "pt" to "Token do ListenBrainz", "ru" to "Токен ListenBrainz",
+        "ja" to "ListenBrainz トークン", "zh" to "ListenBrainz 令牌",
+        "ar" to "رمز ListenBrainz", "ko" to "ListenBrainz 토큰"
     ),
     "listenbrainz_token_missing" to mapOf(
-        "en" to "No token configured", "tr" to "Token ayarlanmadı"
+        "en" to "No token configured", "tr" to "Token ayarlanmadı",
+        "es" to "No hay token configurado", "fr" to "Aucun jeton configuré",
+        "de" to "Kein Token konfiguriert", "it" to "Nessun token configurato",
+        "pt" to "Nenhum token configurado", "ru" to "Токен не задан",
+        "ja" to "トークンが未設定です", "zh" to "未配置令牌",
+        "ar" to "لم يتم تعيين رمز", "ko" to "설정된 토큰 없음"
     ),
     "listenbrainz_token_hint" to mapOf(
-        "en" to "Create a token at listenbrainz.org/profile and paste it here.", "tr" to "listenbrainz.org/profile adresinden token oluşturup buraya yapıştırın."
+        "en" to "Create a token at listenbrainz.org/profile and paste it here.", "tr" to "listenbrainz.org/profile adresinden token oluşturup buraya yapıştırın.",
+        "es" to "Crea un token en listenbrainz.org/profile y pégalo aquí.", "fr" to "Créez un jeton sur listenbrainz.org/profile et collez-le ici.",
+        "de" to "Erstelle ein Token auf listenbrainz.org/profile und füge es hier ein.", "it" to "Crea un token su listenbrainz.org/profile e incollalo qui.",
+        "pt" to "Crie um token em listenbrainz.org/profile e cole-o aqui.", "ru" to "Создайте токен на listenbrainz.org/profile и вставьте его сюда.",
+        "ja" to "listenbrainz.org/profile でトークンを作成し、ここに貼り付けてください。", "zh" to "在 listenbrainz.org/profile 创建令牌并粘贴到此处。",
+        "ar" to "أنشئ رمزًا من listenbrainz.org/profile والصقه هنا.", "ko" to "listenbrainz.org/profile에서 토큰을 만들어 여기에 붙여넣으세요."
     ),
     "now_playing" to mapOf(
-        "en" to "Send now playing", "tr" to "Şimdi çalıyor gönder"
+        "en" to "Send now playing", "tr" to "Şimdi çalıyor gönder",
+        "es" to "Enviar canción actual", "fr" to "Envoyer le titre en cours",
+        "de" to "Aktuellen Titel senden", "it" to "Invia brano in riproduzione",
+        "pt" to "Enviar música atual", "ru" to "Отправлять текущий трек",
+        "ja" to "再生中の曲を送信", "zh" to "发送当前播放",
+        "ar" to "إرسال المقطع الحالي", "ko" to "현재 재생 중인 곡 전송"
     ),
     "test_connection" to mapOf(
-        "en" to "Test connection", "tr" to "Bağlantıyı test et"
+        "en" to "Test connection", "tr" to "Bağlantıyı test et",
+        "es" to "Probar conexión", "fr" to "Tester la connexion",
+        "de" to "Verbindung testen", "it" to "Verifica connessione",
+        "pt" to "Testar conexão", "ru" to "Проверить подключение",
+        "ja" to "接続テスト", "zh" to "测试连接",
+        "ar" to "اختبار الاتصال", "ko" to "연결 테스트"
     ),
     "connected_as" to mapOf(
-        "en" to "Connected as %s", "tr" to "%s olarak bağlandı"
+        "en" to "Connected as %s", "tr" to "%s olarak bağlandı",
+        "es" to "Conectado como %s", "fr" to "Connecté en tant que %s",
+        "de" to "Verbunden als %s", "it" to "Connesso come %s",
+        "pt" to "Conectado como %s", "ru" to "Подключено как %s",
+        "ja" to "%s として接続済み", "zh" to "已连接为 %s",
+        "ar" to "متصل باسم %s", "ko" to "%s(으)로 연결됨"
     ),
     "connection_failed" to mapOf(
-        "en" to "Connection failed: %s", "tr" to "Bağlantı başarısız: %s"
+        "en" to "Connection failed: %s", "tr" to "Bağlantı başarısız: %s",
+        "es" to "Error de conexión: %s", "fr" to "Échec de connexion : %s",
+        "de" to "Verbindung fehlgeschlagen: %s", "it" to "Connessione non riuscita: %s",
+        "pt" to "Falha na conexão: %s", "ru" to "Ошибка подключения: %s",
+        "ja" to "接続に失敗しました: %s", "zh" to "连接失败：%s",
+        "ar" to "فشل الاتصال: %s", "ko" to "연결 실패: %s"
     ),
     "lyrics_providers" to mapOf(
-        "en" to "Lyrics providers", "tr" to "Şarkı sözü kaynakları"
+        "en" to "Lyrics providers", "tr" to "Şarkı sözü kaynakları",
+        "es" to "Proveedores de letras", "fr" to "Sources de paroles",
+        "de" to "Songtextanbieter", "it" to "Fonti dei testi",
+        "pt" to "Provedores de letras", "ru" to "Источники текстов",
+        "ja" to "歌詞プロバイダー", "zh" to "歌词来源",
+        "ar" to "مصادر كلمات الأغاني", "ko" to "가사 제공자"
     ),
     "lyrics_providers_desc" to mapOf(
-        "en" to "Sources are searched in order; turn off the ones you do not want.", "tr" to "Kaynaklar sırayla denenir; istemediklerinizi kapatın."
+        "en" to "Sources are searched in order; turn off the ones you do not want.", "tr" to "Kaynaklar sırayla denenir; istemediklerinizi kapatın.",
+        "es" to "Las fuentes se buscan en orden; desactiva las que no quieras.", "fr" to "Les sources sont interrogées dans l'ordre ; désactivez celles que vous ne voulez pas.",
+        "de" to "Quellen werden der Reihe nach durchsucht; deaktiviere unerwünschte.", "it" to "Le fonti vengono cercate in ordine; disattiva quelle che non desideri.",
+        "pt" to "As fontes são buscadas em ordem; desative as que não quiser.", "ru" to "Источники проверяются по порядку; отключите ненужные.",
+        "ja" to "ソースは順番に検索されます。不要なものはオフにしてください。", "zh" to "按顺序搜索各来源，可关闭不需要的来源。",
+        "ar" to "يتم البحث في المصادر بالترتيب؛ عطّل ما لا تريده.", "ko" to "소스를 순서대로 검색합니다. 원하지 않는 소스는 끄세요."
     ),
     "lyrics_settings" to mapOf(
-        "en" to "Lyrics screen", "tr" to "Şarkı sözü ekranı"
+        "en" to "Lyrics screen", "tr" to "Şarkı sözü ekranı",
+        "es" to "Pantalla de letras", "fr" to "Écran des paroles",
+        "de" to "Songtextansicht", "it" to "Schermata testi",
+        "pt" to "Tela de letras", "ru" to "Экран текстов",
+        "ja" to "歌詞画面", "zh" to "歌词界面",
+        "ar" to "شاشة كلمات الأغاني", "ko" to "가사 화면"
     ),
     "lyrics_size_hint" to mapOf(
-        "en" to "Text size: %s sp", "tr" to "Metin boyutu: %s sp"
+        "en" to "Text size: %s sp", "tr" to "Metin boyutu: %s sp",
+        "es" to "Tamaño de texto: %s sp", "fr" to "Taille du texte : %s sp",
+        "de" to "Textgröße: %s sp", "it" to "Dimensione testo: %s sp",
+        "pt" to "Tamanho do texto: %s sp", "ru" to "Размер текста: %s sp",
+        "ja" to "文字サイズ: %s sp", "zh" to "文字大小：%s sp",
+        "ar" to "حجم النص: %s sp", "ko" to "글자 크기: %s sp"
     ),
     "lyrics_glow" to mapOf(
-        "en" to "Glow on active line", "tr" to "Aktif satırda ışıma"
+        "en" to "Glow on active line", "tr" to "Aktif satırda ışıma",
+        "es" to "Brillo en la línea activa", "fr" to "Lueur sur la ligne active",
+        "de" to "Leuchten auf aktiver Zeile", "it" to "Bagliore sulla riga attiva",
+        "pt" to "Brilho na linha ativa", "ru" to "Свечение активной строки",
+        "ja" to "再生中の行を発光", "zh" to "当前行发光",
+        "ar" to "توهج السطر النشط", "ko" to "현재 줄 발광 효과"
     ),
     "lyrics_click_seek" to mapOf(
-        "en" to "Tap a line to seek", "tr" to "Satıra dokununca o ana atla"
+        "en" to "Tap a line to seek", "tr" to "Satıra dokununca o ana atla",
+        "es" to "Toca una línea para ir a ella", "fr" to "Touchez une ligne pour y aller",
+        "de" to "Zeile antippen zum Springen", "it" to "Tocca una riga per saltare lì",
+        "pt" to "Toque em uma linha para avançar", "ru" to "Нажмите на строку для перемотки",
+        "ja" to "行をタップしてシーク", "zh" to "点击歌词跳转播放",
+        "ar" to "اضغط على سطر للانتقال إليه", "ko" to "줄을 눌러 해당 위치로 이동"
     ),
     "token" to mapOf(
-        "en" to "Token", "tr" to "Token"
+        "en" to "Token", "tr" to "Token",
+        "es" to "Token", "fr" to "Jeton",
+        "de" to "Token", "it" to "Token",
+        "pt" to "Token", "ru" to "Токен",
+        "ja" to "トークン", "zh" to "令牌",
+        "ar" to "الرمز", "ko" to "토큰"
     ),
     "set" to mapOf(
-        "en" to "Set", "tr" to "Ayarla"
+        "en" to "Set", "tr" to "Ayarla",
+        "es" to "Establecer", "fr" to "Définir",
+        "de" to "Festlegen", "it" to "Imposta",
+        "pt" to "Definir", "ru" to "Задать",
+        "ja" to "設定", "zh" to "设置",
+        "ar" to "تعيين", "ko" to "설정"
     ),
     "lyrics_options" to mapOf(
-        "en" to "Lyrics options", "tr" to "Şarkı sözü seçenekleri"
+        "en" to "Lyrics options", "tr" to "Şarkı sözü seçenekleri",
+        "es" to "Opciones de letras", "fr" to "Options des paroles",
+        "de" to "Songtextoptionen", "it" to "Opzioni testi",
+        "pt" to "Opções de letras", "ru" to "Параметры текста",
+        "ja" to "歌詞オプション", "zh" to "歌词选项",
+        "ar" to "خيارات كلمات الأغاني", "ko" to "가사 옵션"
     ),
     "lyrics_copy" to mapOf(
-        "en" to "Copy lyrics", "tr" to "Sözleri kopyala"
+        "en" to "Copy lyrics", "tr" to "Sözleri kopyala",
+        "es" to "Copiar letras", "fr" to "Copier les paroles",
+        "de" to "Songtext kopieren", "it" to "Copia testo",
+        "pt" to "Copiar letra", "ru" to "Копировать текст",
+        "ja" to "歌詞をコピー", "zh" to "复制歌词",
+        "ar" to "نسخ الكلمات", "ko" to "가사 복사"
     ),
     "tag_edit" to mapOf(
-        "en" to "Edit tags", "tr" to "Etiketi düzenle"
+        "en" to "Edit tags", "tr" to "Etiketi düzenle",
+        "es" to "Editar etiquetas", "fr" to "Modifier les tags",
+        "de" to "Tags bearbeiten", "it" to "Modifica tag",
+        "pt" to "Editar tags", "ru" to "Изменить теги",
+        "ja" to "タグを編集", "zh" to "编辑标签",
+        "ar" to "تعديل الوسوم", "ko" to "태그 편집"
     ),
     "tag_title" to mapOf(
-        "en" to "Song title", "tr" to "Şarkı adı"
+        "en" to "Song title", "tr" to "Şarkı adı",
+        "es" to "Título de la canción", "fr" to "Titre de la chanson",
+        "de" to "Titel", "it" to "Titolo brano",
+        "pt" to "Título da música", "ru" to "Название песни",
+        "ja" to "曲名", "zh" to "歌曲标题",
+        "ar" to "عنوان الأغنية", "ko" to "곡 제목"
     ),
     "tag_artist" to mapOf(
-        "en" to "Artist", "tr" to "Sanatçı"
+        "en" to "Artist", "tr" to "Sanatçı",
+        "es" to "Artista", "fr" to "Artiste",
+        "de" to "Künstler", "it" to "Artista",
+        "pt" to "Artista", "ru" to "Исполнитель",
+        "ja" to "アーティスト", "zh" to "歌手",
+        "ar" to "الفنان", "ko" to "아티스트"
     ),
     "tag_album" to mapOf(
-        "en" to "Album", "tr" to "Albüm"
+        "en" to "Album", "tr" to "Albüm",
+        "es" to "Álbum", "fr" to "Album",
+        "de" to "Album", "it" to "Album",
+        "pt" to "Álbum", "ru" to "Альбом",
+        "ja" to "アルバム", "zh" to "专辑",
+        "ar" to "الألبوم", "ko" to "앨범"
     ),
     "tag_saved" to mapOf(
-        "en" to "Tags saved", "tr" to "Etiket kaydedildi"
+        "en" to "Tags saved", "tr" to "Etiket kaydedildi",
+        "es" to "Etiquetas guardadas", "fr" to "Tags enregistrés",
+        "de" to "Tags gespeichert", "it" to "Tag salvati",
+        "pt" to "Tags salvas", "ru" to "Теги сохранены",
+        "ja" to "タグを保存しました", "zh" to "标签已保存",
+        "ar" to "تم حفظ الوسوم", "ko" to "태그가 저장되었습니다"
     ),
     "tag_failed" to mapOf(
-        "en" to "Could not save tags", "tr" to "Etiket kaydedilemedi"
+        "en" to "Could not save tags", "tr" to "Etiket kaydedilemedi",
+        "es" to "No se pudieron guardar las etiquetas", "fr" to "Impossible d'enregistrer les tags",
+        "de" to "Tags konnten nicht gespeichert werden", "it" to "Impossibile salvare i tag",
+        "pt" to "Não foi possível salvar as tags", "ru" to "Не удалось сохранить теги",
+        "ja" to "タグを保存できませんでした", "zh" to "无法保存标签",
+        "ar" to "تعذر حفظ الوسوم", "ko" to "태그를 저장할 수 없습니다"
     ),
     "search_history" to mapOf(
-        "en" to "Recent searches", "tr" to "Son aramalar"
+        "en" to "Recent searches", "tr" to "Son aramalar",
+        "es" to "Búsquedas recientes", "fr" to "Recherches récentes",
+        "de" to "Letzte Suchen", "it" to "Ricerche recenti",
+        "pt" to "Buscas recentes", "ru" to "Недавние запросы",
+        "ja" to "最近の検索", "zh" to "最近搜索",
+        "ar" to "عمليات البحث الأخيرة", "ko" to "최근 검색어"
     ),
     "search_history_clear" to mapOf(
-        "en" to "Clear", "tr" to "Temizle"
+        "en" to "Clear", "tr" to "Temizle",
+        "es" to "Borrar", "fr" to "Effacer",
+        "de" to "Löschen", "it" to "Cancella",
+        "pt" to "Limpar", "ru" to "Очистить",
+        "ja" to "消去", "zh" to "清除",
+        "ar" to "مسح", "ko" to "지우기"
     ),
     "queue_remove" to mapOf(
-        "en" to "Remove from queue", "tr" to "Sıradan çıkar"
+        "en" to "Remove from queue", "tr" to "Sıradan çıkar",
+        "es" to "Quitar de la cola", "fr" to "Retirer de la file",
+        "de" to "Aus Warteschlange entfernen", "it" to "Rimuovi dalla coda",
+        "pt" to "Remover da fila", "ru" to "Убрать из очереди",
+        "ja" to "キューから削除", "zh" to "从队列移除",
+        "ar" to "إزالة من قائمة الانتظار", "ko" to "대기열에서 제거"
     ),
     "queue_move_up" to mapOf(
-        "en" to "Move up", "tr" to "Yukarı taşı"
+        "en" to "Move up", "tr" to "Yukarı taşı",
+        "es" to "Subir", "fr" to "Monter",
+        "de" to "Nach oben", "it" to "Sposta su",
+        "pt" to "Mover para cima", "ru" to "Вверх",
+        "ja" to "上へ移動", "zh" to "上移",
+        "ar" to "تحريك لأعلى", "ko" to "위로 이동"
     ),
     "queue_move_down" to mapOf(
-        "en" to "Move down", "tr" to "Aşağı taşı"
+        "en" to "Move down", "tr" to "Aşağı taşı",
+        "es" to "Bajar", "fr" to "Descendre",
+        "de" to "Nach unten", "it" to "Sposta giù",
+        "pt" to "Mover para baixo", "ru" to "Вниз",
+        "ja" to "下へ移動", "zh" to "下移",
+        "ar" to "تحريك لأسفل", "ko" to "아래로 이동"
     ),
     "queue_drag_handle" to mapOf(
-        "en" to "Drag to reorder", "tr" to "Sıralamak için sürükle"
+        "en" to "Drag to reorder", "tr" to "Sıralamak için sürükle",
+        "es" to "Arrastra para reordenar", "fr" to "Glisser pour réorganiser",
+        "de" to "Ziehen zum Sortieren", "it" to "Trascina per riordinare",
+        "pt" to "Arraste para reordenar", "ru" to "Перетащите для сортировки",
+        "ja" to "ドラッグして並び替え", "zh" to "拖动以排序",
+        "ar" to "اسحب لإعادة الترتيب", "ko" to "드래그하여 순서 변경"
     ),
     "tools_title" to mapOf(
-        "en" to "Tools", "tr" to "Araçlar"
+        "en" to "Tools", "tr" to "Araçlar",
+        "es" to "Herramientas", "fr" to "Outils",
+        "de" to "Werkzeuge", "it" to "Strumenti",
+        "pt" to "Ferramentas", "ru" to "Инструменты",
+        "ja" to "ツール", "zh" to "工具",
+        "ar" to "الأدوات", "ko" to "도구"
     ),
     "tools_sleep_custom" to mapOf(
-        "en" to "Custom time", "tr" to "Süre seç"
+        "en" to "Custom time", "tr" to "Süre seç",
+        "es" to "Tiempo personalizado", "fr" to "Durée personnalisée",
+        "de" to "Eigene Zeit", "it" to "Tempo personalizzato",
+        "pt" to "Tempo personalizado", "ru" to "Своё время",
+        "ja" to "カスタム時間", "zh" to "自定义时间",
+        "ar" to "وقت مخصص", "ko" to "사용자 지정 시간"
     ),
     "tools_sleep_stop" to mapOf(
-        "en" to "Stop timer", "tr" to "Zamanlayıcıyı durdur"
+        "en" to "Stop timer", "tr" to "Zamanlayıcıyı durdur",
+        "es" to "Detener temporizador", "fr" to "Arrêter le minuteur",
+        "de" to "Timer stoppen", "it" to "Ferma timer",
+        "pt" to "Parar temporizador", "ru" to "Остановить таймер",
+        "ja" to "タイマーを停止", "zh" to "停止计时器",
+        "ar" to "إيقاف المؤقت", "ko" to "타이머 중지"
     ),
     "rate_title" to mapOf(
-        "en" to "Rate", "tr" to "Puanla"
+        "en" to "Rate", "tr" to "Puanla",
+        "es" to "Calificar", "fr" to "Noter",
+        "de" to "Bewerten", "it" to "Valuta",
+        "pt" to "Avaliar", "ru" to "Оценить",
+        "ja" to "評価", "zh" to "评分",
+        "ar" to "تقييم", "ko" to "평가하기"
     ),
     "top_rated" to mapOf(
-        "en" to "Best rated", "tr" to "En çok 5 yıldız"
+        "en" to "Best rated", "tr" to "En çok 5 yıldız",
+        "es" to "Mejor valoradas", "fr" to "Les mieux notées",
+        "de" to "Am besten bewertet", "it" to "Più votati",
+        "pt" to "Mais bem avaliadas", "ru" to "Лучшие оценки",
+        "ja" to "高評価", "zh" to "最高评分",
+        "ar" to "الأعلى تقييمًا", "ko" to "최고 평점"
     ),
     "shuffle_least_played" to mapOf(
-        "en" to "Play less-heard songs more", "tr" to "Az dinlenenleri daha çok çal"
+        "en" to "Play less-heard songs more", "tr" to "Az dinlenenleri daha çok çal",
+        "es" to "Reproducir más las menos escuchadas", "fr" to "Favoriser les moins écoutées",
+        "de" to "Selten gespielte bevorzugen", "it" to "Favorisci i brani meno ascoltati",
+        "pt" to "Tocar mais as menos ouvidas", "ru" to "Чаще включать редкие треки",
+        "ja" to "再生の少ない曲を優先", "zh" to "优先播放较少听的歌曲",
+        "ar" to "تشغيل الأقل استماعًا أكثر", "ko" to "적게 들은 곡 더 자주 재생"
     ),
     "shuffle_least_played_desc" to mapOf(
-        "en" to "In shuffle, songs you play less come up more.",
-        "tr" to "Karışık çalmada az dinlediğin şarkılar öne çıkar."
+        "en" to "In shuffle, songs you play less come up more.", "tr" to "Karışık çalmada az dinlediğin şarkılar öne çıkar.",
+        "es" to "En aleatorio, salen más las canciones que menos escuchas.", "fr" to "En aléatoire, les titres moins écoutés passent plus souvent.",
+        "de" to "Bei Zufallswiedergabe laufen seltener gehörte Titel häufiger.", "it" to "In riproduzione casuale escono più spesso i brani meno ascoltati.",
+        "pt" to "No aleatório, músicas menos ouvidas aparecem com mais frequência.", "ru" to "В случайном порядке реже слушаемые песни попадаются чаще.",
+        "ja" to "シャッフル時に再生回数の少ない曲が出やすくなります。", "zh" to "随机播放时，听得少的歌曲会更常出现。",
+        "ar" to "في الوضع العشوائي، تظهر الأغاني الأقل استماعًا أكثر.", "ko" to "셔플 재생 시 적게 들은 곡이 더 자주 나옵니다."
     ),
     "car_mode" to mapOf(
-        "en" to "Car mode", "tr" to "Araba modu"
+        "en" to "Car mode", "tr" to "Araba modu",
+        "es" to "Modo coche", "fr" to "Mode voiture",
+        "de" to "Automodus", "it" to "Modalità auto",
+        "pt" to "Modo carro", "ru" to "Режим вождения",
+        "ja" to "ドライブモード", "zh" to "车载模式",
+        "ar" to "وضع السيارة", "ko" to "차량 모드"
     ),
     "car_mode_exit" to mapOf(
-        "en" to "Exit car mode", "tr" to "Araba modundan çık"
+        "en" to "Exit car mode", "tr" to "Araba modundan çık",
+        "es" to "Salir del modo coche", "fr" to "Quitter le mode voiture",
+        "de" to "Automodus beenden", "it" to "Esci dalla modalità auto",
+        "pt" to "Sair do modo carro", "ru" to "Выйти из режима вождения",
+        "ja" to "ドライブモードを終了", "zh" to "退出车载模式",
+        "ar" to "الخروج من وضع السيارة", "ko" to "차량 모드 종료"
     ),
     "backup_export" to mapOf(
-        "en" to "Export backup", "tr" to "Yedek al"
+        "en" to "Export backup", "tr" to "Yedek al",
+        "es" to "Exportar copia", "fr" to "Exporter la sauvegarde",
+        "de" to "Sicherung exportieren", "it" to "Esporta backup",
+        "pt" to "Exportar backup", "ru" to "Экспорт копии",
+        "ja" to "バックアップを保存", "zh" to "导出备份",
+        "ar" to "تصدير نسخة احتياطية", "ko" to "백업 내보내기"
     ),
     "backup_export_desc" to mapOf(
-        "en" to "Playlists, favorites, ratings and settings in one file.",
-        "tr" to "Listeler, favoriler, puanlar ve ayarlar tek dosyada."
+        "en" to "Playlists, favorites, ratings and settings in one file.", "tr" to "Listeler, favoriler, puanlar ve ayarlar tek dosyada.",
+        "es" to "Listas, favoritos, valoraciones y ajustes en un archivo.", "fr" to "Listes, favoris, notes et réglages dans un seul fichier.",
+        "de" to "Playlists, Favoriten, Bewertungen und Einstellungen in einer Datei.", "it" to "Playlist, preferiti, valutazioni e impostazioni in un file.",
+        "pt" to "Playlists, favoritos, avaliações e ajustes em um arquivo.", "ru" to "Плейлисты, избранное, оценки и настройки в одном файле.",
+        "ja" to "プレイリスト、お気に入り、評価、設定を1つのファイルに。", "zh" to "将歌单、收藏、评分和设置保存到单个文件。",
+        "ar" to "قوائم التشغيل والمفضلة والتقييمات والإعدادات في ملف واحد.", "ko" to "재생목록, 즐겨찾기, 평점 및 설정을 한 파일에 저장합니다."
     ),
     "backup_import" to mapOf(
-        "en" to "Restore backup", "tr" to "Yedeği geri yükle"
+        "en" to "Restore backup", "tr" to "Yedeği geri yükle",
+        "es" to "Restaurar copia", "fr" to "Restaurer la sauvegarde",
+        "de" to "Sicherung wiederherstellen", "it" to "Ripristina backup",
+        "pt" to "Restaurar backup", "ru" to "Восстановить копию",
+        "ja" to "バックアップを復元", "zh" to "恢复备份",
+        "ar" to "استعادة نسخة احتياطية", "ko" to "백업 복원"
     ),
     "backup_import_desc" to mapOf(
-        "en" to "Load a backup file from the phone or computer.",
-        "tr" to "Telefon veya bilgisayardaki yedek dosyasını yükle."
+        "en" to "Load a backup file from the phone or computer.", "tr" to "Telefon veya bilgisayardaki yedek dosyasını yükle.",
+        "es" to "Carga un archivo de copia desde el teléfono o el ordenador.", "fr" to "Chargez une sauvegarde depuis le téléphone ou l'ordinateur.",
+        "de" to "Lade eine Sicherungsdatei vom Handy oder Computer.", "it" to "Carica un file di backup dal telefono o dal computer.",
+        "pt" to "Carregue um arquivo de backup do celular ou computador.", "ru" to "Загрузите файл копии с телефона или компьютера.",
+        "ja" to "スマホやパソコンからバックアップファイルを読み込みます。", "zh" to "从手机或电脑加载备份文件。",
+        "ar" to "حمّل ملف نسخة احتياطية من الهاتف أو الكمبيوتر.", "ko" to "휴대폰이나 컴퓨터에서 백업 파일을 불러옵니다."
     ),
     "backup_saved" to mapOf(
-        "en" to "Backup saved", "tr" to "Yedek kaydedildi"
+        "en" to "Backup saved", "tr" to "Yedek kaydedildi",
+        "es" to "Copia guardada", "fr" to "Sauvegarde enregistrée",
+        "de" to "Sicherung gespeichert", "it" to "Backup salvato",
+        "pt" to "Backup salvo", "ru" to "Копия сохранена",
+        "ja" to "バックアップを保存しました", "zh" to "备份已保存",
+        "ar" to "تم حفظ النسخة الاحتياطية", "ko" to "백업이 저장되었습니다"
     ),
     "backup_restored" to mapOf(
-        "en" to "Backup restored", "tr" to "Yedek geri yüklendi"
+        "en" to "Backup restored", "tr" to "Yedek geri yüklendi",
+        "es" to "Copia restaurada", "fr" to "Sauvegarde restaurée",
+        "de" to "Sicherung wiederhergestellt", "it" to "Backup ripristinato",
+        "pt" to "Backup restaurado", "ru" to "Копия восстановлена",
+        "ja" to "バックアップを復元しました", "zh" to "备份已恢复",
+        "ar" to "تمت استعادة النسخة الاحتياطية", "ko" to "백업이 복원되었습니다"
     ),
     "backup_failed" to mapOf(
-        "en" to "Backup failed", "tr" to "Yedekleme başarısız"
+        "en" to "Backup failed", "tr" to "Yedekleme başarısız",
+        "es" to "Error en la copia", "fr" to "Échec de la sauvegarde",
+        "de" to "Sicherung fehlgeschlagen", "it" to "Backup non riuscito",
+        "pt" to "Falha no backup", "ru" to "Ошибка резервного копирования",
+        "ja" to "バックアップに失敗しました", "zh" to "备份失败",
+        "ar" to "فشل النسخ الاحتياطي", "ko" to "백업 실패"
     ),
     "lyrics_copy_line" to mapOf(
-        "en" to "Copy line", "tr" to "Sözü kopyala"
+        "en" to "Copy line", "tr" to "Sözü kopyala",
+        "es" to "Copiar línea", "fr" to "Copier la ligne",
+        "de" to "Zeile kopieren", "it" to "Copia riga",
+        "pt" to "Copiar verso", "ru" to "Копировать строку",
+        "ja" to "この行をコピー", "zh" to "复制该行",
+        "ar" to "نسخ السطر", "ko" to "줄 복사"
     ),
     "lyrics_line_copied" to mapOf(
-        "en" to "Line copied", "tr" to "Söz kopyalandı"
+        "en" to "Line copied", "tr" to "Söz kopyalandı",
+        "es" to "Línea copiada", "fr" to "Ligne copiée",
+        "de" to "Zeile kopiert", "it" to "Riga copiata",
+        "pt" to "Verso copiado", "ru" to "Строка скопирована",
+        "ja" to "行をコピーしました", "zh" to "已复制该行",
+        "ar" to "تم نسخ السطر", "ko" to "줄이 복사되었습니다"
     ),
     "lyrics_share_text" to mapOf(
-        "en" to "Share as text", "tr" to "Yazı olarak paylaş"
+        "en" to "Share as text", "tr" to "Yazı olarak paylaş",
+        "es" to "Compartir como texto", "fr" to "Partager en texte",
+        "de" to "Als Text teilen", "it" to "Condividi come testo",
+        "pt" to "Compartilhar como texto", "ru" to "Поделиться текстом",
+        "ja" to "テキストで共有", "zh" to "以文本分享",
+        "ar" to "مشاركة كنص", "ko" to "텍스트로 공유"
     ),
     "lyrics_share_card_line" to mapOf(
-        "en" to "Share as lyric card", "tr" to "Söz kartı olarak paylaş"
+        "en" to "Share as lyric card", "tr" to "Söz kartı olarak paylaş",
+        "es" to "Compartir como tarjeta de letra", "fr" to "Partager en carte de paroles",
+        "de" to "Als Songtextkarte teilen", "it" to "Condividi come scheda testo",
+        "pt" to "Compartilhar como cartão de letra", "ru" to "Поделиться карточкой текста",
+        "ja" to "歌詞カードで共有", "zh" to "以歌词卡片分享",
+        "ar" to "مشاركة كبطاقة كلمات", "ko" to "가사 카드로 공유"
     ),
     "lyrics_sync_title" to mapOf(
-        "en" to "Lyric sync", "tr" to "Söz senkronu"
+        "en" to "Lyric sync", "tr" to "Söz senkronu",
+        "es" to "Sincronización de letra", "fr" to "Synchronisation des paroles",
+        "de" to "Songtext-Synchronisierung", "it" to "Sincronizzazione testo",
+        "pt" to "Sincronização da letra", "ru" to "Синхронизация текста",
+        "ja" to "歌詞の同期", "zh" to "歌词同步",
+        "ar" to "مزامنة الكلمات", "ko" to "가사 싱크"
     ),
     "lyrics_sync_hint" to mapOf(
-        "en" to "Söz erken geliyorsa artır, geç geliyorsa azalt.",
-        "tr" to "Söz erken geliyorsa artır, geç geliyorsa azalt."
+        "en" to "Increase if lyrics appear too early, decrease if they appear too late.", "tr" to "Söz erken geliyorsa artır, geç geliyorsa azalt.",
+        "es" to "Aumenta si la letra aparece antes; reduce si aparece tarde.", "fr" to "Augmentez si les paroles sont en avance, diminuez si elles sont en retard.",
+        "de" to "Erhöhen, wenn der Text zu früh kommt; verringern, wenn zu spät.", "it" to "Aumenta se il testo è in anticipo, diminuisci se è in ritardo.",
+        "pt" to "Aumente se a letra aparecer cedo demais; diminua se atrasar.", "ru" to "Увеличьте, если текст спешит, уменьшите, если отстаёт.",
+        "ja" to "歌詞が早い場合は増やし、遅い場合は減らしてください。", "zh" to "若歌词偏早请增大，偏晚请减小。",
+        "ar" to "زِد القيمة إذا ظهرت الكلمات مبكرًا، وأنقصها إذا تأخرت.", "ko" to "가사가 빠르면 늘리고, 느리면 줄이세요."
     ),
     "lyrics_sync_value" to mapOf(
-        "en" to "Offset: %s s", "tr" to "Kayma: %s sn"
+        "en" to "Offset: %s s", "tr" to "Kayma: %s sn",
+        "es" to "Desfase: %s s", "fr" to "Décalage : %s s",
+        "de" to "Versatz: %s s", "it" to "Sfasamento: %s s",
+        "pt" to "Deslocamento: %s s", "ru" to "Смещение: %s с",
+        "ja" to "オフセット: %s 秒", "zh" to "偏移：%s 秒",
+        "ar" to "الإزاحة: %s ث", "ko" to "오프셋: %s초"
     ),
     "lyrics_sync_reset" to mapOf(
-        "en" to "Reset", "tr" to "Sıfırla"
+        "en" to "Reset", "tr" to "Sıfırla",
+        "es" to "Restablecer", "fr" to "Réinitialiser",
+        "de" to "Zurücksetzen", "it" to "Reimposta",
+        "pt" to "Redefinir", "ru" to "Сбросить",
+        "ja" to "リセット", "zh" to "重置",
+        "ar" to "إعادة ضبط", "ko" to "초기화"
     ),
     "lyrics_fullscreen" to mapOf(
-        "en" to "Full-screen lyrics", "tr" to "Tam ekran söz"
+        "en" to "Full-screen lyrics", "tr" to "Tam ekran söz",
+        "es" to "Letras a pantalla completa", "fr" to "Paroles en plein écran",
+        "de" to "Vollbild-Songtext", "it" to "Testi a schermo intero",
+        "pt" to "Letras em tela cheia", "ru" to "Текст на весь экран",
+        "ja" to "全画面歌詞", "zh" to "全屏歌词",
+        "ar" to "كلمات بملء الشاشة", "ko" to "전체 화면 가사"
     ),
     "lyrics_auto_scroll" to mapOf(
-        "en" to "Auto-scroll", "tr" to "Otomatik kaydır"
+        "en" to "Auto-scroll", "tr" to "Otomatik kaydır",
+        "es" to "Desplazamiento automático", "fr" to "Défilement automatique",
+        "de" to "Automatisches Scrollen", "it" to "Scorrimento automatico",
+        "pt" to "Rolagem automática", "ru" to "Автопрокрутка",
+        "ja" to "自動スクロール", "zh" to "自动滚动",
+        "ar" to "التمرير التلقائي", "ko" to "자동 스크롤"
     ),
     "lyrics_fullscreen_exit" to mapOf(
-        "en" to "Exit full screen", "tr" to "Tam ekrandan çık"
+        "en" to "Exit full screen", "tr" to "Tam ekrandan çık",
+        "es" to "Salir de pantalla completa", "fr" to "Quitter le plein écran",
+        "de" to "Vollbild verlassen", "it" to "Esci da schermo intero",
+        "pt" to "Sair da tela cheia", "ru" to "Выйти из полного экрана",
+        "ja" to "全画面を終了", "zh" to "退出全屏",
+        "ar" to "الخروج من ملء الشاشة", "ko" to "전체 화면 종료"
     ),
     "lyrics_line_spacing" to mapOf(
-        "en" to "Line spacing: %s", "tr" to "Satır aralığı: %s"
+        "en" to "Line spacing: %s", "tr" to "Satır aralığı: %s",
+        "es" to "Interlineado: %s", "fr" to "Interligne : %s",
+        "de" to "Zeilenabstand: %s", "it" to "Interlinea: %s",
+        "pt" to "Espaçamento: %s", "ru" to "Интервал: %s",
+        "ja" to "行間: %s", "zh" to "行距：%s",
+        "ar" to "تباعد الأسطر: %s", "ko" to "줄 간격: %s"
     ),
     "lyrics_progressive_blur" to mapOf(
-        "en" to "Progressive blur", "tr" to "Kademeli bulanıklaştırma"
+        "en" to "Progressive blur", "tr" to "Kademeli bulanıklaştırma",
+        "es" to "Desenfoque progresivo", "fr" to "Flou progressif",
+        "de" to "Fortschreitende Unschärfe", "it" to "Sfocatura progressiva",
+        "pt" to "Desfoque progressivo", "ru" to "Плавное размытие",
+        "ja" to "段階的ぼかし", "zh" to "渐进模糊",
+        "ar" to "تمويه تدريجي", "ko" to "점진적 흐림"
     ),
     "lyrics_show_translation" to mapOf(
-        "en" to "Show translation", "tr" to "Çeviriyi göster"
+        "en" to "Show translation", "tr" to "Çeviriyi göster",
+        "es" to "Mostrar traducción", "fr" to "Afficher la traduction",
+        "de" to "Übersetzung anzeigen", "it" to "Mostra traduzione",
+        "pt" to "Mostrar tradução", "ru" to "Показать перевод",
+        "ja" to "翻訳を表示", "zh" to "显示翻译",
+        "ar" to "عرض الترجمة", "ko" to "번역 표시"
     ),
     "lyrics_show_romanization" to mapOf(
-        "en" to "Show romanization", "tr" to "Romanizasyonu göster"
+        "en" to "Show romanization", "tr" to "Romanizasyonu göster",
+        "es" to "Mostrar romanización", "fr" to "Afficher la romanisation",
+        "de" to "Romanisierung anzeigen", "it" to "Mostra romanizzazione",
+        "pt" to "Mostrar romanização", "ru" to "Показать романизацию",
+        "ja" to "ローマ字表記を表示", "zh" to "显示罗马音",
+        "ar" to "عرض النطق اللاتيني", "ko" to "로마자 표기 표시"
     ),
     "lyrics_copied" to mapOf(
-        "en" to "Lyrics copied", "tr" to "Sözler kopyalandı"
+        "en" to "Lyrics copied", "tr" to "Sözler kopyalandı",
+        "es" to "Letras copiadas", "fr" to "Paroles copiées",
+        "de" to "Songtext kopiert", "it" to "Testo copiato",
+        "pt" to "Letra copiada", "ru" to "Текст скопирован",
+        "ja" to "歌詞をコピーしました", "zh" to "已复制歌词",
+        "ar" to "تم نسخ الكلمات", "ko" to "가사가 복사되었습니다"
     ),
     "lyrics_reload" to mapOf(
-        "en" to "Reload (ignore cache)", "tr" to "Yeniden yükle (önbelleği yok say)"
+        "en" to "Reload (ignore cache)", "tr" to "Yeniden yükle (önbelleği yok say)",
+        "es" to "Recargar (ignorar caché)", "fr" to "Recharger (ignorer le cache)",
+        "de" to "Neu laden (Cache ignorieren)", "it" to "Ricarica (ignora cache)",
+        "pt" to "Recarregar (ignorar cache)", "ru" to "Обновить (без кэша)",
+        "ja" to "再読み込み（キャッシュ無視）", "zh" to "重新加载（忽略缓存）",
+        "ar" to "إعادة التحميل (تجاهل الذاكرة المؤقتة)", "ko" to "다시 불러오기 (캐시 무시)"
     ),
     "update_available" to mapOf(
-        "en" to "Update available", "tr" to "Güncelleme hazır"
+        "en" to "Update available", "tr" to "Güncelleme hazır",
+        "es" to "Actualización disponible", "fr" to "Mise à jour disponible",
+        "de" to "Update verfügbar", "it" to "Aggiornamento disponibile",
+        "pt" to "Atualização disponível", "ru" to "Доступно обновление",
+        "ja" to "アップデートがあります", "zh" to "有可用更新",
+        "ar" to "يتوفر تحديث", "ko" to "업데이트 가능"
     ),
     "update_version" to mapOf(
-        "en" to "New version", "tr" to "Yeni sürüm"
+        "en" to "New version", "tr" to "Yeni sürüm",
+        "es" to "Nueva versión", "fr" to "Nouvelle version",
+        "de" to "Neue Version", "it" to "Nuova versione",
+        "pt" to "Nova versão", "ru" to "Новая версия",
+        "ja" to "新しいバージョン", "zh" to "新版本",
+        "ar" to "إصدار جديد", "ko" to "새 버전"
     ),
     "update_download" to mapOf(
-        "en" to "Download", "tr" to "İndir"
+        "en" to "Download", "tr" to "İndir",
+        "es" to "Descargar", "fr" to "Télécharger",
+        "de" to "Herunterladen", "it" to "Scarica",
+        "pt" to "Baixar", "ru" to "Скачать",
+        "ja" to "ダウンロード", "zh" to "下载",
+        "ar" to "تنزيل", "ko" to "다운로드"
     ),
     "update_later" to mapOf(
-        "en" to "Later", "tr" to "Sonra"
+        "en" to "Later", "tr" to "Sonra",
+        "es" to "Más tarde", "fr" to "Plus tard",
+        "de" to "Später", "it" to "Più tardi",
+        "pt" to "Mais tarde", "ru" to "Позже",
+        "ja" to "後で", "zh" to "稍后",
+        "ar" to "لاحقًا", "ko" to "나중에"
     ),
     "update_downloading" to mapOf(
-        "en" to "Downloading update…", "tr" to "Güncelleme indiriliyor…"
+        "en" to "Downloading update…", "tr" to "Güncelleme indiriliyor…",
+        "es" to "Descargando actualización…", "fr" to "Téléchargement de la mise à jour…",
+        "de" to "Update wird heruntergeladen…", "it" to "Download dell'aggiornamento…",
+        "pt" to "Baixando atualização…", "ru" to "Загрузка обновления…",
+        "ja" to "アップデートをダウンロード中…", "zh" to "正在下载更新…",
+        "ar" to "جارٍ تنزيل التحديث…", "ko" to "업데이트 다운로드 중…"
     ),
     "update_install_permission" to mapOf(
-        "en" to "Allow installing apps from BeatBox, then try again.",
-        "tr" to "BeatBox'tan uygulama yüklemeye izin verip tekrar deneyin."
+        "en" to "Allow installing apps from BeatBox, then try again.", "tr" to "BeatBox'tan uygulama yüklemeye izin verip tekrar deneyin.",
+        "es" to "Permite instalar aplicaciones desde BeatBox e inténtalo de nuevo.", "fr" to "Autorisez l'installation d'applis depuis BeatBox, puis réessayez.",
+        "de" to "Erlaube die Installation von Apps aus BeatBox und versuche es erneut.", "it" to "Consenti l'installazione di app da BeatBox, poi riprova.",
+        "pt" to "Permita instalar apps a partir do BeatBox e tente novamente.", "ru" to "Разрешите установку приложений из BeatBox и повторите попытку.",
+        "ja" to "BeatBox からのアプリインストールを許可して、もう一度お試しください。", "zh" to "请允许通过 BeatBox 安装应用后重试。",
+        "ar" to "اسمح بتثبيت التطبيقات من BeatBox ثم أعد المحاولة.", "ko" to "BeatBox에서 앱 설치를 허용한 뒤 다시 시도하세요."
     ),
     "update_install_failed" to mapOf(
-        "en" to "Could not install the update.", "tr" to "Güncelleme yüklenemedi."
+        "en" to "Could not install the update.", "tr" to "Güncelleme yüklenemedi.",
+        "es" to "No se pudo instalar la actualización.", "fr" to "Impossible d'installer la mise à jour.",
+        "de" to "Update konnte nicht installiert werden.", "it" to "Impossibile installare l'aggiornamento.",
+        "pt" to "Não foi possível instalar a atualização.", "ru" to "Не удалось установить обновление.",
+        "ja" to "アップデートをインストールできませんでした。", "zh" to "无法安装更新。",
+        "ar" to "تعذر تثبيت التحديث.", "ko" to "업데이트를 설치할 수 없습니다."
     ),
     "update_ready" to mapOf(
-        "en" to "Ready to install", "tr" to "Kuruluma hazır"
+        "en" to "Ready to install", "tr" to "Kuruluma hazır",
+        "es" to "Listo para instalar", "fr" to "Prêt à installer",
+        "de" to "Bereit zur Installation", "it" to "Pronto per l'installazione",
+        "pt" to "Pronto para instalar", "ru" to "Готово к установке",
+        "ja" to "インストールの準備完了", "zh" to "准备安装",
+        "ar" to "جاهز للتثبيت", "ko" to "설치 준비 완료"
     ),
     "update_install" to mapOf(
-        "en" to "Install and restart", "tr" to "Kur ve yeniden başlat"
+        "en" to "Install and restart", "tr" to "Kur ve yeniden başlat",
+        "es" to "Instalar y reiniciar", "fr" to "Installer et redémarrer",
+        "de" to "Installieren und neu starten", "it" to "Installa e riavvia",
+        "pt" to "Instalar e reiniciar", "ru" to "Установить и перезапустить",
+        "ja" to "インストールして再起動", "zh" to "安装并重启",
+        "ar" to "تثبيت وإعادة تشغيل", "ko" to "설치 및 다시 시작"
     ),
     "update_check" to mapOf(
-        "en" to "Check for updates", "tr" to "Güncellemeyi kontrol et"
+        "en" to "Check for updates", "tr" to "Güncellemeyi kontrol et",
+        "es" to "Buscar actualizaciones", "fr" to "Rechercher des mises à jour",
+        "de" to "Nach Updates suchen", "it" to "Controlla aggiornamenti",
+        "pt" to "Verificar atualizações", "ru" to "Проверить обновления",
+        "ja" to "アップデートを確認", "zh" to "检查更新",
+        "ar" to "التحقق من التحديثات", "ko" to "업데이트 확인"
     ),
     "update_check_desc" to mapOf(
-        "en" to "Look for a newer version now", "tr" to "Şimdi yeni sürüm var mı bak"
+        "en" to "Look for a newer version now", "tr" to "Şimdi yeni sürüm var mı bak",
+        "es" to "Buscar una versión más reciente ahora", "fr" to "Vérifier s'il existe une nouvelle version",
+        "de" to "Jetzt nach einer neueren Version suchen", "it" to "Cerca subito una versione più recente",
+        "pt" to "Procurar uma versão mais recente agora", "ru" to "Проверить наличие новой версии сейчас",
+        "ja" to "今すぐ新しいバージョンを確認します", "zh" to "立即查找新版本",
+        "ar" to "ابحث عن إصدار أحدث الآن", "ko" to "지금 새 버전을 확인합니다"
     ),
     "update_up_to_date" to mapOf(
-        "en" to "You are on the latest version.", "tr" to "Uygulama güncel."
+        "en" to "You are on the latest version.", "tr" to "Uygulama güncel.",
+        "es" to "Tienes la última versión.", "fr" to "Vous avez la dernière version.",
+        "de" to "Du verwendest die neueste Version.", "it" to "Hai già l'ultima versione.",
+        "pt" to "Você já está na versão mais recente.", "ru" to "У вас установлена последняя версия.",
+        "ja" to "最新バージョンです。", "zh" to "当前已是最新版本。",
+        "ar" to "أنت تستخدم أحدث إصدار.", "ko" to "최신 버전을 사용 중입니다."
     ),
     "update_check_failed" to mapOf(
-        "en" to "Could not reach the update server.", "tr" to "Güncelleme sunucusuna ulaşılamadı."
+        "en" to "Could not reach the update server.", "tr" to "Güncelleme sunucusuna ulaşılamadı.",
+        "es" to "No se pudo conectar al servidor de actualizaciones.", "fr" to "Impossible de joindre le serveur de mise à jour.",
+        "de" to "Update-Server nicht erreichbar.", "it" to "Impossibile raggiungere il server degli aggiornamenti.",
+        "pt" to "Não foi possível acessar o servidor de atualizações.", "ru" to "Не удалось связаться с сервером обновлений.",
+        "ja" to "アップデートサーバーに接続できませんでした。", "zh" to "无法连接到更新服务器。",
+        "ar" to "تعذر الوصول إلى خادم التحديثات.", "ko" to "업데이트 서버에 연결할 수 없습니다."
     ),
     "seek_position" to mapOf(
-        "en" to "Playback position", "tr" to "Çalma konumu"
+        "en" to "Playback position", "tr" to "Çalma konumu",
+        "es" to "Posición de reproducción", "fr" to "Position de lecture",
+        "de" to "Wiedergabeposition", "it" to "Posizione di riproduzione",
+        "pt" to "Posição de reprodução", "ru" to "Позиция воспроизведения",
+        "ja" to "再生位置", "zh" to "播放位置",
+        "ar" to "موضع التشغيل", "ko" to "재생 위치"
     ),
     "share_card_title" to mapOf(
-        "en" to "Lyric card", "tr" to "Söz kartı"
+        "en" to "Lyric card", "tr" to "Söz kartı",
+        "es" to "Tarjeta de letra", "fr" to "Carte de paroles",
+        "de" to "Songtextkarte", "it" to "Scheda testo",
+        "pt" to "Cartão de letra", "ru" to "Карточка текста",
+        "ja" to "歌詞カード", "zh" to "歌词卡片",
+        "ar" to "بطاقة كلمات", "ko" to "가사 카드"
     ),
     "share_card_template" to mapOf(
-        "en" to "Template", "tr" to "Şablon"
+        "en" to "Template", "tr" to "Şablon",
+        "es" to "Plantilla", "fr" to "Modèle",
+        "de" to "Vorlage", "it" to "Modello",
+        "pt" to "Modelo", "ru" to "Шаблон",
+        "ja" to "テンプレート", "zh" to "模板",
+        "ar" to "القالب", "ko" to "템플릿"
     ),
     "share_card_select_lines" to mapOf(
-        "en" to "Pick up to %d lines for the card", "tr" to "Kart için en fazla %d söz seç"
+        "en" to "Pick up to %d lines for the card", "tr" to "Kart için en fazla %d söz seç",
+        "es" to "Elige hasta %d líneas para la tarjeta", "fr" to "Choisissez jusqu'à %d lignes pour la carte",
+        "de" to "Wähle bis zu %d Zeilen für die Karte", "it" to "Scegli fino a %d righe per la scheda",
+        "pt" to "Escolha até %d linhas para o cartão", "ru" to "Выберите до %d строк для карточки",
+        "ja" to "カード用に最大 %d 行を選択", "zh" to "最多为卡片选择 %d 行",
+        "ar" to "اختر حتى %d أسطر للبطاقة", "ko" to "카드에 넣을 줄을 최대 %d개 선택"
     ),
     "share_format_post" to mapOf(
-        "en" to "Post 4:5", "tr" to "Gönderi 4:5"
+        "en" to "Post 4:5", "tr" to "Gönderi 4:5",
+        "es" to "Publicación 4:5", "fr" to "Publication 4:5",
+        "de" to "Beitrag 4:5", "it" to "Post 4:5",
+        "pt" to "Post 4:5", "ru" to "Пост 4:5",
+        "ja" to "投稿 4:5", "zh" to "帖子 4:5",
+        "ar" to "منشور 4:5", "ko" to "게시물 4:5"
     ),
     "share_format_story" to mapOf(
-        "en" to "Story 9:16", "tr" to "Story 9:16"
+        "en" to "Story 9:16", "tr" to "Story 9:16",
+        "es" to "Historia 9:16", "fr" to "Story 9:16",
+        "de" to "Story 9:16", "it" to "Storia 9:16",
+        "pt" to "Story 9:16", "ru" to "История 9:16",
+        "ja" to "ストーリー 9:16", "zh" to "快拍 9:16",
+        "ar" to "قصة 9:16", "ko" to "스토리 9:16"
     ),
     "share_card_save" to mapOf(
-        "en" to "Save", "tr" to "Kaydet"
+        "en" to "Save", "tr" to "Kaydet",
+        "es" to "Guardar", "fr" to "Enregistrer",
+        "de" to "Speichern", "it" to "Salva",
+        "pt" to "Salvar", "ru" to "Сохранить",
+        "ja" to "保存", "zh" to "保存",
+        "ar" to "حفظ", "ko" to "저장"
     ),
     "share_card_saved" to mapOf(
-        "en" to "Card saved to the gallery.", "tr" to "Kart galeriye kaydedildi."
+        "en" to "Card saved to the gallery.", "tr" to "Kart galeriye kaydedildi.",
+        "es" to "Tarjeta guardada en la galería.", "fr" to "Carte enregistrée dans la galerie.",
+        "de" to "Karte in der Galerie gespeichert.", "it" to "Scheda salvata nella galleria.",
+        "pt" to "Cartão salvo na galeria.", "ru" to "Карточка сохранена в галерее.",
+        "ja" to "カードをギャラリーに保存しました。", "zh" to "卡片已保存到相册。",
+        "ar" to "تم حفظ البطاقة في المعرض.", "ko" to "카드가 갤러리에 저장되었습니다."
     ),
     "share_card_save_failed" to mapOf(
-        "en" to "Could not save the card. Share it instead.",
-        "tr" to "Kart kaydedilemedi. Paylaşmayı dene."
+        "en" to "Could not save the card. Share it instead.", "tr" to "Kart kaydedilemedi. Paylaşmayı dene.",
+        "es" to "No se pudo guardar la tarjeta. Compártela en su lugar.", "fr" to "Impossible d'enregistrer la carte. Partagez-la plutôt.",
+        "de" to "Karte konnte nicht gespeichert werden. Teile sie stattdessen.", "it" to "Impossibile salvare la scheda. Condividila invece.",
+        "pt" to "Não foi possível salvar o cartão. Tente compartilhar.", "ru" to "Не удалось сохранить карточку. Попробуйте поделиться.",
+        "ja" to "カードを保存できませんでした。共有をお試しください。", "zh" to "无法保存卡片，请改为分享。",
+        "ar" to "تعذر حفظ البطاقة. جرّب مشاركتها بدلاً من ذلك.", "ko" to "카드를 저장할 수 없습니다. 대신 공유해 보세요."
     ),
     "share_card_instagram" to mapOf(
-        "en" to "Instagram story", "tr" to "Instagram story"
+        "en" to "Instagram story", "tr" to "Instagram story",
+        "es" to "Historia de Instagram", "fr" to "Story Instagram",
+        "de" to "Instagram-Story", "it" to "Storia di Instagram",
+        "pt" to "Story do Instagram", "ru" to "История Instagram",
+        "ja" to "Instagram ストーリー", "zh" to "Instagram 快拍",
+        "ar" to "قصة Instagram", "ko" to "Instagram 스토리"
     ),
     "share_card_video" to mapOf(
-        "en" to "Create song video", "tr" to "Söz videosu oluştur"
+        "en" to "Create song video", "tr" to "Söz videosu oluştur",
+        "es" to "Crear video musical", "fr" to "Créer une vidéo musicale",
+        "de" to "Songvideo erstellen", "it" to "Crea video musicale",
+        "pt" to "Criar vídeo da música", "ru" to "Создать видео с текстом",
+        "ja" to "歌詞動画を作成", "zh" to "制作歌词视频",
+        "ar" to "إنشاء فيديو للأغنية", "ko" to "노래 영상 만들기"
     ),
     "share_card_video_working" to mapOf(
-        "en" to "Preparing video… %s", "tr" to "Video hazırlanıyor… %s"
+        "en" to "Preparing video… %s", "tr" to "Video hazırlanıyor… %s",
+        "es" to "Preparando video… %s", "fr" to "Préparation de la vidéo… %s",
+        "de" to "Video wird vorbereitet… %s", "it" to "Preparazione video… %s",
+        "pt" to "Preparando vídeo… %s", "ru" to "Подготовка видео… %s",
+        "ja" to "動画を準備中… %s", "zh" to "正在准备视频… %s",
+        "ar" to "جارٍ تجهيز الفيديو… %s", "ko" to "영상 준비 중… %s"
     ),
     "share_card_video_share" to mapOf(
-        "en" to "Share video", "tr" to "Videoyu paylaş"
+        "en" to "Share video", "tr" to "Videoyu paylaş",
+        "es" to "Compartir video", "fr" to "Partager la vidéo",
+        "de" to "Video teilen", "it" to "Condividi video",
+        "pt" to "Compartilhar vídeo", "ru" to "Поделиться видео",
+        "ja" to "動画を共有", "zh" to "分享视频",
+        "ar" to "مشاركة الفيديو", "ko" to "영상 공유"
     ),
     "share_card_video_failed" to mapOf(
-        "en" to "Could not create the video.", "tr" to "Video oluşturulamadı."
+        "en" to "Could not create the video.", "tr" to "Video oluşturulamadı.",
+        "es" to "No se pudo crear el video.", "fr" to "Impossible de créer la vidéo.",
+        "de" to "Video konnte nicht erstellt werden.", "it" to "Impossibile creare il video.",
+        "pt" to "Não foi possível criar o vídeo.", "ru" to "Не удалось создать видео.",
+        "ja" to "動画を作成できませんでした。", "zh" to "无法创建视频。",
+        "ar" to "تعذر إنشاء الفيديو.", "ko" to "영상을 만들 수 없습니다."
     ),
     "share_card_video_codec_failed" to mapOf(
-        "en" to "The video encoder on this device did not work. Try this card as an image instead.",
-        "tr" to "Bu cihazdaki video kodlayıcı çalışmadı. Kartı görsel olarak paylaşmayı dene."
+        "en" to "The video encoder on this device did not work. Try this card as an image instead.", "tr" to "Bu cihazdaki video kodlayıcı çalışmadı. Kartı görsel olarak paylaşmayı dene.",
+        "es" to "El codificador de video de este dispositivo no funcionó. Prueba a compartir esta tarjeta como imagen.", "fr" to "L'encodeur vidéo de cet appareil n'a pas fonctionné. Essayez cette carte en image.",
+        "de" to "Der Video-Encoder auf diesem Gerät hat nicht funktioniert. Teile diese Karte stattdessen als Bild.", "it" to "Il codificatore video su questo dispositivo non ha funzionato. Prova a condividere la scheda come immagine.",
+        "pt" to "O codificador de vídeo deste dispositivo não funcionou. Tente compartilhar este cartão como imagem.", "ru" to "Видеокодер на этом устройстве не сработал. Попробуйте отправить карточку как изображение.",
+        "ja" to "この端末の動画エンコーダーが動作しませんでした。画像として共有してみてください。", "zh" to "此设备的视频编码器无法工作，请尝试将卡片作为图片分享。",
+        "ar" to "لم يعمل مُرمّز الفيديو على هذا الجهاز. جرّب مشاركة البطاقة كصورة.", "ko" to "이 기기의 비디오 인코더가 작동하지 않았습니다. 대신 이미지로 공유해 보세요."
     ),
     "share_card_video_hint" to mapOf(
-        "en" to "The song's sound is added to the video. Lyrics and music move together.",
-        "tr" to "Şarkının sesi videoya eklenir. Sözler ve müzik birlikte akar."
+        "en" to "The song's sound is added to the video. Lyrics and music move together.", "tr" to "Şarkının sesi videoya eklenir. Sözler ve müzik birlikte akar.",
+        "es" to "El audio de la canción se añade al video. Letras y música avanzan juntas.", "fr" to "Le son de la chanson est ajouté à la vidéo. Paroles et musique avancent ensemble.",
+        "de" to "Der Ton des Songs wird dem Video hinzugefügt. Text und Musik laufen synchron.", "it" to "L'audio del brano viene aggiunto al video. Testo e musica procedono insieme.",
+        "pt" to "O áudio da música é adicionado ao vídeo. Letra e música fluem juntas.", "ru" to "Звук песни добавляется в видео. Текст и музыка идут синхронно.",
+        "ja" to "動画に曲の音声が追加され、歌詞と音楽が一緒に流れます。", "zh" to "视频会加入歌曲音频，歌词与音乐同步滚动。",
+        "ar" to "تُضاف صوتيات الأغنية إلى الفيديو لتتزامن الكلمات مع الموسيقى.", "ko" to "영상에 노래 오디오가 추가되어 가사와 음악이 함께 흐릅니다."
     ),
     "share_card_video_length" to mapOf(
-        "en" to "Video length", "tr" to "Video süresi"
+        "en" to "Video length", "tr" to "Video süresi",
+        "es" to "Duración del video", "fr" to "Durée de la vidéo",
+        "de" to "Videolänge", "it" to "Durata video",
+        "pt" to "Duração do vídeo", "ru" to "Длительность видео",
+        "ja" to "動画の長さ", "zh" to "视频时长",
+        "ar" to "مدة الفيديو", "ko" to "영상 길이"
     ),
     "share_card_seconds" to mapOf(
-        "en" to "%d s", "tr" to "%d sn"
+        "en" to "%d s", "tr" to "%d sn",
+        "es" to "%d s", "fr" to "%d s",
+        "de" to "%d s", "it" to "%d s",
+        "pt" to "%d s", "ru" to "%d с",
+        "ja" to "%d 秒", "zh" to "%d 秒",
+        "ar" to "%d ث", "ko" to "%d초"
     ),
     "card_font_title" to mapOf(
-        "en" to "Font", "tr" to "Yazı tipi"
+        "en" to "Font", "tr" to "Yazı tipi",
+        "es" to "Fuente", "fr" to "Police",
+        "de" to "Schriftart", "it" to "Carattere",
+        "pt" to "Fonte", "ru" to "Шрифт",
+        "ja" to "フォント", "zh" to "字体",
+        "ar" to "الخط", "ko" to "글꼴"
     ),
     "card_font_sans" to mapOf(
-        "en" to "Plain", "tr" to "Düz"
+        "en" to "Plain", "tr" to "Düz",
+        "es" to "Normal", "fr" to "Simple",
+        "de" to "Einfach", "it" to "Semplice",
+        "pt" to "Simples", "ru" to "Обычный",
+        "ja" to "標準", "zh" to "默认",
+        "ar" to "بسيط", "ko" to "기본"
     ),
     "card_font_serif" to mapOf(
-        "en" to "Serif", "tr" to "Serif"
+        "en" to "Serif", "tr" to "Serif",
+        "es" to "Serif", "fr" to "Serif",
+        "de" to "Serif", "it" to "Serif",
+        "pt" to "Serif", "ru" to "Serif",
+        "ja" to "セリフ", "zh" to "衬线",
+        "ar" to "Serif", "ko" to "세리프"
     ),
     "card_font_mono" to mapOf(
-        "en" to "Mono", "tr" to "Mono"
+        "en" to "Mono", "tr" to "Mono",
+        "es" to "Mono", "fr" to "Mono",
+        "de" to "Mono", "it" to "Mono",
+        "pt" to "Mono", "ru" to "Mono",
+        "ja" to "モノ", "zh" to "等宽",
+        "ar" to "Mono", "ko" to "고정폭"
     ),
     "card_font_condensed" to mapOf(
-        "en" to "Slim", "tr" to "İnce"
+        "en" to "Slim", "tr" to "İnce",
+        "es" to "Fina", "fr" to "Condensée",
+        "de" to "Schmal", "it" to "Compatto",
+        "pt" to "Estreita", "ru" to "Узкий",
+        "ja" to "細身", "zh" to "窄体",
+        "ar" to "رفيع", "ko" to "슬림"
     ),
     "card_template_spotify" to mapOf(
-        "en" to "Spotify", "tr" to "Spotify"
+        "en" to "Spotify", "tr" to "Spotify",
+        "es" to "Spotify", "fr" to "Spotify",
+        "de" to "Spotify", "it" to "Spotify",
+        "pt" to "Spotify", "ru" to "Spotify",
+        "ja" to "Spotify", "zh" to "Spotify",
+        "ar" to "Spotify", "ko" to "Spotify"
     ),
     "card_gallery" to mapOf(
-        "en" to "My cards", "tr" to "Kartlarım"
+        "en" to "My cards", "tr" to "Kartlarım",
+        "es" to "Mis tarjetas", "fr" to "Mes cartes",
+        "de" to "Meine Karten", "it" to "Le mie schede",
+        "pt" to "Meus cartões", "ru" to "Мои карточки",
+        "ja" to "マイカード", "zh" to "我的卡片",
+        "ar" to "بطاقاتي", "ko" to "내 카드"
     ),
     "card_gallery_empty" to mapOf(
-        "en" to "No cards yet. Create one from the card page.",
-        "tr" to "Henüz kart yok. Kart sayfasından oluştur."
+        "en" to "No cards yet. Create one from the card page.", "tr" to "Henüz kart yok. Kart sayfasından oluştur.",
+        "es" to "Aún no hay tarjetas. Crea una desde la página de tarjetas.", "fr" to "Aucune carte pour l'instant. Créez-en une depuis la page des cartes.",
+        "de" to "Noch keine Karten. Erstelle eine auf der Kartenseite.", "it" to "Nessuna scheda al momento. Creane una dalla pagina delle schede.",
+        "pt" to "Nenhum cartão ainda. Crie um na página de cartões.", "ru" to "Карточек пока нет. Создайте одну на странице карточек.",
+        "ja" to "カードはまだありません。カード画面から作成してください。", "zh" to "暂无卡片，请在卡片页面创建。",
+        "ar" to "لا توجد بطاقات بعد. أنشئ واحدة من صفحة البطاقات.", "ko" to "아직 카드가 없습니다. 카드 페이지에서 만들어 보세요."
     ),
     "card_gallery_share" to mapOf(
-        "en" to "Share", "tr" to "Paylaş"
+        "en" to "Share", "tr" to "Paylaş",
+        "es" to "Compartir", "fr" to "Partager",
+        "de" to "Teilen", "it" to "Condividi",
+        "pt" to "Compartilhar", "ru" to "Поделиться",
+        "ja" to "共有", "zh" to "分享",
+        "ar" to "مشاركة", "ko" to "공유"
     ),
     "card_gallery_delete" to mapOf(
-        "en" to "Delete", "tr" to "Sil"
+        "en" to "Delete", "tr" to "Sil",
+        "es" to "Eliminar", "fr" to "Supprimer",
+        "de" to "Löschen", "it" to "Elimina",
+        "pt" to "Excluir", "ru" to "Удалить",
+        "ja" to "削除", "zh" to "删除",
+        "ar" to "حذف", "ko" to "삭제"
     ),
     "card_gallery_deleted" to mapOf(
-        "en" to "Card deleted.", "tr" to "Kart silindi."
+        "en" to "Card deleted.", "tr" to "Kart silindi.",
+        "es" to "Tarjeta eliminada.", "fr" to "Carte supprimée.",
+        "de" to "Karte gelöscht.", "it" to "Scheda eliminata.",
+        "pt" to "Cartão excluído.", "ru" to "Карточка удалена.",
+        "ja" to "カードを削除しました。", "zh" to "卡片已删除。",
+        "ar" to "تم حذف البطاقة.", "ko" to "카드가 삭제되었습니다."
     ),
     "card_style_title" to mapOf(
-        "en" to "Style", "tr" to "Görünüm"
+        "en" to "Style", "tr" to "Görünüm",
+        "es" to "Estilo", "fr" to "Style",
+        "de" to "Stil", "it" to "Stile",
+        "pt" to "Estilo", "ru" to "Стиль",
+        "ja" to "スタイル", "zh" to "样式",
+        "ar" to "النمط", "ko" to "스타일"
     ),
     "card_style_photo" to mapOf(
-        "en" to "Background photo", "tr" to "Arka plan fotoğrafı"
+        "en" to "Background photo", "tr" to "Arka plan fotoğrafı",
+        "es" to "Foto de fondo", "fr" to "Photo de fond",
+        "de" to "Hintergrundfoto", "it" to "Foto di sfondo",
+        "pt" to "Foto de fundo", "ru" to "Фоновое фото",
+        "ja" to "背景写真", "zh" to "背景图片",
+        "ar" to "صورة الخلفية", "ko" to "배경 사진"
     ),
     "card_style_photo_clear" to mapOf(
-        "en" to "Remove background photo", "tr" to "Arka plan fotoğrafını kaldır"
+        "en" to "Remove background photo", "tr" to "Arka plan fotoğrafını kaldır",
+        "es" to "Quitar foto de fondo", "fr" to "Retirer la photo de fond",
+        "de" to "Hintergrundfoto entfernen", "it" to "Rimuovi foto di sfondo",
+        "pt" to "Remover foto de fundo", "ru" to "Убрать фоновое фото",
+        "ja" to "背景写真を削除", "zh" to "移除背景图片",
+        "ar" to "إزالة صورة الخلفية", "ko" to "배경 사진 제거"
     ),
     "card_align_left" to mapOf(
-        "en" to "Left", "tr" to "Sol"
+        "en" to "Left", "tr" to "Sol",
+        "es" to "Izquierda", "fr" to "Gauche",
+        "de" to "Links", "it" to "Sinistra",
+        "pt" to "Esquerda", "ru" to "Слева",
+        "ja" to "左揃え", "zh" to "左对齐",
+        "ar" to "يسار", "ko" to "왼쪽"
     ),
     "card_align_center" to mapOf(
-        "en" to "Center", "tr" to "Orta"
+        "en" to "Center", "tr" to "Orta",
+        "es" to "Centro", "fr" to "Centre",
+        "de" to "Mitte", "it" to "Centro",
+        "pt" to "Centro", "ru" to "По центру",
+        "ja" to "中央揃え", "zh" to "居中",
+        "ar" to "وسط", "ko" to "가운데"
     ),
     "card_quality_hd" to mapOf(
-        "en" to "720p", "tr" to "720p"
+        "en" to "720p", "tr" to "720p",
+        "es" to "720p", "fr" to "720p",
+        "de" to "720p", "it" to "720p",
+        "pt" to "720p", "ru" to "720p",
+        "ja" to "720p", "zh" to "720p",
+        "ar" to "720p", "ko" to "720p"
     ),
     "card_quality_full" to mapOf(
-        "en" to "1080p", "tr" to "1080p"
+        "en" to "1080p", "tr" to "1080p",
+        "es" to "1080p", "fr" to "1080p",
+        "de" to "1080p", "it" to "1080p",
+        "pt" to "1080p", "ru" to "1080p",
+        "ja" to "1080p", "zh" to "1080p",
+        "ar" to "1080p", "ko" to "1080p"
     ),
     "card_smart_crop" to mapOf(
-        "en" to "Smart crop", "tr" to "Akıllı kırpma"
+        "en" to "Smart crop", "tr" to "Akıllı kırpma",
+        "es" to "Recorte inteligente", "fr" to "Recadrage intelligent",
+        "de" to "Intelligenter Zuschnitt", "it" to "Ritaglio intelligente",
+        "pt" to "Recorte inteligente", "ru" to "Умная обрезка",
+        "ja" to "スマート切り抜き", "zh" to "智能裁剪",
+        "ar" to "قص ذكي", "ko" to "스마트 자르기"
     ),
     "card_smart_crop_on" to mapOf(
-        "en" to "Smart crop on", "tr" to "Akıllı kırpma açık"
+        "en" to "Smart crop on", "tr" to "Akıllı kırpma açık",
+        "es" to "Recorte inteligente activado", "fr" to "Recadrage intelligent activé",
+        "de" to "Intelligenter Zuschnitt an", "it" to "Ritaglio intelligente attivo",
+        "pt" to "Recorte inteligente ativado", "ru" to "Умная обрезка включена",
+        "ja" to "スマート切り抜きオン", "zh" to "智能裁剪已开启",
+        "ar" to "القص الذكي مفعّل", "ko" to "스마트 자르기 켜짐"
     ),
     "lyrics_search_in" to mapOf(
-        "en" to "Find in lyrics", "tr" to "Sözde ara"
+        "en" to "Find in lyrics", "tr" to "Sözde ara",
+        "es" to "Buscar en la letra", "fr" to "Chercher dans les paroles",
+        "de" to "Im Songtext suchen", "it" to "Cerca nel testo",
+        "pt" to "Buscar na letra", "ru" to "Поиск по тексту",
+        "ja" to "歌詞内を検索", "zh" to "在歌词中查找",
+        "ar" to "البحث في الكلمات", "ko" to "가사 내 검색"
     ),
     "lyrics_search_hint" to mapOf(
-        "en" to "Word in the song", "tr" to "Şarkıda geçen kelime"
+        "en" to "Word in the song", "tr" to "Şarkıda geçen kelime",
+        "es" to "Palabra de la canción", "fr" to "Mot de la chanson",
+        "de" to "Wort im Song", "it" to "Parola nella canzone",
+        "pt" to "Palavra da música", "ru" to "Слово из песни",
+        "ja" to "歌詞に含まれる単語", "zh" to "歌曲中的词语",
+        "ar" to "كلمة في الأغنية", "ko" to "노래 속 단어"
     ),
     "lyrics_search_empty" to mapOf(
-        "en" to "No matching line.", "tr" to "Eşleşen satır yok."
+        "en" to "No matching line.", "tr" to "Eşleşen satır yok.",
+        "es" to "No hay líneas coincidentes.", "fr" to "Aucune ligne correspondante.",
+        "de" to "Keine passende Zeile.", "it" to "Nessuna riga corrispondente.",
+        "pt" to "Nenhuma linha encontrada.", "ru" to "Совпадений нет.",
+        "ja" to "一致する行がありません。", "zh" to "没有匹配的行。",
+        "ar" to "لا يوجد سطر مطابق.", "ko" to "일치하는 줄이 없습니다."
     ),
     "lyrics_scroll_speed" to mapOf(
-        "en" to "Auto scroll speed: %sx", "tr" to "Otomatik kaydırma hızı: %sx"
+        "en" to "Auto scroll speed: %sx", "tr" to "Otomatik kaydırma hızı: %sx",
+        "es" to "Velocidad de desplazamiento: %sx", "fr" to "Vitesse de défilement : %sx",
+        "de" to "Scrollgeschwindigkeit: %sx", "it" to "Velocità scorrimento: %sx",
+        "pt" to "Velocidade de rolagem: %sx", "ru" to "Скорость прокрутки: %sx",
+        "ja" to "自動スクロール速度: %sx", "zh" to "自动滚动速度：%sx",
+        "ar" to "سرعة التمرير التلقائي: %sx", "ko" to "자동 스크롤 속도: %sx"
     ),
     "share_card_no_lyrics" to mapOf(
-        "en" to "No lyrics for this song. The card shows the song info.",
-        "tr" to "Bu şarkı için söz yok. Kart şarkı bilgisiyle oluşturulur."
+        "en" to "No lyrics for this song. The card shows the song info.", "tr" to "Bu şarkı için söz yok. Kart şarkı bilgisiyle oluşturulur.",
+        "es" to "No hay letra para esta canción. La tarjeta muestra la información.", "fr" to "Pas de paroles pour ce titre. La carte affiche les infos de la chanson.",
+        "de" to "Kein Text für diesen Song. Die Karte zeigt die Titelinfos.", "it" to "Nessun testo per questo brano. La scheda mostra le info del brano.",
+        "pt" to "Sem letra para esta música. O cartão mostra as informações.", "ru" to "Для этой песни нет текста. На карточке будут данные трека.",
+        "ja" to "この曲の歌詞はありません。カードには曲情報が表示されます。", "zh" to "此歌曲暂无歌词，卡片将显示歌曲信息。",
+        "ar" to "لا توجد كلمات لهذه الأغنية. تعرض البطاقة معلومات الأغنية.", "ko" to "이 곡의 가사가 없습니다. 카드에는 곡 정보가 표시됩니다."
     ),
     "share_card_action" to mapOf(
-        "en" to "Share", "tr" to "Paylaş"
+        "en" to "Share", "tr" to "Paylaş",
+        "es" to "Compartir", "fr" to "Partager",
+        "de" to "Teilen", "it" to "Condividi",
+        "pt" to "Compartilhar", "ru" to "Поделиться",
+        "ja" to "共有", "zh" to "分享",
+        "ar" to "مشاركة", "ko" to "공유"
     ),
     "share_card_share_failed" to mapOf(
-        "en" to "Could not share the card. Try again.",
-        "tr" to "Kart paylaşılamadı. Tekrar dene."
+        "en" to "Could not share the card. Try again.", "tr" to "Kart paylaşılamadı. Tekrar dene.",
+        "es" to "No se pudo compartir la tarjeta. Inténtalo de nuevo.", "fr" to "Impossible de partager la carte. Réessayez.",
+        "de" to "Karte konnte nicht geteilt werden. Versuche es erneut.", "it" to "Impossibile condividere la scheda. Riprova.",
+        "pt" to "Não foi possível compartilhar o cartão. Tente novamente.", "ru" to "Не удалось поделиться карточкой. Попробуйте ещё раз.",
+        "ja" to "カードを共有できませんでした。もう一度お試しください。", "zh" to "无法分享卡片，请重试。",
+        "ar" to "تعذر مشاركة البطاقة. حاول مرة أخرى.", "ko" to "카드를 공유할 수 없습니다. 다시 시도하세요."
     ),
     "card_template_aurora" to mapOf(
-        "en" to "Aurora", "tr" to "Aurora"
+        "en" to "Aurora", "tr" to "Aurora",
+        "es" to "Aurora", "fr" to "Aurore",
+        "de" to "Aurora", "it" to "Aurora",
+        "pt" to "Aurora", "ru" to "Аврора",
+        "ja" to "オーロラ", "zh" to "极光",
+        "ar" to "الشفق", "ko" to "오로라"
     ),
     "card_template_night" to mapOf(
-        "en" to "Night", "tr" to "Gece"
+        "en" to "Night", "tr" to "Gece",
+        "es" to "Noche", "fr" to "Nuit",
+        "de" to "Nacht", "it" to "Notte",
+        "pt" to "Noite", "ru" to "Ночь",
+        "ja" to "ナイト", "zh" to "夜色",
+        "ar" to "ليل", "ko" to "밤"
     ),
     "card_template_paper" to mapOf(
-        "en" to "Paper", "tr" to "Kağıt"
+        "en" to "Paper", "tr" to "Kağıt",
+        "es" to "Papel", "fr" to "Papier",
+        "de" to "Papier", "it" to "Carta",
+        "pt" to "Papel", "ru" to "Бумага",
+        "ja" to "ペーパー", "zh" to "纸张",
+        "ar" to "ورق", "ko" to "종이"
     ),
     "card_template_vinyl" to mapOf(
-        "en" to "Cover", "tr" to "Kapak"
+        "en" to "Cover", "tr" to "Kapak",
+        "es" to "Portada", "fr" to "Pochette",
+        "de" to "Cover", "it" to "Copertina",
+        "pt" to "Capa", "ru" to "Обложка",
+        "ja" to "ジャケット", "zh" to "封面",
+        "ar" to "الغلاف", "ko" to "커버"
     ),
     "update_error_title" to mapOf(
         "en" to "Update could not be installed", "tr" to "Güncelleme kurulamadı",
@@ -1803,5 +2437,421 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
         "ru" to "Каждое слово танцует с тобой",
         "ja" to "ひとつひとつの言葉が君と踊る", "zh" to "每个字都随你起舞",
         "ar" to "كل كلمة ترقص معك", "ko" to "모든 단어가 너와 함께 춤을 춰"
+    ),
+    "guest" to mapOf(
+        "en" to "Guest", "tr" to "Misafir",
+        "es" to "Invitado", "fr" to "Invité",
+        "de" to "Gast", "it" to "Ospite",
+        "pt" to "Convidado", "ru" to "Гость",
+        "ja" to "ゲスト", "zh" to "访客",
+        "ar" to "ضيف", "ko" to "게스트"
+    ),
+    "sleep_after_song" to mapOf(
+        "en" to "Stop after this song", "tr" to "Bu şarkı bitince dur",
+        "es" to "Detener al terminar esta canción", "fr" to "Arrêter après cette chanson",
+        "de" to "Nach diesem Titel stoppen", "it" to "Ferma dopo questo brano",
+        "pt" to "Parar após esta música", "ru" to "Остановить после этой песни",
+        "ja" to "この曲の終了後に停止", "zh" to "此曲播放完后停止",
+        "ar" to "إيقاف بعد هذه الأغنية", "ko" to "이 곡이 끝나면 정지"
+    ),
+    "sleep_after_song_short" to mapOf(
+        "en" to "End of song", "tr" to "Şarkı sonu",
+        "es" to "Fin de pista", "fr" to "Fin du titre",
+        "de" to "Titelende", "it" to "Fine brano",
+        "pt" to "Fim da faixa", "ru" to "Конец трека",
+        "ja" to "曲の終了後", "zh" to "曲末",
+        "ar" to "نهاية الأغنية", "ko" to "곡 끝"
+    ),
+    "sleep_after_song_active" to mapOf(
+        "en" to "Stops when this song ends", "tr" to "Bu şarkı bitince duracak",
+        "es" to "Se detendrá al terminar esta canción", "fr" to "S'arrêtera à la fin de ce titre",
+        "de" to "Stoppt am Ende dieses Titels", "it" to "Si fermerà alla fine di questo brano",
+        "pt" to "Para quando esta música terminar", "ru" to "Остановится в конце трека",
+        "ja" to "この曲が終わると停止します", "zh" to "此曲结束后停止",
+        "ar" to "سيتوقف عند انتهاء هذه الأغنية", "ko" to "이 곡이 끝나면 정지합니다"
+    ),
+    "sleep_after_song_done" to mapOf(
+        "en" to "Paused at end of song", "tr" to "Şarkı sonunda duraklatıldı",
+        "es" to "En pausa al final de la canción", "fr" to "En pause à la fin du titre",
+        "de" to "Am Titelende pausiert", "it" to "In pausa a fine brano",
+        "pt" to "Pausado ao fim da música", "ru" to "Пауза в конце трека",
+        "ja" to "曲の終了時に一時停止しました", "zh" to "已在曲末暂停",
+        "ar" to "تم الإيقاف المؤقت في نهاية الأغنية", "ko" to "곡 끝에서 일시 정지됨"
+    ),
+    "wrapped_period_all" to mapOf(
+        "en" to "All time", "tr" to "Tüm zamanlar",
+        "es" to "Todo el tiempo", "fr" to "Tout",
+        "de" to "Gesamt", "it" to "Sempre",
+        "pt" to "Todo o período", "ru" to "Всё время",
+        "ja" to "全期間", "zh" to "全部时间",
+        "ar" to "كل الوقت", "ko" to "전체 기간"
+    ),
+    "wrapped_period_week" to mapOf(
+        "en" to "This week", "tr" to "Bu hafta",
+        "es" to "Esta semana", "fr" to "Cette semaine",
+        "de" to "Diese Woche", "it" to "Questa settimana",
+        "pt" to "Esta semana", "ru" to "Эта неделя",
+        "ja" to "今週", "zh" to "本周",
+        "ar" to "هذا الأسبوع", "ko" to "이번 주"
+    ),
+    "wrapped_share_card" to mapOf(
+        "en" to "Share summary card", "tr" to "Özet kartı paylaş",
+        "es" to "Compartir tarjeta de resumen", "fr" to "Partager la carte résumé",
+        "de" to "Zusammenfassungskarte teilen", "it" to "Condividi scheda riepilogo",
+        "pt" to "Compartilhar cartão resumo", "ru" to "Поделиться карточкой итогов",
+        "ja" to "まとめカードを共有", "zh" to "分享总结卡片",
+        "ar" to "مشاركة بطاقة الملخص", "ko" to "요약 카드 공유"
+    ),
+    "m3u_import" to mapOf(
+        "en" to "Import M3U", "tr" to "M3U içe aktar",
+        "es" to "Importar M3U", "fr" to "Importer M3U",
+        "de" to "M3U importieren", "it" to "Importa M3U",
+        "pt" to "Importar M3U", "ru" to "Импорт M3U",
+        "ja" to "M3Uをインポート", "zh" to "导入 M3U",
+        "ar" to "استيراد M3U", "ko" to "M3U 가져오기"
+    ),
+    "m3u_export" to mapOf(
+        "en" to "Export M3U", "tr" to "M3U dışa aktar",
+        "es" to "Exportar M3U", "fr" to "Exporter M3U",
+        "de" to "M3U exportieren", "it" to "Esporta M3U",
+        "pt" to "Exportar M3U", "ru" to "Экспорт M3U",
+        "ja" to "M3Uをエクスポート", "zh" to "导出 M3U",
+        "ar" to "تصدير M3U", "ko" to "M3U 내보내기"
+    ),
+    "m3u_exported" to mapOf(
+        "en" to "M3U playlist exported", "tr" to "M3U çalma listesi dışa aktarıldı",
+        "es" to "Lista M3U exportada", "fr" to "Liste M3U exportée",
+        "de" to "M3U-Playlist exportiert", "it" to "Playlist M3U esportata",
+        "pt" to "Playlist M3U exportada", "ru" to "Плейлист M3U экспортирован",
+        "ja" to "M3Uプレイリストを書き出しました", "zh" to "已导出 M3U 播放列表",
+        "ar" to "تم تصدير قائمة M3U", "ko" to "M3U 재생목록 내보내기 완료"
+    ),
+    "m3u_imported_count" to mapOf(
+        "en" to "%d songs imported from M3U", "tr" to "M3U dosyasından %d şarkı aktarıldı",
+        "es" to "%d canciones importadas desde M3U", "fr" to "%d titres importés depuis M3U",
+        "de" to "%d Titel aus M3U importiert", "it" to "%d brani importati da M3U",
+        "pt" to "%d músicas importadas do M3U", "ru" to "Импортировано треков из M3U: %d",
+        "ja" to "M3Uから %d 曲を読み込みました", "zh" to "已从 M3U 导入 %d 首歌曲",
+        "ar" to "تم استيراد %d أغنية من M3U", "ko" to "M3U에서 %d곡을 가져왔습니다"
+    ),
+    "m3u_no_matches" to mapOf(
+        "en" to "No matching songs found in M3U", "tr" to "M3U dosyasında eşleşen şarkı bulunamadı",
+        "es" to "No se encontraron canciones coincidentes en M3U", "fr" to "Aucun titre correspondant trouvé dans M3U",
+        "de" to "Keine passenden Titel in M3U gefunden", "it" to "Nessun brano corrispondente trovato in M3U",
+        "pt" to "Nenhuma música correspondente encontrada no M3U", "ru" to "Подходящих треков в M3U не найдено",
+        "ja" to "M3Uに一致する曲が見つかりません", "zh" to "在 M3U 中未找到匹配的歌曲",
+        "ar" to "لم يُعثر على أغاني مطابقة في M3U", "ko" to "M3U에서 일치하는 곡을 찾을 수 없습니다"
+    ),
+    "m3u_failed" to mapOf(
+        "en" to "Could not process M3U file", "tr" to "M3U dosyası işlenemedi",
+        "es" to "No se pudo procesar el archivo M3U", "fr" to "Impossible de traiter le fichier M3U",
+        "de" to "M3U-Datei konnte nicht verarbeitet werden", "it" to "Impossibile elaborare il file M3U",
+        "pt" to "Não foi possível processar o arquivo M3U", "ru" to "Не удалось обработать файл M3U",
+        "ja" to "M3Uファイルを処理できませんでした", "zh" to "无法处理 M3U 文件",
+        "ar" to "تعذرت معالجة ملف M3U", "ko" to "M3U 파일을 처리할 수 없습니다"
+    ),
+    "eq_custom" to mapOf(
+        "en" to "Custom", "tr" to "Özel",
+        "es" to "Personalizado", "fr" to "Personnalisé",
+        "de" to "Benutzerdefiniert", "it" to "Personalizzato",
+        "pt" to "Personalizado", "ru" to "Свой",
+        "ja" to "カスタム", "zh" to "自定义",
+        "ar" to "مخصص", "ko" to "사용자 지정"
+    ),
+    "eq_desc_custom" to mapOf(
+        "en" to "Your saved equalizer profile", "tr" to "Kaydettiğin ekolayzer profili",
+        "es" to "Tu perfil de ecualización guardado", "fr" to "Votre profil d'égalisation enregistré",
+        "de" to "Dein gespeichertes Equalizer-Profil", "it" to "Il tuo profilo di equalizzazione salvato",
+        "pt" to "Seu perfil de equalização salvo", "ru" to "Ваш сохранённый профиль эквалайзера",
+        "ja" to "保存したイコライザー設定", "zh" to "你保存的均衡器配置",
+        "ar" to "ملف معادل الصوت المحفوظ", "ko" to "저장한 이퀄라이저 프로필"
+    ),
+    "eq_band_low" to mapOf(
+        "en" to "Bass", "tr" to "Bas",
+        "es" to "Graves", "fr" to "Basses",
+        "de" to "Bass", "it" to "Bassi",
+        "pt" to "Graves", "ru" to "Басы",
+        "ja" to "低音", "zh" to "低音",
+        "ar" to "الجهير", "ko" to "저음"
+    ),
+    "eq_band_mid" to mapOf(
+        "en" to "Mid", "tr" to "Orta",
+        "es" to "Medios", "fr" to "Médiums",
+        "de" to "Mitten", "it" to "Medi",
+        "pt" to "Médios", "ru" to "Средние",
+        "ja" to "中音", "zh" to "中音",
+        "ar" to "الوسط", "ko" to "중음"
+    ),
+    "eq_band_high" to mapOf(
+        "en" to "Treble", "tr" to "Tiz",
+        "es" to "Agudos", "fr" to "Aigus",
+        "de" to "Höhen", "it" to "Alti",
+        "pt" to "Agudos", "ru" to "Высокие",
+        "ja" to "高音", "zh" to "高音",
+        "ar" to "الحدة", "ko" to "고음"
+    ),
+    "ab_loop" to mapOf(
+        "en" to "A–B loop", "tr" to "A–B döngüsü",
+        "es" to "Bucle A–B", "fr" to "Boucle A–B",
+        "de" to "A–B-Schleife", "it" to "Ripetizione A–B",
+        "pt" to "Loop A–B", "ru" to "Цикл A–B",
+        "ja" to "A–B リピート", "zh" to "A–B 循环",
+        "ar" to "تكرار A–B", "ko" to "A–B 구간 반복"
+    ),
+    "ab_loop_set_a" to mapOf(
+        "en" to "Set point A", "tr" to "A noktasını belirle",
+        "es" to "Fijar punto A", "fr" to "Définir le point A",
+        "de" to "Punkt A setzen", "it" to "Imposta punto A",
+        "pt" to "Definir ponto A", "ru" to "Задать точку A",
+        "ja" to "A点を設定", "zh" to "设置起点 A",
+        "ar" to "تحديد النقطة A", "ko" to "A 지점 설정"
+    ),
+    "ab_loop_set_b" to mapOf(
+        "en" to "Set point B", "tr" to "B noktasını belirle",
+        "es" to "Fijar punto B", "fr" to "Définir le point B",
+        "de" to "Punkt B setzen", "it" to "Imposta punto B",
+        "pt" to "Definir ponto B", "ru" to "Задать точку B",
+        "ja" to "B点を設定", "zh" to "设置终点 B",
+        "ar" to "تحديد النقطة B", "ko" to "B 지점 설정"
+    ),
+    "ab_loop_clear" to mapOf(
+        "en" to "Clear loop", "tr" to "Döngüyü temizle",
+        "es" to "Borrar bucle", "fr" to "Effacer la boucle",
+        "de" to "Schleife löschen", "it" to "Cancella ripetizione",
+        "pt" to "Limpar loop", "ru" to "Сбросить цикл",
+        "ja" to "リピート解除", "zh" to "清除循环",
+        "ar" to "مسح التكرار", "ko" to "구간 반복 해제"
+    ),
+    "duplicates" to mapOf(
+        "en" to "Duplicates", "tr" to "Yinelenenler",
+        "es" to "Duplicados", "fr" to "Doublons",
+        "de" to "Duplikate", "it" to "Duplicati",
+        "pt" to "Duplicadas", "ru" to "Дубликаты",
+        "ja" to "重複", "zh" to "重复歌曲",
+        "ar" to "المكررة", "ko" to "중복 곡"
+    ),
+    "no_duplicates" to mapOf(
+        "en" to "No duplicate songs found", "tr" to "Yinelenen şarkı bulunamadı",
+        "es" to "No se encontraron canciones duplicadas", "fr" to "Aucun doublon trouvé",
+        "de" to "Keine doppelten Titel gefunden", "it" to "Nessun brano duplicato trovato",
+        "pt" to "Nenhuma música duplicada encontrada", "ru" to "Дубликаты не найдены",
+        "ja" to "重複する曲は見つかりませんでした", "zh" to "未发现重复歌曲",
+        "ar" to "لم يُعثر على أغاني مكررة", "ko" to "중복된 곡이 없습니다"
+    ),
+    "smart_rule_new" to mapOf(
+        "en" to "New smart rule", "tr" to "Yeni akıllı kural",
+        "es" to "Nueva regla inteligente", "fr" to "Nouvelle règle intelligente",
+        "de" to "Neue intelligente Regel", "it" to "Nuova regola intelligente",
+        "pt" to "Nova regra inteligente", "ru" to "Новое умное правило",
+        "ja" to "新しいスマートルール", "zh" to "新建智能规则",
+        "ar" to "قاعدة ذكية جديدة", "ko" to "새 스마트 규칙"
+    ),
+    "smart_rule_name" to mapOf(
+        "en" to "List name", "tr" to "Liste adı",
+        "es" to "Nombre de la lista", "fr" to "Nom de la liste",
+        "de" to "Listenname", "it" to "Nome della lista",
+        "pt" to "Nome da lista", "ru" to "Название списка",
+        "ja" to "リスト名", "zh" to "列表名称",
+        "ar" to "اسم القائمة", "ko" to "목록 이름"
+    ),
+    "smart_rule_min_rating" to mapOf(
+        "en" to "Minimum rating", "tr" to "En az puan",
+        "es" to "Calificación mínima", "fr" to "Note minimale",
+        "de" to "Mindestbewertung", "it" to "Valutazione minima",
+        "pt" to "Avaliação mínima", "ru" to "Мин. оценка",
+        "ja" to "最低評価", "zh" to "最低评分",
+        "ar" to "الحد الأدنى للتقييم", "ko" to "최소 평점"
+    ),
+    "smart_rule_duration" to mapOf(
+        "en" to "Duration", "tr" to "Süre",
+        "es" to "Duración", "fr" to "Durée",
+        "de" to "Dauer", "it" to "Durata",
+        "pt" to "Duração", "ru" to "Длительность",
+        "ja" to "長さ", "zh" to "时长",
+        "ar" to "المدة", "ko" to "길이"
+    ),
+    "smart_rule_added" to mapOf(
+        "en" to "Date added", "tr" to "Eklenme tarihi",
+        "es" to "Fecha añadida", "fr" to "Date d'ajout",
+        "de" to "Hinzugefügt am", "it" to "Data aggiunta",
+        "pt" to "Data de adição", "ru" to "Дата добавления",
+        "ja" to "追加日", "zh" to "添加时间",
+        "ar" to "تاريخ الإضافة", "ko" to "추가된 날짜"
+    ),
+    "smart_rule_never_played" to mapOf(
+        "en" to "Never played only", "tr" to "Yalnızca hiç çalınmayanlar",
+        "es" to "Solo nunca reproducidas", "fr" to "Jamais écoutées uniquement",
+        "de" to "Nur ungespielte", "it" to "Solo mai riprodotti",
+        "pt" to "Apenas nunca tocadas", "ru" to "Только не прослушанные",
+        "ja" to "未再生のみ", "zh" to "仅从未播放",
+        "ar" to "غير المشغّلة فقط", "ko" to "재생한 적 없는 곡만"
+    ),
+    "smart_rule_days" to mapOf(
+        "en" to "Last %d days", "tr" to "Son %d gün",
+        "es" to "Últimos %d días", "fr" to "%d derniers jours",
+        "de" to "Letzte %d Tage", "it" to "Ultimi %d giorni",
+        "pt" to "Últimos %d dias", "ru" to "Последние %d дн.",
+        "ja" to "過去 %d 日", "zh" to "最近 %d 天",
+        "ar" to "آخر %d أيام", "ko" to "최근 %d일"
+    ),
+    "smart_rule_any" to mapOf(
+        "en" to "Any", "tr" to "Tümü",
+        "es" to "Todas", "fr" to "Tout",
+        "de" to "Alle", "it" to "Tutte",
+        "pt" to "Todas", "ru" to "Любая",
+        "ja" to "すべて", "zh" to "不限",
+        "ar" to "الكل", "ko" to "전체"
+    ),
+    "replay_gain" to mapOf(
+        "en" to "ReplayGain", "tr" to "ReplayGain",
+        "es" to "ReplayGain", "fr" to "ReplayGain",
+        "de" to "ReplayGain", "it" to "ReplayGain",
+        "pt" to "ReplayGain", "ru" to "ReplayGain",
+        "ja" to "ReplayGain", "zh" to "ReplayGain",
+        "ar" to "ReplayGain", "ko" to "ReplayGain"
+    ),
+    "replay_gain_desc" to mapOf(
+        "en" to "Balances track volume using ReplayGain tags", "tr" to "ReplayGain etiketleriyle şarkı ses seviyesini dengeler",
+        "es" to "Equilibra el volumen de las pistas usando etiquetas ReplayGain", "fr" to "Équilibre le volume des pistes grâce aux tags ReplayGain",
+        "de" to "Gleicht die Lautstärke anhand von ReplayGain-Tags an", "it" to "Bilancia il volume dei brani usando i tag ReplayGain",
+        "pt" to "Equilibra o volume das faixas usando tags ReplayGain", "ru" to "Выравнивает громкость треков по тегам ReplayGain",
+        "ja" to "ReplayGain タグを使って曲の音量を揃えます", "zh" to "使用 ReplayGain 标签平衡歌曲音量",
+        "ar" to "يوازن مستوى صوت المقاطع باستخدام وسوم ReplayGain", "ko" to "ReplayGain 태그로 곡 음량을 균일하게 맞춥니다"
+    ),
+    "connect_title" to mapOf(
+        "en" to "BeatBox Connect", "tr" to "BeatBox Connect",
+        "es" to "BeatBox Connect", "fr" to "BeatBox Connect",
+        "de" to "BeatBox Connect", "it" to "BeatBox Connect",
+        "pt" to "BeatBox Connect", "ru" to "BeatBox Connect",
+        "ja" to "BeatBox Connect", "zh" to "BeatBox Connect",
+        "ar" to "BeatBox Connect", "ko" to "BeatBox Connect"
+    ),
+    "connect_desc" to mapOf(
+        "en" to "Control playback over local Wi-Fi with a PIN", "tr" to "PIN ile yerel Wi-Fi üzerinden çalmayı kontrol et",
+        "es" to "Controla la reproducción por Wi-Fi local con un PIN", "fr" to "Contrôlez la lecture en Wi-Fi local avec un code PIN",
+        "de" to "Wiedergabe im lokalen WLAN per PIN steuern", "it" to "Controlla la riproduzione su Wi-Fi locale con PIN",
+        "pt" to "Controle a reprodução pelo Wi-Fi local com um PIN", "ru" to "Управление воспроизведением по локальному Wi-Fi с PIN-кодом",
+        "ja" to "PIN でローカル Wi-Fi から再生を操作", "zh" to "使用 PIN 码通过局域网 Wi-Fi 控制播放",
+        "ar" to "تحكم بالتشغيل عبر شبكة Wi-Fi المحلية برمز PIN", "ko" to "PIN으로 로컬 Wi-Fi에서 재생 제어"
+    ),
+    "connect_enable" to mapOf(
+        "en" to "Allow remote control", "tr" to "Uzaktan kontrole izin ver",
+        "es" to "Permitir control remoto", "fr" to "Autoriser le contrôle à distance",
+        "de" to "Fernsteuerung erlauben", "it" to "Consenti controllo remoto",
+        "pt" to "Permitir controle remoto", "ru" to "Разрешить удалённое управление",
+        "ja" to "リモート操作を許可", "zh" to "允许远程控制",
+        "ar" to "السماح بالتحكم عن بُعد", "ko" to "원격 제어 허용"
+    ),
+    "connect_pin" to mapOf(
+        "en" to "PIN", "tr" to "PIN",
+        "es" to "PIN", "fr" to "PIN",
+        "de" to "PIN", "it" to "PIN",
+        "pt" to "PIN", "ru" to "PIN",
+        "ja" to "PIN", "zh" to "PIN",
+        "ar" to "رمز PIN", "ko" to "PIN"
+    ),
+    "connect_address" to mapOf(
+        "en" to "Host IP", "tr" to "Bilgisayar IP",
+        "es" to "IP del equipo", "fr" to "IP de l'hôte",
+        "de" to "Host-IP", "it" to "IP host",
+        "pt" to "IP do computador", "ru" to "IP компьютера",
+        "ja" to "ホスト IP", "zh" to "主机 IP",
+        "ar" to "عنوان IP للمضيف", "ko" to "호스트 IP"
+    ),
+    "connect_scan" to mapOf(
+        "en" to "Find PC", "tr" to "Bilgisayarı bul",
+        "es" to "Buscar PC", "fr" to "Chercher le PC",
+        "de" to "PC suchen", "it" to "Trova PC",
+        "pt" to "Encontrar PC", "ru" to "Найти ПК",
+        "ja" to "PCを検索", "zh" to "查找电脑",
+        "ar" to "البحث عن الكمبيوتر", "ko" to "PC 찾기"
+    ),
+    "connect_scanning" to mapOf(
+        "en" to "Searching local network…", "tr" to "Yerel ağ taranıyor…",
+        "es" to "Buscando en la red local…", "fr" to "Recherche sur le réseau local…",
+        "de" to "Lokales Netzwerk wird durchsucht…", "it" to "Ricerca sulla rete locale…",
+        "pt" to "Procurando na rede local…", "ru" to "Поиск в локальной сети…",
+        "ja" to "ローカルネットワークを検索中…", "zh" to "正在搜索局域网…",
+        "ar" to "جارٍ البحث في الشبكة المحلية…", "ko" to "로컬 네트워크 검색 중…"
+    ),
+    "connect_connect" to mapOf(
+        "en" to "Connect", "tr" to "Bağlan",
+        "es" to "Conectar", "fr" to "Connecter",
+        "de" to "Verbinden", "it" to "Connetti",
+        "pt" to "Conectar", "ru" to "Подключиться",
+        "ja" to "接続", "zh" to "连接",
+        "ar" to "اتصال", "ko" to "연결"
+    ),
+    "connect_disconnect" to mapOf(
+        "en" to "Disconnect", "tr" to "Bağlantıyı kes",
+        "es" to "Desconectar", "fr" to "Déconnecter",
+        "de" to "Trennen", "it" to "Disconnetti",
+        "pt" to "Desconectar", "ru" to "Отключиться",
+        "ja" to "切断", "zh" to "断开连接",
+        "ar" to "قطع الاتصال", "ko" to "연결 해제"
+    ),
+    "connect_not_found" to mapOf(
+        "en" to "No BeatBox Desktop found on Wi-Fi", "tr" to "Wi-Fi üzerinde BeatBox Masaüstü bulunamadı",
+        "es" to "No se encontró BeatBox Desktop en Wi-Fi", "fr" to "Aucun BeatBox Desktop trouvé sur le Wi-Fi",
+        "de" to "Kein BeatBox Desktop im WLAN gefunden", "it" to "Nessun BeatBox Desktop trovato sul Wi-Fi",
+        "pt" to "Nenhum BeatBox Desktop encontrado no Wi-Fi", "ru" to "BeatBox Desktop не найден в сети Wi-Fi",
+        "ja" to "Wi-Fi 上に BeatBox Desktop が見つかりませんでした", "zh" to "在 Wi-Fi 中未找到 BeatBox Desktop",
+        "ar" to "لم يُعثر على BeatBox Desktop على شبكة Wi-Fi", "ko" to "Wi-Fi에서 BeatBox Desktop을 찾을 수 없습니다"
+    ),
+    "connect_error" to mapOf(
+        "en" to "Could not connect (check IP and PIN)", "tr" to "Bağlanılamadı (IP ve PIN'i kontrol et)",
+        "es" to "No se pudo conectar (revisa IP y PIN)", "fr" to "Connexion impossible (vérifiez l'IP et le PIN)",
+        "de" to "Verbindung fehlgeschlagen (IP und PIN prüfen)", "it" to "Impossibile connettersi (controlla IP e PIN)",
+        "pt" to "Não foi possível conectar (verifique IP e PIN)", "ru" to "Не удалось подключиться (проверьте IP и PIN)",
+        "ja" to "接続できませんでした（IPとPINを確認）", "zh" to "连接失败（请检查 IP 和 PIN）",
+        "ar" to "تعذر الاتصال (تحقق من IP وPIN)", "ko" to "연결할 수 없습니다 (IP와 PIN 확인)"
+    ),
+    "connect_invalid_host" to mapOf(
+        "en" to "Only local network IP addresses are allowed", "tr" to "Yalnızca yerel ağ IP adreslerine izin verilir",
+        "es" to "Solo se permiten direcciones IP de red local", "fr" to "Seules les adresses IP locales sont autorisées",
+        "de" to "Nur lokale Netzwerk-IP-Adressen sind erlaubt", "it" to "Sono consentiti solo indirizzi IP locali",
+        "pt" to "Apenas endereços IP de rede local são permitidos", "ru" to "Разрешены только локальные IP-адреса",
+        "ja" to "ローカルネットワークの IP のみ許可されます", "zh" to "仅允许局域网 IP 地址",
+        "ar" to "يُسمح فقط بعناوين IP للشبكة المحلية", "ko" to "로컬 네트워크 IP 주소만 허용됩니다"
+    ),
+    "connect_no_track" to mapOf(
+        "en" to "Nothing playing", "tr" to "Çalan parça yok",
+        "es" to "Nada en reproducción", "fr" to "Aucune lecture",
+        "de" to "Nichts wird abgespielt", "it" to "Nessun brano in riproduzione",
+        "pt" to "Nada tocando", "ru" to "Ничего не играет",
+        "ja" to "再生中の曲はありません", "zh" to "当前无播放",
+        "ar" to "لا يوجد تشغيل حالياً", "ko" to "재생 중인 곡 없음"
+    ),
+    "connect_sync_push" to mapOf(
+        "en" to "Send backup to PC", "tr" to "Yedeği PC'ye gönder",
+        "es" to "Enviar copia al PC", "fr" to "Envoyer la sauvegarde au PC",
+        "de" to "Sicherung an PC senden", "it" to "Invia backup al PC",
+        "pt" to "Enviar backup ao PC", "ru" to "Отправить копию на ПК",
+        "ja" to "PCへバックアップ送信", "zh" to "发送备份到电脑",
+        "ar" to "إرسال النسخة إلى الكمبيوتر", "ko" to "PC로 백업 보내기"
+    ),
+    "connect_sync_pull" to mapOf(
+        "en" to "Get backup from PC", "tr" to "PC'den yedek al",
+        "es" to "Obtener copia del PC", "fr" to "Récupérer la sauvegarde du PC",
+        "de" to "Sicherung vom PC holen", "it" to "Ricevi backup dal PC",
+        "pt" to "Receber backup do PC", "ru" to "Загрузить копию с ПК",
+        "ja" to "PCからバックアップ取得", "zh" to "从电脑获取备份",
+        "ar" to "استلام النسخة من الكمبيوتر", "ko" to "PC에서 백업 가져오기"
+    ),
+    "connect_sync_done" to mapOf(
+        "en" to "Backup synced with PC", "tr" to "Yedek PC ile eşitlendi",
+        "es" to "Copia sincronizada con el PC", "fr" to "Sauvegarde synchronisée avec le PC",
+        "de" to "Sicherung mit PC synchronisiert", "it" to "Backup sincronizzato con il PC",
+        "pt" to "Backup sincronizado com o PC", "ru" to "Копия синхронизирована с ПК",
+        "ja" to "PCとバックアップを同期しました", "zh" to "已与电脑同步备份",
+        "ar" to "تمت مزامنة النسخة مع الكمبيوتر", "ko" to "PC와 백업이 동기화되었습니다"
+    ),
+    "backup_section" to mapOf(
+        "en" to "Backup & sync", "tr" to "Yedekleme ve eşitleme",
+        "es" to "Copia y sincronización", "fr" to "Sauvegarde et synchronisation",
+        "de" to "Sicherung und Sync", "it" to "Backup e sincronizzazione",
+        "pt" to "Backup e sincronização", "ru" to "Копия и синхронизация",
+        "ja" to "バックアップと同期", "zh" to "备份与同步",
+        "ar" to "النسخ الاحتياطي والمزامنة", "ko" to "백업 및 동기화"
     )
 )

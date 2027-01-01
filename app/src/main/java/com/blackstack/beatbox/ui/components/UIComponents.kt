@@ -114,21 +114,25 @@ fun Modifier.fabShadow() = this.shadow(
 
 
 
-fun formatTime(ms: Long): String = String.format(Locale.getDefault(), "%02d:%02d", TimeUnit.MILLISECONDS.toMinutes(ms), TimeUnit.MILLISECONDS.toSeconds(ms) % 60)
+fun formatTime(ms: Long): String = String.format(Locale.ROOT, "%02d:%02d", TimeUnit.MILLISECONDS.toMinutes(ms), TimeUnit.MILLISECONDS.toSeconds(ms) % 60)
 
 fun loadUserProfile(prefs: SharedPreferences, strings: Strings): UserProfile {
     val isLoggedIn = prefs.getBoolean("user_is_logged_in", false)
     if (!isLoggedIn) {
-        return UserProfile(isLoggedIn = false)
+        return UserProfile(
+            displayName = strings.get("listener"),
+            bio = strings.get("default_bio"),
+            isLoggedIn = false
+        )
     }
     return UserProfile(
         id = prefs.getString("user_id", "user_1") ?: "user_1",
-        displayName = prefs.getString("user_display_name", strings.get("listener"))
-            ?: strings.get("listener"),
+        displayName = prefs.getString("user_display_name", null)
+            ?.takeIf { it.isNotBlank() } ?: strings.get("listener"),
         email = prefs.getString("user_email", "") ?: "",
         phoneNumber = prefs.getString("user_phone", "") ?: "",
-        bio = prefs.getString("user_bio", strings.get("default_bio"))
-            ?: strings.get("default_bio"),
+        bio = prefs.getString("user_bio", null)
+            ?.takeIf { it.isNotBlank() } ?: strings.get("default_bio"),
         avatarId = prefs.getInt("user_avatar_id", 0),
         joinedDate = prefs.getLong("user_joined_date", System.currentTimeMillis()),
         isLoggedIn = true,

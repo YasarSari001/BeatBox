@@ -17,6 +17,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.blackstack.beatbox.ui.dialogs.AddToPlaylistDialog
@@ -119,10 +120,18 @@ fun BeatBoxOverlays(
 
         // EQ Menu Dialog - Modern Design
         if (overlays.showEQ) {
+            val savedGains = remember { player.loadCustomEQGains() }
             EQDialog(
                 strings = strings,
                 currentEQPreset = currentEQPreset,
                 visualizerState = visualizerState,
+                customLowDb = savedGains.first,
+                customMidDb = savedGains.second,
+                customHighDb = savedGains.third,
+                onCustomGainsChange = { low, mid, high ->
+                    player.setCustomEQGains(low, mid, high)
+                    onEQPresetChange(EQPreset.CUSTOM)
+                },
                 onPresetSelected = { preset ->
                     player.setEQPreset(preset)
                     onEQPresetChange(preset)
@@ -239,12 +248,8 @@ fun BeatBoxOverlays(
         if (overlays.showSleepTimer) {
             SleepTimerDialog(
                 strings = strings,
-                onStart = { minutes ->
-                    player.sleepTimerMinutes = minutes
-                    player.sleepTimerSeconds = 0
-                    player.sleepTimerTotalSeconds = minutes * 60
-                    player.isSleepTimerRunning = true
-                },
+                onStart = { minutes -> player.startSleepTimerMinutes(minutes) },
+                onStartAfterSong = { player.startSleepAfterCurrentSong() },
                 onDismiss = { overlays.showSleepTimer = false }
             )
         }

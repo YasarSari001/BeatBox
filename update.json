@@ -1,6 +1,6 @@
 {
-  "versionCode": 62,
-  "versionName": "3.9.50",
+  "versionCode": 63,
+  "versionName": "3.9.51",
   "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox.apk",
-  "changelog": "BeatBox 3.9.50\n• Faz 6 başladı: Ayarlar > Kişiselleştirme'de günlük hedef seçilebilir (Kapalı, 5, 10, 20, 40 çalma)\n• Dinleme özetinin Genel sekmesinde bugünkü hedef ilerlemesi ve kalan çalma sayısı görünür\n• Simge çizgilerinin çizimi önbelleğe alındı; her karede daha az hesap yapılır\n• Kullanılmayan eski logo dosyası kaldırıldı\n• Yol haritasına Faz 6 taslağı eklendi: yeni özellikler, cihaz testi, yayın sonrası izleme"
+  "changelog": "BeatBox 3.9.51\n• Çalma listeleri M3U dosyası olarak dışa aktarılabilir ve M3U dosyasından içe aktarılabilir\n• Akıllı listeler eklendi: favoriler, en yüksek puanlılar ve kural ile süzülen kendi listelerin\n• Kütüphanede kopya şarkıları bulma süzgeci eklendi\n• Ekolayzere \"Özel\" ayarı eklendi; düşük, orta ve tiz ayarların kaydedilir\n• Uyku zamanlayıcısına \"şarkı bitince dur\" seçeneği eklendi\n• Ayarlardan yedek alınıp geri yüklenebilir (beatbox-yedek.json)\n• BeatBox Connect eklendi: telefon ve masaüstü aynı ağda eşleşir; uzaktan oynatma, yedek eşitleme\n• Oynatıcıda dalga biçimi ilerleme çubuğu ve ReplayGain ses dengesi eklendi\n• Dinleme özetinde söz paylaşım kartı: seçilen sözlerden resim veya video kaydetme ve paylaşma\n• Yeni özelliklerin metinleri 12 dile eklendi\n• Masaüstü güncelleyici EXE dosyasını SHA-256 özetiyle doğrular; sürüm imza bilgileri ortam değişkeninden okunabilir\n• Test ve lint adımları CI'ya eklendi; çekirdek modüle birim testleri eklendi"
 }

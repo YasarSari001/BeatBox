@@ -974,7 +974,8 @@ internal fun PlayerSeekSection(
     onScrubStart: () -> Unit,
     onScrub: (Float) -> Unit,
     onScrubFinished: (Float) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    audioUri: android.net.Uri? = null
 ) {
     val pos = positionProvider()
     val trackDuration = durationMs.toFloat().takeIf { it > 0f } ?: 1f
@@ -986,6 +987,7 @@ internal fun PlayerSeekSection(
             isPlaying = isPlaying,
             visualizerState = visualizerState,
             contentDescription = contentDescription,
+            audioUri = audioUri,
             onScrub = { fraction ->
                 onScrubStart()
                 onScrub(fraction)

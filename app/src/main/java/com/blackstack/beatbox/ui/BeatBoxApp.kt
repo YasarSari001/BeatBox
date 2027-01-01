@@ -250,6 +250,16 @@ fun BeatBoxApp(
             playNext()
         }
     }
+    player.onNaturalSongEnd = {
+        if (player.sleepAfterCurrentSong) {
+            player.cancelSleepTimer()
+            player.pauseAudio(currentAudio)
+            player.seekTo(0)
+            Toast.makeText(ctx, strings.get("sleep_after_song_done"), Toast.LENGTH_SHORT).show()
+        } else {
+            player.onSongComplete?.invoke()
+        }
+    }
     player.uiActionPlayNext = playNext; player.uiActionPlayPrev = playPrev; player.uiActionPlayPause = togglePlayPause
 
     BackHandler(overlays.hasFullScreenOverlay) { overlays.closeTopmost() }

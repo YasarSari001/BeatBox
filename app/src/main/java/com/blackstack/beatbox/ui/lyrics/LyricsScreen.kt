@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.widget.Toast
+import java.util.Locale
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -297,6 +298,7 @@ fun LyricsScreen(
                         positionProvider = { (scrubMs ?: currentPositionMs).toFloat() },
                         durationMs = durationMs,
                         audioKey = audio.id,
+                        audioUri = audio.uri,
                         isPlaying = isPlaying,
                         visualizerState = vizState,
                         contentDescription = strings.get("seek_position"),
@@ -786,7 +788,7 @@ private fun LyricsOptionsSheet(
             )
             Text(
                 text = strings.get("lyrics_line_spacing")
-                    .replace("%s", String.format("%.2f", current.lineSpacing)),
+                    .replace("%s", String.format(Locale.ROOT, "%.2f", current.lineSpacing)),
                 color = Color.White.copy(alpha = 0.72f),
                 fontSize = 13.sp
             )
@@ -896,7 +898,7 @@ private fun LyricsOptionsSheet(
             Spacer(Modifier.height(4.dp))
             Text(
                 text = strings.get("lyrics_scroll_speed")
-                    .replace("%s", String.format("%.1f", current.scrollSpeed)),
+                    .replace("%s", String.format(Locale.ROOT, "%.1f", current.scrollSpeed)),
                 color = Color.White.copy(alpha = 0.72f),
                 fontSize = 13.sp
             )

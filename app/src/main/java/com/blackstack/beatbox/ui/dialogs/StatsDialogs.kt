@@ -94,6 +94,7 @@ fun WrappedDialog(
     var tab by remember { mutableStateOf(0) }
     var version by remember { mutableStateOf(0) }
     var showResetConfirm by remember { mutableStateOf(false) }
+    var showShareCard by remember { mutableStateOf(false) }
     val stats = remember(prefs, allAudioList, version) { ListeningStats.from(prefs, allAudioList) }
     // Günlük çalma hedefi; 0 ise kapalı. Varsayılan günde 10 çalma.
     val dailyGoal = remember(prefs) { prefs.getInt("daily_goal_plays", 10) }
@@ -132,7 +133,7 @@ fun WrappedDialog(
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.weight(1f)
                         )
-                        IconButton(onClick = { shareStats(ctx, strings, stats) }) {
+                        IconButton(onClick = { showShareCard = true }) {
                             Icon(
                                 Icons.Rounded.Share,
                                 contentDescription = strings.get("share_summary"),
@@ -226,6 +227,15 @@ fun WrappedDialog(
                 )
             }
         }
+    }
+
+    if (showShareCard) {
+        WrappedShareCardSheet(
+            stats = stats,
+            strings = strings,
+            onShareText = { shareStats(ctx, strings, stats) },
+            onDismiss = { showShareCard = false },
+        )
     }
 
     if (showResetConfirm) {
@@ -846,7 +856,7 @@ private fun EmptyStatsCard(strings: Strings) {
 }
 
 /** Toplam süreyi "33sa 57dk" biçiminde yazar. */
-private fun formatDuration(totalSeconds: Long, strings: Strings): String {
+internal fun formatDuration(totalSeconds: Long, strings: Strings): String {
     val hours = totalSeconds / 3600
     val minutes = (totalSeconds % 3600) / 60
     return "${hours}${strings.get("stats_hours_short")} ${minutes}${strings.get("stats_minutes_short")}"

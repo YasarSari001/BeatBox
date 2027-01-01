@@ -219,9 +219,10 @@ fun ArtistImage(
         modifier = modifier,
         contentAlignment = Alignment.Center
     ) {
-        if (bitmap != null) {
+        val currentBitmap = bitmap
+        if (currentBitmap != null) {
             Image(
-                bitmap = bitmap!!.asImageBitmap(),
+                bitmap = currentBitmap.asImageBitmap(),
                 contentDescription = artistName,
                 contentScale = contentScale,
                 modifier = Modifier.fillMaxSize()

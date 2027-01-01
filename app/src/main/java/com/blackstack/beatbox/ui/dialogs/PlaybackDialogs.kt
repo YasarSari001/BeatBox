@@ -5,6 +5,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,17 +29,20 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Nightlight
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,9 +67,16 @@ fun EQDialog(
     strings: Strings,
     currentEQPreset: EQPreset,
     visualizerState: VisualizerState,
+    customLowDb: Float = 0f,
+    customMidDb: Float = 0f,
+    customHighDb: Float = 0f,
+    onCustomGainsChange: ((Float, Float, Float) -> Unit)? = null,
     onPresetSelected: (EQPreset) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var lowDb by remember(customLowDb) { mutableFloatStateOf(customLowDb) }
+    var midDb by remember(customMidDb) { mutableFloatStateOf(customMidDb) }
+    var highDb by remember(customHighDb) { mutableFloatStateOf(customHighDb) }
     AlertDialog(
         onDismissRequest = { onDismiss() },
         confirmButton = { 
@@ -96,7 +108,10 @@ fun EQDialog(
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 // Live spectrum visualizer preview inside EQ dialog
                 Box(
                     Modifier
@@ -138,6 +153,7 @@ fun EQDialog(
                         EQPreset.VOCAL -> Icons.Rounded.Mic
                         EQPreset.TREBLE -> Icons.AutoMirrored.Rounded.TrendingUp
                         EQPreset.LOUDNESS -> Icons.AutoMirrored.Rounded.VolumeUp
+                        EQPreset.CUSTOM -> Icons.Rounded.Tune
                     }
                     val presetColor = when(p) {
                         EQPreset.NONE -> Color(0xFF9E9E9E)
@@ -145,6 +161,7 @@ fun EQDialog(
                         EQPreset.VOCAL -> Color(0xFF2196F3)
                         EQPreset.TREBLE -> Color(0xFF4CAF50)
                         EQPreset.LOUDNESS -> Color(0xFFFF9800)
+                        EQPreset.CUSTOM -> Color(0xFF9C27B0)
                     }
 
                     Surface(
@@ -206,9 +223,79 @@ fun EQDialog(
                         }
                     }
                 }
+
+                if (currentEQPreset == EQPreset.CUSTOM && onCustomGainsChange != null) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
+                    ) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            EqBandSliderRow(
+                                label = strings.get("eq_band_low"),
+                                value = lowDb,
+                                onValueChange = {
+                                    lowDb = it
+                                    onCustomGainsChange(lowDb, midDb, highDb)
+                                },
+                            )
+                            EqBandSliderRow(
+                                label = strings.get("eq_band_mid"),
+                                value = midDb,
+                                onValueChange = {
+                                    midDb = it
+                                    onCustomGainsChange(lowDb, midDb, highDb)
+                                },
+                            )
+                            EqBandSliderRow(
+                                label = strings.get("eq_band_high"),
+                                value = highDb,
+                                onValueChange = {
+                                    highDb = it
+                                    onCustomGainsChange(lowDb, midDb, highDb)
+                                },
+                            )
+                            TextButton(
+                                onClick = {
+                                    lowDb = 0f; midDb = 0f; highDb = 0f
+                                    onCustomGainsChange(0f, 0f, 0f)
+                                },
+                                modifier = Modifier.align(Alignment.End),
+                            ) {
+                                Text(strings.get("lyrics_sync_reset"))
+                            }
+                        }
+                    }
+                }
             }
         }
     )
+}
+
+@Composable
+private fun EqBandSliderRow(
+    label: String,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+) {
+    Column {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            val rounded = kotlin.math.round(value).toInt()
+            Text(
+                text = (if (rounded > 0) "+$rounded" else "$rounded") + " dB",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = -10f..10f,
+            steps = 19,
+        )
+    }
 }
 
 /** Uyku zamanlayıcısı. */
@@ -216,6 +303,7 @@ fun EQDialog(
 fun SleepTimerDialog(
     strings: Strings,
     onStart: (Int) -> Unit,
+    onStartAfterSong: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val locale = LocalConfiguration.current.locales[0]
@@ -319,6 +407,21 @@ fun SleepTimerDialog(
                     ) {
                         Text(strings.get("sleep_5_min"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(0.5f))
                         Text(strings.get("sleep_120_min"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(0.5f))
+                    }
+                }
+
+                if (onStartAfterSong != null) {
+                    OutlinedButton(
+                        onClick = {
+                            onStartAfterSong()
+                            onDismiss()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(Icons.Rounded.MusicNote, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(strings.get("sleep_after_song"), fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

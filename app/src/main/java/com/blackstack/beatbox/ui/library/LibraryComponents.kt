@@ -618,4 +618,5 @@ internal fun LibraryFilter.label(strings: Strings): String = when (this) {
     LibraryFilter.ALBUMS -> strings.get("albums")
     LibraryFilter.ARTISTS -> strings.get("artists")
     LibraryFilter.FOLDERS -> strings.get("folders")
+    LibraryFilter.DUPLICATES -> strings.get("duplicates")
 }

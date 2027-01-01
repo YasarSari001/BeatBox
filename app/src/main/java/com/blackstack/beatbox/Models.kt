@@ -5,18 +5,25 @@ import androidx.compose.ui.graphics.Color
 import java.util.UUID
 
 enum class AuthProvider(val label: String) {
-    EMAIL("E-posta"),
+    EMAIL("Email"),
     GOOGLE("Google"),
-    PHONE("Telefon"),
-    GUEST("Misafir")
+    PHONE("Phone"),
+    GUEST("Guest");
+
+    fun localizedLabel(strings: Strings): String = when (this) {
+        EMAIL -> strings.get("email")
+        GOOGLE -> "Google"
+        PHONE -> strings.get("phone")
+        GUEST -> strings.get("guest")
+    }
 }
 
 data class UserProfile(
     val id: String = UUID.randomUUID().toString(),
-    val displayName: String = "BeatBox Dinleyicisi",
+    val displayName: String = "",
     val email: String = "",
     val phoneNumber: String = "",
-    val bio: String = "Müzik ruhun gıdasıdır ✨",
+    val bio: String = "",
     val avatarId: Int = 0,
     val joinedDate: Long = System.currentTimeMillis(),
     val isLoggedIn: Boolean = false,

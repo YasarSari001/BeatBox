@@ -138,6 +138,9 @@ fun FullScreenPlayer(
     var showSpeedDialog by remember { mutableStateOf(false) }
     var showTagEditDialog by remember { mutableStateOf(false) }
     var showCarMode by remember { mutableStateOf(false) }
+    // A–B döngüsü: şarkı değiştiğinde sıfırlanır.
+    var loopStartMs by remember(a.id) { mutableStateOf<Long?>(null) }
+    var loopEndMs by remember(a.id) { mutableStateOf<Long?>(null) }
     // Büyüt düğmesi söz sayfasını doğrudan tam ekran açar.
     var lyricsStartFullscreen by remember { mutableStateOf(false) }
 
@@ -254,9 +257,19 @@ fun FullScreenPlayer(
 
     // Konum yalnızca oynatma sırasında ve kullanıcı çubuğu sürüklemiyorken
     // okunur; sürükleme sırasında değer parmakla birlikte ilerler.
-    LaunchedEffect(isPlaying, performanceMode) {
+    LaunchedEffect(isPlaying, performanceMode, a.id) {
         while (isPlaying) {
-            if (!drag) pos = player.getCurrentPosition().toFloat()
+            if (!drag) {
+                val nowMs = player.getCurrentPosition().toLong()
+                val startMs = loopStartMs
+                val endMs = loopEndMs
+                if (startMs != null && endMs != null && endMs > startMs + 500L && nowMs >= endMs) {
+                    player.seekTo(startMs.toInt())
+                    pos = startMs.toFloat()
+                } else {
+                    pos = nowMs.toFloat()
+                }
+            }
             delay(if (performanceMode) 300 else 120)
         }
     }
@@ -446,6 +459,7 @@ fun FullScreenPlayer(
                 positionProvider = { pos },
                 durationMs = a.duration,
                 audioKey = a.id,
+                audioUri = a.uri,
                 isPlaying = isPlaying,
                 visualizerState = visualizerState,
                 contentDescription = strings.get("seek_position"),
@@ -458,6 +472,44 @@ fun FullScreenPlayer(
                     drag = false
                 }
             )
+
+            if (loopStartMs != null) {
+                val startText = formatTime(loopStartMs ?: 0L)
+                val endText = loopEndMs?.let(::formatTime) ?: "…"
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
+                        .clickable {
+                            loopStartMs = null
+                            loopEndMs = null
+                        }
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        Icons.Rounded.Repeat,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = "A $startText → B $endText",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Icon(
+                        Icons.Rounded.Close,
+                        contentDescription = strings.get("ab_loop_clear"),
+                        tint = Color.White.copy(alpha = 0.72f),
+                        modifier = Modifier.size(13.dp),
+                    )
+                }
+            }
 
             Spacer(Modifier.height(10.dp))
 
@@ -603,6 +655,32 @@ fun FullScreenPlayer(
                 onSongInfo = { showSongInfoDialog = true },
                 onSpeed = { showSpeedDialog = true },
                 onCarMode = { showCarMode = true },
+                abLoopLabel = when {
+                    loopStartMs == null -> strings.get("ab_loop_set_a")
+                    loopEndMs == null -> strings.get("ab_loop_set_b")
+                    else -> strings.get("ab_loop_clear")
+                },
+                abLoopDetail = loopStartMs?.let { sMs ->
+                    "A ${formatTime(sMs)} → B ${loopEndMs?.let(::formatTime) ?: "…"}"
+                },
+                onAbLoopAction = {
+                    val currentMs = pos.toLong().coerceAtLeast(0L)
+                    when {
+                        loopStartMs == null -> loopStartMs = currentMs
+                        loopEndMs == null -> {
+                            val startMs = loopStartMs ?: 0L
+                            if (currentMs > startMs + 500L) {
+                                loopEndMs = currentMs
+                            } else {
+                                loopStartMs = currentMs
+                            }
+                        }
+                        else -> {
+                            loopStartMs = null
+                            loopEndMs = null
+                        }
+                    }
+                },
                 onDismiss = { showToolsSheet = false }
             )
         }
@@ -992,6 +1070,9 @@ private fun PlayerToolsSheet(
     onSongInfo: () -> Unit,
     onSpeed: () -> Unit,
     onCarMode: () -> Unit,
+    abLoopLabel: String,
+    abLoopDetail: String?,
+    onAbLoopAction: () -> Unit,
     onDismiss: () -> Unit
 ) {
     ModalBottomSheet(
@@ -1038,21 +1119,13 @@ private fun PlayerToolsSheet(
                 SleepToolCard(
                     strings = strings,
                     isRunning = player.isSleepTimerRunning,
+                    sleepAfterSong = player.sleepAfterCurrentSong,
                     minutes = player.sleepTimerMinutes,
                     seconds = player.sleepTimerSeconds,
                     totalSeconds = player.sleepTimerTotalSeconds,
-                    onStart = { minutes ->
-                        player.sleepTimerMinutes = minutes
-                        player.sleepTimerSeconds = 0
-                        player.sleepTimerTotalSeconds = minutes * 60
-                        player.isSleepTimerRunning = true
-                    },
-                    onStop = {
-                        player.isSleepTimerRunning = false
-                        player.sleepTimerMinutes = 0
-                        player.sleepTimerSeconds = 0
-                        player.sleepTimerTotalSeconds = 0
-                    },
+                    onStart = { minutes -> player.startSleepTimerMinutes(minutes) },
+                    onStartAfterSong = { player.startSleepAfterCurrentSong() },
+                    onStop = { player.cancelSleepTimer() },
                     onCustom = onOpenSleepTimer?.let {
                         {
                             onDismiss()
@@ -1122,6 +1195,15 @@ private fun PlayerToolsSheet(
                 onClick = {
                     onDismiss()
                     onSongInfo()
+                }
+            )
+            ToolActionRow(
+                icon = Icons.Rounded.Repeat,
+                title = abLoopLabel,
+                trailing = abLoopDetail ?: strings.get("ab_loop"),
+                onClick = {
+                    onAbLoopAction()
+                    onDismiss()
                 }
             )
             ToolActionRow(
@@ -1248,10 +1330,12 @@ private fun EqToolCard(
 private fun SleepToolCard(
     strings: Strings,
     isRunning: Boolean,
+    sleepAfterSong: Boolean,
     minutes: Int,
     seconds: Int,
     totalSeconds: Int,
     onStart: (Int) -> Unit,
+    onStartAfterSong: () -> Unit,
     onStop: () -> Unit,
     onCustom: (() -> Unit)?,
     modifier: Modifier = Modifier
@@ -1314,7 +1398,7 @@ private fun SleepToolCard(
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds),
+                        text = String.format(Locale.ROOT, "%02d:%02d", minutes, seconds),
                         color = Color.White,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold
@@ -1329,6 +1413,30 @@ private fun SleepToolCard(
                 }
             }
             Spacer(Modifier.height(6.dp))
+            Text(
+                text = strings.get("tools_sleep_stop"),
+                color = Color.White.copy(alpha = 0.78f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.10f))
+                    .clickable(onClick = onStop)
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            )
+        } else if (sleepAfterSong) {
+            Text(
+                text = strings.get("sleep_after_song_active"),
+                color = primary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = strings.get("tools_sleep_stop"),
                 color = Color.White.copy(alpha = 0.78f),
@@ -1359,6 +1467,20 @@ private fun SleepToolCard(
                     )
                 }
             }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = strings.get("sleep_after_song_short"),
+                color = primary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(primary.copy(alpha = 0.14f))
+                    .clickable(onClick = onStartAfterSong)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            )
             Spacer(Modifier.height(6.dp))
             Text(
                 text = strings.get("tools_sleep_custom"),

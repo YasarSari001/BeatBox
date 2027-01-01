@@ -50,8 +50,8 @@ jobs:
           ./gradlew --no-daemon generateUpdateManifest
           git diff --exit-code update.json
 
-      - name: Testler
-        run: ./gradlew --no-daemon :desktop:test
+      - name: Testler ve lint
+        run: ./gradlew --no-daemon :core:check :desktop:test :app:testDebugUnitTest :app:lintDebug
 
       # packageExe tek başına taşınabilir uygulama dizinini bırakmaz;
       # zip varlığı createDistributable çıktısından üretilir.
@@ -85,6 +85,10 @@ jobs:
           $apk = "app/build/outputs/apk/release/app-release.apk"
           if (-not (Test-Path $apk)) { throw "Release APK bulunamadı: $apk" }
           Copy-Item $apk "dist/BeatBox.apk"
+
+          # Masaüstü güncelleyici indirdiği EXE'yi bu özetle doğrular.
+          $exeHash = (Get-FileHash "dist/BeatBox-windows.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$exeHash  BeatBox-windows.exe" | Set-Content -Path "dist/BeatBox-windows.exe.sha256" -Encoding Ascii
           Get-ChildItem dist | Format-Table Name, Length
 
       - name: Yayını oluştur
@@ -95,6 +99,7 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" \
             dist/BeatBox-windows.exe \
+            dist/BeatBox-windows.exe.sha256 \
             dist/BeatBox-windows.zip \
             dist/BeatBox.apk \
             --repo "$GITHUB_REPOSITORY" \

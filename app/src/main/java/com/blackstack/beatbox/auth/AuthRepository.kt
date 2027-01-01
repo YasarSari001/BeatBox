@@ -174,6 +174,7 @@ private fun FirebaseUser.toProfile(strings: Strings): UserProfile {
         displayName = name,
         email = mail,
         phoneNumber = phone,
+        bio = strings.get("default_bio"),
         isLoggedIn = true,
         authProvider = provider,
         joinedDate = metadata?.creationTimestamp ?: System.currentTimeMillis()

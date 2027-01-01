@@ -71,7 +71,8 @@ object PlayerColorExtractor {
             return fallbackPalette(dominantOverride ?: fallbackColor)
         }
 
-        val dominantBucket = colorCounts.maxByOrNull { it.value }!!.key
+        val dominantBucket = colorCounts.maxByOrNull { it.value }?.key
+            ?: return fallbackPalette(dominantOverride ?: fallbackColor)
         val dominant = dominantOverride ?: bucketToColor(dominantBucket)
         val dominantHue = hueOf(dominant)
 

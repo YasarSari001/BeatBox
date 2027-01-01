@@ -74,8 +74,8 @@
 # ---------------------------------------------------------------------------
 # The service is referenced from the manifest (kept automatically), but the
 # Binder inner class is only reached through reflection from the Activity.
--keep class com.blackstack.beatbox.MediaPlaybackService { *; }
--keep class com.blackstack.beatbox.MediaPlaybackService$MusicBinder { *; }
+-keep class com.blackstack.beatbox.playback.MediaPlaybackService { *; }
+-keep class com.blackstack.beatbox.playback.MediaPlaybackService$MusicBinder { *; }
 
 # ---------------------------------------------------------------------------
 # Third party

@@ -323,6 +323,7 @@ fun AuthDialog(
                                     onLoginSuccess(
                                         UserProfile(
                                             displayName = strings.get("guest_user"),
+                                            bio = strings.get("default_bio"),
                                             isLoggedIn = true,
                                             authProvider = AuthProvider.GUEST
                                         )

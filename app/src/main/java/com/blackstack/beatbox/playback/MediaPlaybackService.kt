@@ -1,6 +1,5 @@
 package com.blackstack.beatbox.playback
 import androidx.core.net.toUri
-import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -13,6 +12,7 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ServiceInfo
 import android.database.ContentObserver
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
@@ -31,7 +31,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.os.SystemClock
 import android.view.KeyEvent
 import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
@@ -48,6 +47,10 @@ import com.blackstack.beatbox.metadata.ArtworkDecoder
 import com.blackstack.beatbox.AudioFile
 import com.blackstack.beatbox.EQPreset
 import com.blackstack.beatbox.MainActivity
+import com.blackstack.beatbox.Strings
+import com.blackstack.beatbox.audio.ReplayGain
+import com.blackstack.beatbox.i18n.appLanguageOf
+import com.blackstack.beatbox.library.LibraryCache
 import com.blackstack.beatbox.metadata.calculateInSampleSize
 import com.blackstack.beatbox.integrations.ListenBrainzClient
 import com.blackstack.beatbox.integrations.ListenBrainzSettings
@@ -95,6 +98,9 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
 
     var onPlaybackStateChanged: ((Boolean) -> Unit)? = null
     var onSongComplete: (() -> Unit)? = null
+    /** Doğal şarkı bitişinde çağrılır; manuel "sonraki" atlamasından ayrılır. */
+    var onNaturalSongEnd: (() -> Unit)? = null
+    @Volatile var skipCrossfadeOnCurrentEnd: Boolean = false
     /**
      * Oynatılamayan şarkıyı bildirir. Hata görünümde, şarkının kapağı üzerinde
      * gösterilir; otomatik olarak sonraki parçaya geçilmez.
@@ -129,6 +135,11 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
     fun getCurrentWaveform(): FloatArray = currentWaveform.copyOf()
     
     var currentPreset: EQPreset = EQPreset.NONE
+    @Volatile var customEqLowDb: Float = 0f
+    @Volatile var customEqMidDb: Float = 0f
+    @Volatile var customEqHighDb: Float = 0f
+    @Volatile private var currentReplayGainDb: Float = 0f
+    @Volatile private var replayGainVolume: Float = 1f
     
     // Notification action states
     var isRepeatEnabled: Boolean = false
@@ -297,27 +308,38 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
 
     override fun onBind(intent: Intent?): IBinder = binder
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (Intent.ACTION_MEDIA_BUTTON == intent?.action) {
+        val action = intent?.action
+        val activeAudio = currentAudio
+        if (activeAudio != null) {
+            startForegroundSafe(buildNotification(activeAudio, isPlaying()))
+        } else if (action != null) {
+            startForegroundSafe(buildIdleNotification())
+        }
+
+        if (Intent.ACTION_MEDIA_BUTTON == action) {
             MediaButtonReceiver.handleIntent(mediaSession, intent)
+            if (currentAudio == null) {
+                try { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) } catch (_: Exception) {}
+                stopSelf()
+            }
             return START_STICKY
         }
 
-        if (currentAudio != null && isPlaying()) {
-            startForeground(notificationId, buildNotification(currentAudio!!, true))
-        } else if (currentAudio != null) {
-            updateNotification(currentAudio!!, false)
-        }
-        
-        when (intent?.action) {
-            ACTION_PLAY -> resume()
+        when (action) {
+            ACTION_PLAY -> if (currentAudio == null) resumeFromCache(0) else resume()
             ACTION_PAUSE -> pause()
-            ACTION_TOGGLE -> { if (isPlaying()) pause() else resume() }
-            ACTION_NEXT -> onSongComplete?.invoke()
-            ACTION_PREV -> onPrevRequested?.invoke()
+            ACTION_TOGGLE -> when {
+                isPlaying() -> pause()
+                currentAudio == null -> resumeFromCache(0)
+                else -> resume()
+            }
+            ACTION_NEXT -> if (currentAudio == null) resumeFromCache(1) else onSongComplete?.invoke()
+            ACTION_PREV -> if (currentAudio == null) resumeFromCache(-1) else onPrevRequested?.invoke()
             ACTION_STOP -> {
                 pause()
                 try { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) } catch (_: Exception) {}
                 stopSelf()
+                return START_STICKY
             }
             ACTION_REPEAT -> {
                 isRepeatEnabled = !isRepeatEnabled
@@ -338,26 +360,37 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
                 currentAudio?.let { updateNotification(it, isPlaying()) }
             }
             ACTION_EQ -> {
-                currentEQIndex = (currentEQIndex + 1) % 5
-                val presets = arrayOf(EQPreset.NONE, EQPreset.BASS_BOOST, EQPreset.VOCAL, EQPreset.TREBLE, EQPreset.LOUDNESS)
+                val presets = EQPreset.entries
+                currentEQIndex = (currentEQIndex + 1) % presets.size
                 applyPreset(presets[currentEQIndex])
                 currentAudio?.let { updateNotification(it, isPlaying()) }
             }
         }
+        if (currentAudio == null && action != null) {
+            try { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) } catch (_: Exception) {}
+            stopSelf()
+        }
         return START_STICKY
+    }
+
+    private fun resumeFromCache(stepDelta: Int) {
+        val cached = LibraryCache.load(this)?.songs?.takeIf { it.isNotEmpty() } ?: return
+        val prefs = getSharedPreferences("BeatBoxSettings", Context.MODE_PRIVATE)
+        val resumeId = prefs.getLong("resume_id", -1L)
+        val resumePos = prefs.getInt("resume_position", 0).coerceAtLeast(0)
+        val idx = cached.indexOfFirst { it.id == resumeId }.takeIf { it >= 0 } ?: 0
+        val targetIndex = (idx + stepDelta).mod(cached.size)
+        val targetSong = cached[targetIndex]
+        val startMs = if (stepDelta == 0 && targetSong.id == resumeId) resumePos else 0
+        play(targetSong, crossfade = false, startPositionMs = startMs)
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
         if (!isPlaying()) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
+            try { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) } catch (_: Exception) {}
             stopSelf()
-            return
         }
-        val restartServiceIntent = Intent(applicationContext, this.javaClass).also { it.setPackage(packageName) }
-        val restartServicePendingIntent = PendingIntent.getService(applicationContext, 1, restartServiceIntent, PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE)
-        val alarmService = applicationContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        alarmService.set(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + 1000, restartServicePendingIntent)
     }
 
     private fun requestAudioFocus(): Boolean {
@@ -473,7 +506,8 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
                                 while (v < 1f && isActive) { 
                                     v += 0.04f
                                     try { 
-                                        mp.setVolume(v.coerceAtMost(1f), v.coerceAtMost(1f)) 
+                                        val scaled = (v.coerceAtMost(1f) * replayGainVolume).coerceIn(0f, 1f)
+                                        mp.setVolume(scaled, scaled)
                                     } catch (e: Exception) {
                                         e.printStackTrace()
                                     }
@@ -487,6 +521,7 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
                         // Setup after preparation
                         setupEQ()
                         applyPreset(currentPreset)
+                        applyReplayGainAsync(audio, mp)
                         updateMediaSession(audio, true)
                         updateNotification(audio, true)
                         onPlaybackStateChanged?.invoke(true)
@@ -503,7 +538,7 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
                     // Set completion listener
                     setOnCompletionListener { completedPlayer ->
                         if (mediaPlayer === completedPlayer) {
-                            onSongComplete?.invoke()
+                            (onNaturalSongEnd ?: onSongComplete)?.invoke()
                         }
                     }
                     
@@ -762,12 +797,84 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
         }
     }
 
+    fun setReplayGainEnabled(enabled: Boolean) {
+        val audio = currentAudio
+        val mp = mediaPlayer
+        if (!enabled) {
+            currentReplayGainDb = 0f
+            replayGainVolume = 1f
+            runCatching { mp?.setVolume(1f, 1f) }
+            if (currentPreset != EQPreset.LOUDNESS) {
+                runCatching { loudnessEnhancer?.enabled = false }
+            }
+        } else if (audio != null && mp != null) {
+            applyReplayGainAsync(audio, mp)
+        }
+    }
+
+    private fun applyReplayGainAsync(audio: AudioFile, mp: MediaPlayer) {
+        val enabled = getSharedPreferences("BeatBoxSettings", Context.MODE_PRIVATE)
+            .getBoolean("replay_gain_enabled", false)
+        if (!enabled) {
+            currentReplayGainDb = 0f
+            replayGainVolume = 1f
+            return
+        }
+        val scheme = audio.uri.scheme?.lowercase()
+        if (scheme == "http" || scheme == "https") {
+            currentReplayGainDb = 0f
+            replayGainVolume = 1f
+            return
+        }
+        serviceScope.launch(Dispatchers.IO) {
+            val db = runCatching {
+                contentResolver.openInputStream(audio.uri)?.use { stream ->
+                    val maxHeader = 128 * 1024
+                    val buf = ByteArray(maxHeader)
+                    var total = 0
+                    while (total < maxHeader) {
+                        val read = stream.read(buf, total, maxHeader - total)
+                        if (read <= 0) break
+                        total += read
+                    }
+                    if (total > 0) ReplayGain.extractGainDbFromHeader(buf.copyOf(total)) else null
+                }
+            }.getOrNull() ?: 0f
+
+            val targetVol = if (db < 0f) ReplayGain.gainMultiplier(db).coerceIn(0.25f, 1f) else 1f
+            withContext(Dispatchers.Main) {
+                if (mediaPlayer !== mp || currentAudio?.id != audio.id) return@withContext
+                currentReplayGainDb = db
+                replayGainVolume = targetVol
+                runCatching { mp.setVolume(targetVol, targetVol) }
+                if (db > 0f && currentPreset != EQPreset.LOUDNESS) {
+                    runCatching {
+                        loudnessEnhancer?.enabled = true
+                        loudnessEnhancer?.setTargetGain((db * 100f).toInt().coerceIn(0, 1200))
+                    }
+                } else if (currentPreset != EQPreset.LOUDNESS) {
+                    runCatching { loudnessEnhancer?.enabled = false }
+                }
+            }
+        }
+    }
+
+    fun setCustomEq(lowDb: Float, midDb: Float, highDb: Float) {
+        customEqLowDb = lowDb.coerceIn(-10f, 10f)
+        customEqMidDb = midDb.coerceIn(-10f, 10f)
+        customEqHighDb = highDb.coerceIn(-10f, 10f)
+        if (currentPreset == EQPreset.CUSTOM) applyPreset(EQPreset.CUSTOM)
+    }
+
     fun applyPreset(p: EQPreset) {
         currentPreset = p
+        currentEQIndex = p.ordinal
         try {
             bassBoost?.enabled = false; loudnessEnhancer?.enabled = false
             equalizer?.let { eq ->
-                val mid = ((eq.bandLevelRange[0] + eq.bandLevelRange[1]) / 2).toShort()
+                val minL = eq.bandLevelRange[0].toInt()
+                val maxL = eq.bandLevelRange[1].toInt()
+                val mid = ((minL + maxL) / 2).toShort()
                 for (i in 0 until eq.numberOfBands) eq.setBandLevel(i.toShort(), mid)
             }
             when (p) {
@@ -778,6 +885,26 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
                 EQPreset.VOCAL -> equalizer?.let { if (it.numberOfBands >= 5) { it.setBandLevel(2, it.bandLevelRange[1]); it.setBandLevel(3, (it.bandLevelRange[1] * 0.8).toInt().toShort()) } }
                 EQPreset.TREBLE -> equalizer?.let { val n = it.numberOfBands; if (n >= 5) { it.setBandLevel((n - 1).toShort(), it.bandLevelRange[1]); it.setBandLevel((n - 2).toShort(), (it.bandLevelRange[1] * 0.7).toInt().toShort()) } }
                 EQPreset.LOUDNESS -> { loudnessEnhancer?.enabled = true; loudnessEnhancer?.setTargetGain(800) }
+                EQPreset.CUSTOM -> equalizer?.let { eq ->
+                    val count = eq.numberOfBands.toInt()
+                    val minL = eq.bandLevelRange[0].toInt()
+                    val maxL = eq.bandLevelRange[1].toInt()
+                    val center = (minL + maxL) / 2f
+                    val halfSpan = (maxL - minL) / 2f
+                    for (i in 0 until count) {
+                        val pos = if (count <= 1) 0.5f else i.toFloat() / (count - 1).toFloat()
+                        val gainDb = if (pos <= 0.5f) {
+                            val t = pos * 2f
+                            customEqLowDb + (customEqMidDb - customEqLowDb) * t
+                        } else {
+                            val t = (pos - 0.5f) * 2f
+                            customEqMidDb + (customEqHighDb - customEqMidDb) * t
+                        }
+                        val level = (center + (gainDb / 10f).coerceIn(-1f, 1f) * halfSpan)
+                            .toInt().coerceIn(minL, maxL).toShort()
+                        eq.setBandLevel(i.toShort(), level)
+                    }
+                }
                 else -> {}
             }
         } catch (_: Exception) {}
@@ -828,11 +955,11 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
                     
                     // Start crossfade 3 seconds before song ends
                     if (currentPos > 0 && (duration - currentPos) in 1..3100) {
-                        if (!crossfadeTriggered && crossfadeEnabled) {
+                        if (!crossfadeTriggered && crossfadeEnabled && !skipCrossfadeOnCurrentEnd) {
                             crossfadeTriggered = true
                             withContext(Dispatchers.Main) {
                                 if (mediaPlayer === player) {
-                                    onSongComplete?.invoke()
+                                    (onNaturalSongEnd ?: onSongComplete)?.invoke()
                                 }
                             }
                         }
@@ -1049,6 +1176,7 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
     private fun buildNotification(audio: AudioFile, playing: Boolean): Notification {
         // Only use cached album art for notification - don't block to load it
         val albumArt = bitmapCache.get(audio.id)
+        val strings = Strings(appLanguageOf(this))
         
         return NotificationCompat.Builder(this, channelId)
             .setContentTitle(audio.title)
@@ -1078,27 +1206,51 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
             .addAction(
                 NotificationCompat.Action.Builder(
                     android.R.drawable.ic_media_previous,
-                    "Previous",
+                    strings.get("previous"),
                     actionIntent(ACTION_PREV)
                 ).build()
             )
             .addAction(
                 NotificationCompat.Action.Builder(
                     if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
-                    if (playing) "Pause" else "Play",
+                    if (playing) strings.get("pause") else strings.get("play"),
                     actionIntent(if (playing) ACTION_PAUSE else ACTION_PLAY)
                 ).build()
             )
             .addAction(
                 NotificationCompat.Action.Builder(
                     android.R.drawable.ic_media_next,
-                    "Next",
+                    strings.get("next"),
                     actionIntent(ACTION_NEXT)
                 ).build()
             )
             .setDeleteIntent(actionIntent(ACTION_STOP))
             .setOngoing(playing)
             .build()
+    }
+
+    private fun buildIdleNotification(): Notification {
+        val strings = Strings(appLanguageOf(this))
+        return NotificationCompat.Builder(this, channelId)
+            .setContentTitle(strings.get("app_name"))
+            .setSmallIcon(R.drawable.ic_notification_music)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .build()
+    }
+
+    private fun startForegroundSafe(notification: Notification) {
+        try {
+            val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            } else {
+                0
+            }
+            ServiceCompat.startForeground(this, notificationId, notification, type)
+        } catch (e: Exception) {
+            Log.e("BeatBox", "Error starting foreground service: ${e.message}")
+        }
     }
 
     private fun loadAlbumArt(audio: AudioFile): Bitmap? {

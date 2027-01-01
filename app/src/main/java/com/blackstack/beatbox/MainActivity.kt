@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     }
     
     var onSongComplete: (() -> Unit)? = null
+    var onNaturalSongEnd: (() -> Unit)? = null
     var uiActionPlayNext: (() -> Unit)? = null
     var uiActionPlayPrev: (() -> Unit)? = null
     var uiActionPlayPause: (() -> Unit)? = null
@@ -102,7 +103,37 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     var sleepTimerSeconds by mutableIntStateOf(0)
     /** Uyku zamanlayıcısı başladığındaki toplam saniye; halka ilerlemesi için. */
     var sleepTimerTotalSeconds by mutableIntStateOf(0)
+    /** Bu şarkı doğal olarak bitince çalmayı duraklatır. */
+    var sleepAfterCurrentSong by mutableStateOf(false)
     @Volatile var isSleepTimerRunning = false
+
+    fun startSleepTimerMinutes(minutes: Int) {
+        sleepAfterCurrentSong = false
+        musicService?.skipCrossfadeOnCurrentEnd = false
+        sleepTimerMinutes = minutes
+        sleepTimerSeconds = 0
+        sleepTimerTotalSeconds = minutes * 60
+        isSleepTimerRunning = true
+    }
+
+    fun startSleepAfterCurrentSong() {
+        isSleepTimerRunning = false
+        sleepTimerMinutes = 0
+        sleepTimerSeconds = 0
+        sleepTimerTotalSeconds = 0
+        sleepAfterCurrentSong = true
+        musicService?.skipCrossfadeOnCurrentEnd = true
+    }
+
+    fun cancelSleepTimer() {
+        fadeJob?.cancel()
+        isSleepTimerRunning = false
+        sleepTimerMinutes = 0
+        sleepTimerSeconds = 0
+        sleepTimerTotalSeconds = 0
+        sleepAfterCurrentSong = false
+        musicService?.skipCrossfadeOnCurrentEnd = false
+    }
     private var fadeJob: Job? = null
     private var sleepTimerJob: Job? = null
     private lateinit var sensorManager: SensorManager
@@ -115,14 +146,25 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             musicService = (service as MediaPlaybackService.MusicBinder).getService()
             serviceBound = true
-            // Son seçilen hız uygulama açılışında geri yüklenir.
+            // Son seçilen hız ve EQ profili uygulama açılışında geri yüklenir.
             musicService?.setSpeed(prefs.getFloat("playback_speed", 1f))
+            musicService?.setCustomEq(
+                prefs.getFloat("eq_custom_low", 0f),
+                prefs.getFloat("eq_custom_mid", 0f),
+                prefs.getFloat("eq_custom_high", 0f),
+            )
+            val savedPreset = runCatching {
+                EQPreset.valueOf(prefs.getString("eq_preset", EQPreset.NONE.name) ?: EQPreset.NONE.name)
+            }.getOrDefault(EQPreset.NONE)
+            musicService?.applyPreset(savedPreset)
             // Sync Initial State
             currentAudio.value = musicService?.currentAudio
             isPlaying.value = musicService?.isPlaying() == true
             publishWidgetState()
 
             musicService?.onSongComplete = { onSongComplete?.invoke() }
+            musicService?.onNaturalSongEnd = { onNaturalSongEnd?.invoke() }
+            musicService?.skipCrossfadeOnCurrentEnd = sleepAfterCurrentSong
             musicService?.onPlaybackError = { audio, message ->
                 runOnUiThread { PlaybackErrorState.report(audio.id, message) }
             }
@@ -531,7 +573,9 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         }
 
         val layoutDirection = if (lang == AppLanguage.AR) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
-        window.decorView.layoutDirection = layoutDirection
+        SideEffect {
+            window.decorView.layoutDirection = layoutDirection
+        }
 
         BeatBoxTheme(
             config = themeConfig,
@@ -595,8 +639,32 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     fun getCurrentPosition(): Int = musicService?.getCurrentPosition() ?: 0
     fun getDuration(): Int = musicService?.getDuration() ?: 0
     fun isPlaying(): Boolean = musicService?.isPlaying() == true
-    fun setEQPreset(preset: EQPreset) { musicService?.applyPreset(preset) }
-    fun getCurrentEQPreset(): EQPreset = musicService?.currentPreset ?: EQPreset.NONE
+    fun setEQPreset(preset: EQPreset) {
+        prefs.edit { putString("eq_preset", preset.name) }
+        musicService?.applyPreset(preset)
+    }
+    fun setReplayGainEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean("replay_gain_enabled", enabled) }
+        musicService?.setReplayGainEnabled(enabled)
+    }
+    fun setCustomEQGains(lowDb: Float, midDb: Float, highDb: Float) {
+        prefs.edit {
+            putFloat("eq_custom_low", lowDb)
+            putFloat("eq_custom_mid", midDb)
+            putFloat("eq_custom_high", highDb)
+            putString("eq_preset", EQPreset.CUSTOM.name)
+        }
+        musicService?.setCustomEq(lowDb, midDb, highDb)
+        musicService?.applyPreset(EQPreset.CUSTOM)
+    }
+    fun loadCustomEQGains(): Triple<Float, Float, Float> = Triple(
+        prefs.getFloat("eq_custom_low", 0f),
+        prefs.getFloat("eq_custom_mid", 0f),
+        prefs.getFloat("eq_custom_high", 0f),
+    )
+    fun getCurrentEQPreset(): EQPreset = musicService?.currentPreset ?: runCatching {
+        EQPreset.valueOf(prefs.getString("eq_preset", EQPreset.NONE.name) ?: EQPreset.NONE.name)
+    }.getOrDefault(EQPreset.NONE)
     fun setPlaybackSpeed(speed: Float) {
         musicService?.setSpeed(speed)
         prefs.edit { putFloat("playback_speed", speed) }
@@ -848,6 +916,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         // Clear service callbacks to avoid leaking the Activity
         try {
             musicService?.onSongComplete = null
+            musicService?.onNaturalSongEnd = null
             musicService?.onPlaybackError = null
             musicService?.onPrevRequested = null
             musicService?.onPlaybackStateChanged = null

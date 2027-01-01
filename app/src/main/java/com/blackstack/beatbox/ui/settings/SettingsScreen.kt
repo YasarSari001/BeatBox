@@ -52,7 +52,10 @@ import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Info
+import com.blackstack.beatbox.connect.ConnectSheet
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
@@ -221,6 +224,7 @@ private fun MainSettingsPage(
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showDailyGoalDialog by remember { mutableStateOf(false) }
+    var showConnectSheet by remember { mutableStateOf(false) }
     var dailyGoal by remember { mutableStateOf(prefs.getInt("daily_goal_plays", 10)) }
     var storageAccessGranted by remember { mutableStateOf(hasManageExternalStoragePermission(ctx)) }
     val cacheScope = rememberCoroutineScope()
@@ -421,6 +425,20 @@ private fun MainSettingsPage(
                             },
                         )
                         SettingsDivider()
+                        var replayGain by remember {
+                            mutableStateOf(prefs.getBoolean("replay_gain_enabled", false))
+                        }
+                        SettingsToggleRow(
+                            icon = Icons.Rounded.GraphicEq,
+                            title = strings.get("replay_gain"),
+                            subtitle = strings.get("replay_gain_desc"),
+                            checked = replayGain,
+                            onCheckedChange = { enabled ->
+                                replayGain = enabled
+                                player.setReplayGainEnabled(enabled)
+                            },
+                        )
+                        SettingsDivider()
                         var keepScreenOn by remember {
                             mutableStateOf(prefs.getBoolean("keep_screen_on", false))
                         }
@@ -500,6 +518,14 @@ private fun MainSettingsPage(
                 item {
                     SettingsGroupCard(title = strings.get("integrations")) {
                         SettingsActionRow(
+                            icon = Icons.Rounded.Computer,
+                            title = strings.get("connect_title"),
+                            subtitle = strings.get("connect_desc"),
+                            showChevron = true,
+                            onClick = { showConnectSheet = true },
+                        )
+                        SettingsDivider()
+                        SettingsActionRow(
                             icon = Icons.Rounded.Extension,
                             title = strings.get("integrations"),
                             subtitle = strings.get("integrations_desc"),
@@ -529,6 +555,14 @@ private fun MainSettingsPage(
                 }
             }
         }
+    }
+
+    if (showConnectSheet) {
+        ConnectSheet(
+            strings = strings,
+            prefs = prefs,
+            onDismiss = { showConnectSheet = false },
+        )
     }
 
     if (showDailyGoalDialog) {
@@ -639,14 +673,16 @@ private fun ProfileCard(
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = userProfile.displayName,
+                    text = userProfile.displayName.ifBlank { strings.get("listener") },
                     fontWeight = FontWeight.Bold,
                     fontSize = 17.sp,
                     color = MaterialTheme.colorScheme.primary,
                 )
                 Text(
                     text = if (userProfile.isLoggedIn) {
-                        userProfile.email.ifBlank { userProfile.bio }
+                        userProfile.email.ifBlank {
+                            userProfile.bio.ifBlank { strings.get("default_bio") }
+                        }
                     } else {
                         strings.get("login_prompt")
                     },

@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.blackstack.beatbox.library.LibraryInsights
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -40,7 +45,7 @@ import kotlinx.coroutines.launch
  * Kütüphane filtreleri. "Hepsi" alfabetik bölümlere ayrılır, "Şarkılar"
  * düz liste gösterir; diğerleri albüm, sanatçı ve klasör gruplarını açar.
  */
-internal enum class LibraryFilter { ALL, SONGS, FAVORITES, ALBUMS, ARTISTS, FOLDERS }
+internal enum class LibraryFilter { ALL, SONGS, FAVORITES, ALBUMS, ARTISTS, FOLDERS, DUPLICATES }
 
 internal data class LibraryAlbum(
     val key: String,
@@ -190,6 +195,19 @@ fun LibraryScreen(
         emptyList()
     }
 
+    val duplicateGroups = if (filter == LibraryFilter.DUPLICATES) {
+        remember(songsSorted) {
+            LibraryInsights.findDuplicates(
+                items = songsSorted,
+                titleOf = { it.title },
+                artistOf = { it.artist },
+                durationMsOf = { it.duration },
+            )
+        }
+    } else {
+        emptyList()
+    }
+
     val totalMinutes = remember(allAudioList) {
         allAudioList.sumOf { it.duration } / 60_000L
     }
@@ -209,7 +227,8 @@ fun LibraryScreen(
         LibraryFilter.FAVORITES -> favoriteSongs
         LibraryFilter.ALBUMS,
         LibraryFilter.ARTISTS,
-        LibraryFilter.FOLDERS -> emptyList()
+        LibraryFilter.FOLDERS,
+        LibraryFilter.DUPLICATES -> emptyList()
     }
 
     // A-Z kaydırıcısının hedef öğe indeksleri. İlk iki öğe hero ve sticky
@@ -422,6 +441,53 @@ fun LibraryScreen(
                         }
                     }
 
+                    LibraryFilter.DUPLICATES -> {
+                        if (duplicateGroups.isEmpty()) {
+                            item(key = "empty") {
+                                LibraryEmpty(
+                                    title = emptyTitle(allAudioList, filter, strings),
+                                    kind = EmptyArtKind.MUSIC
+                                )
+                            }
+                        } else {
+                            duplicateGroups.forEachIndexed { groupIndex, group ->
+                                val first = group.first()
+                                item(key = "dup-head-$groupIndex-${first.id}") {
+                                    Text(
+                                        text = "${first.title} — ${first.artist.ifBlank { strings.get("unknown_artist") }} (${group.size})",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
+                                    )
+                                }
+                                itemsIndexed(group, key = { _, song -> "dup-$groupIndex-${song.id}" }) { index, song ->
+                                    LibrarySongRow(
+                                        modifier = if (reducedMotion) Modifier else Modifier.animateItem(),
+                                        song = song,
+                                        index = index,
+                                        list = group,
+                                        strings = strings,
+                                        currentAudioId = currentAudioId,
+                                        isPlaying = isPlaying,
+                                        favoriteIds = favoriteIds,
+                                        selection = selection,
+                                        selectionMode = selectionMode,
+                                        compact = compact,
+                                        onFavClick = onFavClick,
+                                        onDeleteSong = onDeleteSong,
+                                        onSongClick = onSongClick,
+                                        onToggleSelection = ::toggleSelection,
+                                        onLongPress = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            if (selection.isEmpty()) selection = setOf(song.id) else toggleSelection(song)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     LibraryFilter.FOLDERS -> {
                         if (folders.isEmpty()) {
                             item(key = "empty") {
@@ -510,6 +576,7 @@ private fun emptyTitle(
 ): String = when {
     allAudioList.isEmpty() -> strings.get("empty_library")
     filter == LibraryFilter.FAVORITES -> strings.get("no_favorites")
+    filter == LibraryFilter.DUPLICATES -> strings.get("no_duplicates")
     else -> strings.get("no_results")
 }
 

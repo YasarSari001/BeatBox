@@ -23,10 +23,18 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import com.blackstack.beatbox.ui.theme.scrollMotionBlur
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import com.blackstack.beatbox.library.M3uAndroidHelper
+import kotlinx.coroutines.launch
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -81,6 +89,22 @@ fun PlaylistDetailScreen(
     }
     val primary = MaterialTheme.colorScheme.primary
     val background = MaterialTheme.colorScheme.background
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("audio/x-mpegurl"),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val ok = M3uAndroidHelper.exportToUri(context, uri, songs)
+                Toast.makeText(
+                    context,
+                    strings.get(if (ok) "m3u_exported" else "m3u_failed"),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -119,6 +143,21 @@ fun PlaylistDetailScreen(
                     )
                 }
                 Spacer(Modifier.weight(1f))
+                if (songs.isNotEmpty()) {
+                    IconButton(
+                        onClick = {
+                            exportLauncher.launch(M3uAndroidHelper.suggestedFileName(pl.name))
+                        },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FileDownload,
+                            contentDescription = strings.get("m3u_export"),
+                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
             }
 
             val listState = rememberLazyListState()

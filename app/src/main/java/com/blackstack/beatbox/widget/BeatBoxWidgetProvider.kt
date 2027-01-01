@@ -91,7 +91,7 @@ class BeatBoxWidgetProvider : AppWidgetProvider() {
 
         private fun serviceIntent(context: Context, action: String, code: Int): PendingIntent {
             val intent = Intent(context, MediaPlaybackService::class.java).setAction(action)
-            return PendingIntent.getService(
+            return PendingIntent.getForegroundService(
                 context, code, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )

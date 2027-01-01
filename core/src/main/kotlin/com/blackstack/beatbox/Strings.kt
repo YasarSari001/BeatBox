@@ -998,12 +998,17 @@ class Strings(val lang: AppLanguage) {
         return keyMap[lang.code] ?: keyMap["en"] ?: keyMap["tr"] ?: key
     }
 
+    internal fun translationKeys(): Set<String> = translations.keys
+
+    internal fun rawEntry(key: String): Map<String, String>? = translations[key]
+
     fun getEQPresetLabel(preset: EQPreset): String = when (preset) {
         EQPreset.NONE -> get("eq_normal")
         EQPreset.BASS_BOOST -> get("eq_bass_boost")
         EQPreset.VOCAL -> get("eq_vocal")
         EQPreset.TREBLE -> get("eq_treble")
         EQPreset.LOUDNESS -> get("eq_loudness")
+        EQPreset.CUSTOM -> get("eq_custom")
     }
 
     fun getEQPresetDesc(preset: EQPreset): String = when (preset) {
@@ -1012,5 +1017,6 @@ class Strings(val lang: AppLanguage) {
         EQPreset.VOCAL -> get("eq_desc_vocal")
         EQPreset.TREBLE -> get("eq_desc_treble")
         EQPreset.LOUDNESS -> get("eq_desc_loudness")
+        EQPreset.CUSTOM -> get("eq_desc_custom")
     }
 }

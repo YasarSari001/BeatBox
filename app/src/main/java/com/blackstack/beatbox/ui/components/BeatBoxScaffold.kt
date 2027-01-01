@@ -294,7 +294,9 @@ fun BeatBoxScaffold(
                 }
 
             // Sleep Timer Indicator - Below TopBar
-            if (player.isSleepTimerRunning && (player.sleepTimerMinutes > 0 || player.sleepTimerSeconds > 0)) {
+            val countdownActive = player.isSleepTimerRunning &&
+                (player.sleepTimerMinutes > 0 || player.sleepTimerSeconds > 0)
+            if (countdownActive || player.sleepAfterCurrentSong) {
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -340,13 +342,21 @@ fun BeatBoxScaffold(
                             Spacer(Modifier.width(12.dp))
                             Column {
                                 Text(
-                                    text = String.format(locale, "%02d:%02d", player.sleepTimerMinutes, player.sleepTimerSeconds),
+                                    text = if (countdownActive) {
+                                        String.format(locale, "%02d:%02d", player.sleepTimerMinutes, player.sleepTimerSeconds)
+                                    } else {
+                                        strings.get("sleep_after_song_short")
+                                    },
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary,
                                     fontSize = 18.sp
                                 )
                                 Text(
-                                    text = strings.get("sleep_timer_active"),
+                                    text = if (countdownActive) {
+                                        strings.get("sleep_timer_active")
+                                    } else {
+                                        strings.get("sleep_after_song_active")
+                                    },
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurface.copy(0.6f)
                                 )
@@ -354,12 +364,7 @@ fun BeatBoxScaffold(
                         }
 
                         IconButton(
-                            onClick = { 
-                                player.isSleepTimerRunning = false
-                                player.sleepTimerMinutes = 0
-                                player.sleepTimerSeconds = 0
-                                player.sleepTimerTotalSeconds = 0
-                            },
+                            onClick = { player.cancelSleepTimer() },
                             modifier = Modifier
                                 .size(32.dp)
                                 .clip(CircleShape)

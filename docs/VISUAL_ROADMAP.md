@@ -438,9 +438,9 @@ Kurallar:
 
 #### 6.1 Yeni özellikler
 - [x] Günlük dinleme hedefi: Ayarlar > Kişiselleştirme'den seçilir (Kapalı, 5, 10, 20, 40 çalma). Dinleme özeti ekranının Genel sekmesinde ilerleme çubuğu ve kalan çalma sayısı görünür. (3.9.50)
-- [ ] Çalma listesi dışa/içe aktarma: M3U dosyası ile paylaşma ve geri yükleme.
-- [ ] Ekolayzer için kullanıcı ayarı kaydetme: hazır ayarlara "Özel" seçeneği ekle.
-- [ ] Uyku zamanlayıcısında "şarkı bitince dur" seçeneği.
+- [x] Çalma listesi dışa/içe aktarma: M3U dosyası ile paylaşma ve geri yükleme. (3.9.51)
+- [x] Ekolayzer için kullanıcı ayarı kaydetme: hazır ayarlara "Özel" seçeneği ekle. (3.9.51)
+- [x] Uyku zamanlayıcısında "şarkı bitince dur" seçeneği. (3.9.51)
 - [ ] Şarkı sözlerinde çevrimdışı önbellek yönetimi: ayarlardan tek tek silme.
 - [ ] Ana ekran için küçük bir "son çalınanlar kısayolu" widget'ı.
 
