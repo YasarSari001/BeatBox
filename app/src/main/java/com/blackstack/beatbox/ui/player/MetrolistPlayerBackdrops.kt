@@ -283,6 +283,7 @@ internal fun MetrolistPlayerBackdrop(
     textBounds: Rect?,
     beatPulseProvider: () -> Float = { 0f },
     edgeAuraEnabled: Boolean = true,
+    canvasLayer: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val performanceMode = rememberPerformanceMode()
@@ -366,6 +367,9 @@ internal fun MetrolistPlayerBackdrop(
                 }
             }
         }
+
+        // Aktif Canvas / hareketli kapak klibi (hazır olduğunda yumuşakça belirir).
+        canvasLayer()
 
         // BeatBox Ambient Edge Aura (yalnızca koyu/zengin zeminlerde ve performans modu kapalıyken).
         if (!reducedMotion && !performanceMode && edgeAuraEnabled &&

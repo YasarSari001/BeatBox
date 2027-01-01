@@ -99,6 +99,9 @@ class PlayerStylePreferencesTest : StringSpec({
             keepScreenOnMode = KeepScreenOnMode.LYRICS,
             vinylMode = true,
             ambientEdgeAura = false,
+            canvasEnabled = false,
+            canvasOnlineEnabled = false,
+            canvasDisableOnMobileData = true,
         )
         PlayerStylePreferences.save(prefs, custom)
         val loaded = PlayerStylePreferences.load(prefs)
@@ -121,6 +124,9 @@ class PlayerStylePreferencesTest : StringSpec({
         loaded.keepScreenOnMode shouldBe KeepScreenOnMode.LYRICS
         loaded.vinylMode shouldBe true
         loaded.ambientEdgeAura shouldBe false
+        loaded.canvasEnabled shouldBe false
+        loaded.canvasOnlineEnabled shouldBe false
+        loaded.canvasDisableOnMobileData shouldBe true
     }
 
     "invalid enum strings fall back safely to defaults" {

@@ -17,6 +17,8 @@ import android.os.Looper
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -73,6 +75,7 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Equalizer
@@ -81,6 +84,7 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Nightlight
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Repeat
@@ -91,6 +95,8 @@ import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ButtonDefaults
@@ -172,6 +178,7 @@ import com.blackstack.beatbox.ui.lyrics.LyricsShareCardSheet
 import com.blackstack.beatbox.ui.lyrics.ShareCardLine
 import com.blackstack.beatbox.ui.lyrics.findLyricsLineIndex
 import com.blackstack.beatbox.ui.lyrics.shiftLyrics
+import com.blackstack.beatbox.metadata.SongCanvasRepository
 import com.blackstack.beatbox.ui.settings.PlayerStyleSettingsScreen
 import com.blackstack.beatbox.ui.settings.playerBackgroundLabel
 import com.blackstack.beatbox.ui.settings.playerTypeLabel
@@ -262,7 +269,8 @@ fun FullScreenPlayer(
         }
     }
 
-    val backdropIsDark = isPlayerBackdropDark(
+    var isCanvasVideoVisible by remember(a.id) { mutableStateOf(false) }
+    val backdropIsDark = isCanvasVideoVisible || isPlayerBackdropDark(
         style = styleConfig.backgroundStyle,
         thumbnailStyle = styleConfig.thumbnailStyle,
         lyricsVisible = inlineLyricsVisible,
@@ -306,6 +314,55 @@ fun FullScreenPlayer(
     val reducedMotion = LocalReducedMotion.current
     val performanceMode = rememberPerformanceMode()
     val scope = rememberCoroutineScope()
+
+    val canvasCacheKey = remember(a.uri) { SongCanvasRepository.cacheKey(a) }
+    val canvasPrefsAllowed = styleConfig.canvasEnabled && !performanceMode && !reducedMotion
+    val canvasHidden = SongCanvasRepository.hiddenFlags[canvasCacheKey] ?: SongCanvasRepository.isHidden(context, a)
+    val reactiveCanvas = SongCanvasRepository.activeCanvases[canvasCacheKey]
+    var fetchedCanvas by remember(a.id) { mutableStateOf(reactiveCanvas) }
+    val hasLocalCanvasClip = (reactiveCanvas?.isLocal == true) || remember(canvasCacheKey, reactiveCanvas) {
+        SongCanvasRepository.hasLocalClip(context, a)
+    }
+    LaunchedEffect(
+        canvasCacheKey,
+        canvasPrefsAllowed,
+        styleConfig.canvasOnlineEnabled,
+        styleConfig.canvasDisableOnMobileData,
+        canvasHidden,
+    ) {
+        if (!canvasPrefsAllowed || canvasHidden) {
+            fetchedCanvas = null
+            return@LaunchedEffect
+        }
+        fetchedCanvas = SongCanvasRepository.resolveForTrack(
+            context = context,
+            audio = a,
+            allowOnline = styleConfig.canvasOnlineEnabled,
+            disableOnMobileData = styleConfig.canvasDisableOnMobileData,
+        )
+    }
+    val activeCanvas = if (canvasPrefsAllowed && !canvasHidden) {
+        reactiveCanvas ?: fetchedCanvas
+    } else {
+        null
+    }
+    val pickCanvasVideoLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { pickedUri ->
+        if (pickedUri != null) {
+            scope.launch {
+                val saved = SongCanvasRepository.assignLocalClip(context, a, pickedUri)
+                if (saved) {
+                    PlayerStylePreferences.update(player.prefs) { it.copy(canvasEnabled = true) }
+                }
+                Toast.makeText(
+                    context,
+                    strings.get(if (saved) "canvas_clip_saved" else "canvas_clip_error"),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
     val validSource = heroSourceBounds?.takeIf {
         it.width > 1f && it.height > 1f && styleConfig.thumbnailStyle == PlayerThumbnailStyle.COMPACT
     }
@@ -882,6 +939,15 @@ fun FullScreenPlayer(
             textBounds = textBounds,
             beatPulseProvider = { visualizerState.beatPulse },
             edgeAuraEnabled = styleConfig.ambientEdgeAura,
+            canvasLayer = {
+                CanvasVideoLayer(
+                    audio = a,
+                    resolvedCanvas = activeCanvas,
+                    isPlaying = isPlaying,
+                    visible = !inlineLyricsVisible && !showFullscreenLyrics && canvasPrefsAllowed && !canvasHidden,
+                    onVideoVisibleChanged = { visibleNow -> isCanvasVideoVisible = visibleNow },
+                )
+            },
         )
 
         BoxWithConstraints(
@@ -1265,6 +1331,21 @@ fun FullScreenPlayer(
                 onOpenEQ = onOpenEQ,
                 onOpenSleepTimer = onOpenSleepTimer,
                 onOpenPlayerStyle = { showPlayerStyleSettings = true },
+                hasLocalCanvas = hasLocalCanvasClip,
+                hasAnyCanvas = activeCanvas != null || isCanvasVideoVisible,
+                isCanvasHidden = canvasHidden,
+                onPickCanvasClip = {
+                    pickCanvasVideoLauncher.launch(arrayOf("video/*"))
+                },
+                onRemoveCanvasClip = {
+                    scope.launch {
+                        SongCanvasRepository.removeLocalClip(context, a)
+                        Toast.makeText(context, strings.get("canvas_clip_removed"), Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onToggleCanvasHidden = {
+                    SongCanvasRepository.setHidden(context, a, !canvasHidden)
+                },
                 onShareCard = { showShareCard = true },
                 onSongCard = { showSongCard = true },
                 onAdd = onAdd,
@@ -1670,6 +1751,12 @@ private fun PlayerToolsSheet(
     onOpenEQ: (() -> Unit)?,
     onOpenSleepTimer: (() -> Unit)?,
     onOpenPlayerStyle: () -> Unit,
+    hasLocalCanvas: Boolean,
+    hasAnyCanvas: Boolean,
+    isCanvasHidden: Boolean,
+    onPickCanvasClip: () -> Unit,
+    onRemoveCanvasClip: () -> Unit,
+    onToggleCanvasHidden: () -> Unit,
     onShareCard: () -> Unit,
     onSongCard: () -> Unit,
     onAdd: () -> Unit,
@@ -1760,6 +1847,34 @@ private fun PlayerToolsSheet(
                     onOpenPlayerStyle()
                 },
             )
+            ToolActionRow(
+                icon = Icons.Rounded.Movie,
+                title = strings.get("canvas_pick_clip"),
+                trailing = if (hasLocalCanvas) strings.get("canvas_custom_active") else null,
+                onClick = {
+                    onDismiss()
+                    onPickCanvasClip()
+                },
+            )
+            if (hasLocalCanvas) {
+                ToolActionRow(
+                    icon = Icons.Rounded.DeleteOutline,
+                    title = strings.get("canvas_remove_clip"),
+                    onClick = {
+                        onDismiss()
+                        onRemoveCanvasClip()
+                    },
+                )
+            } else if (hasAnyCanvas || isCanvasHidden) {
+                ToolActionRow(
+                    icon = if (isCanvasHidden) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                    title = strings.get(if (isCanvasHidden) "canvas_show_for_song" else "canvas_hide_for_song"),
+                    onClick = {
+                        onDismiss()
+                        onToggleCanvasHidden()
+                    },
+                )
+            }
             ToolActionRow(
                 icon = Icons.Rounded.Speed,
                 title = strings.get("speed"),

@@ -94,6 +94,9 @@ data class PlayerStyleConfig(
     val keepScreenOnMode: KeepScreenOnMode = KeepScreenOnMode.NEVER,
     val vinylMode: Boolean = false,
     val ambientEdgeAura: Boolean = true,
+    val canvasEnabled: Boolean = true,
+    val canvasOnlineEnabled: Boolean = true,
+    val canvasDisableOnMobileData: Boolean = false,
 )
 
 object PlayerStylePreferences {
@@ -114,6 +117,9 @@ object PlayerStylePreferences {
     const val KEY_SHOW_LYRICS_ON_PLAYER = "show_lyrics_on_player"
     const val KEY_ACTIVE_LYRICS_ABOVE = "active_lyrics_above_artwork"
     const val KEY_KEEP_SCREEN_ON_MODE = "keep_screen_on_mode"
+    const val KEY_CANVAS_ENABLED = "canvas_enabled"
+    const val KEY_CANVAS_ONLINE_ENABLED = "canvas_online_enabled"
+    const val KEY_CANVAS_DISABLE_MOBILE_DATA = "canvas_disable_mobile_data"
     private const val LEGACY_KEY_KEEP_SCREEN_ON = "keep_screen_on"
 
     fun load(prefs: SharedPreferences): PlayerStyleConfig {
@@ -144,6 +150,9 @@ object PlayerStylePreferences {
             keepScreenOnMode = keepMode,
             vinylMode = prefs.getBoolean(PREF_VINYL_MODE, false),
             ambientEdgeAura = prefs.getBoolean(PREF_AMBIENT_EDGE_AURA, true),
+            canvasEnabled = prefs.getBoolean(KEY_CANVAS_ENABLED, true),
+            canvasOnlineEnabled = prefs.getBoolean(KEY_CANVAS_ONLINE_ENABLED, true),
+            canvasDisableOnMobileData = prefs.getBoolean(KEY_CANVAS_DISABLE_MOBILE_DATA, false),
         )
     }
 
@@ -169,6 +178,9 @@ object PlayerStylePreferences {
             putBoolean(LEGACY_KEY_KEEP_SCREEN_ON, config.keepScreenOnMode != KeepScreenOnMode.NEVER)
             putBoolean(PREF_VINYL_MODE, config.vinylMode)
             putBoolean(PREF_AMBIENT_EDGE_AURA, config.ambientEdgeAura)
+            putBoolean(KEY_CANVAS_ENABLED, config.canvasEnabled)
+            putBoolean(KEY_CANVAS_ONLINE_ENABLED, config.canvasOnlineEnabled)
+            putBoolean(KEY_CANVAS_DISABLE_MOBILE_DATA, config.canvasDisableOnMobileData)
         }
     }
 

@@ -11,6 +11,7 @@ import android.Manifest
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,6 +23,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.CropSquare
 import androidx.compose.material.icons.rounded.Fullscreen
@@ -30,12 +33,14 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LinearScale
 import androidx.compose.material.icons.rounded.LineWeight
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.SwipeRight
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VerticalAlignBottom
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,8 +62,10 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.audio.VisualizerStyle
+import com.blackstack.beatbox.metadata.SongCanvasRepository
 import com.blackstack.beatbox.ui.components.PREF_VISUALIZER_STYLE
 import com.blackstack.beatbox.ui.components.loadVisualizerStyle
+import com.blackstack.beatbox.ui.player.CanvasVideoCache
 import com.blackstack.beatbox.ui.player.PlayerBackgroundStyle
 import com.blackstack.beatbox.ui.player.PlayerSliderStyle
 import com.blackstack.beatbox.ui.player.PlayerStylePreferences
@@ -276,6 +283,56 @@ fun PlayerStyleSettingsScreen(
                             showChevron = true,
                             onClick = { showVizDialog = true },
                         )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            icon = Icons.Rounded.Movie,
+                            title = strings.get("canvas_enabled"),
+                            subtitle = strings.get("canvas_enabled_desc"),
+                            checked = config.canvasEnabled,
+                            onCheckedChange = { enabled ->
+                                updateConfig { it.copy(canvasEnabled = enabled) }
+                            },
+                        )
+                        if (config.canvasEnabled) {
+                            SettingsDivider()
+                            SettingsToggleRow(
+                                icon = Icons.Rounded.CloudDownload,
+                                title = strings.get("canvas_online_enabled"),
+                                subtitle = strings.get("canvas_online_enabled_desc"),
+                                checked = config.canvasOnlineEnabled,
+                                onCheckedChange = { enabled ->
+                                    updateConfig { it.copy(canvasOnlineEnabled = enabled) }
+                                },
+                            )
+                            if (config.canvasOnlineEnabled) {
+                                SettingsDivider()
+                                SettingsToggleRow(
+                                    icon = Icons.Rounded.Wifi,
+                                    title = strings.get("canvas_disable_mobile_data"),
+                                    subtitle = strings.get("canvas_disable_mobile_data_desc"),
+                                    checked = config.canvasDisableOnMobileData,
+                                    onCheckedChange = { enabled ->
+                                        updateConfig { it.copy(canvasDisableOnMobileData = enabled) }
+                                    },
+                                )
+                            }
+                            SettingsDivider()
+                            SettingsActionRow(
+                                icon = Icons.Rounded.CleaningServices,
+                                title = strings.get("canvas_clear_cache"),
+                                subtitle = strings.get("canvas_clear_cache_desc"),
+                                showChevron = false,
+                                onClick = {
+                                    SongCanvasRepository.clearOnlineCache(ctx)
+                                    CanvasVideoCache.clear(ctx)
+                                    Toast.makeText(
+                                        ctx,
+                                        strings.get("canvas_cache_cleared"),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                },
+                            )
+                        }
                     }
                 }
 
