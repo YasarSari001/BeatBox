@@ -280,7 +280,7 @@ fun LibraryScreen(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize().scrollMotionBlur(listState),
-                contentPadding = PaddingValues(top = 8.dp, bottom = 132.dp),
+                contentPadding = PaddingValues(top = 8.dp, bottom = 148.dp),
                 verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
                 item(key = "library_hero") {

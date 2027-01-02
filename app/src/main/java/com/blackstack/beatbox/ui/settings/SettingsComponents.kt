@@ -7,6 +7,7 @@
 
 package com.blackstack.beatbox.ui.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,35 +42,97 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.ui.components.rememberNavigationHaptic
 import com.blackstack.beatbox.ui.theme.ThemeMode
 
-/** Metrolist tarzı, yuvarlatılmış ayar grubu kartı. */
+/** Ayar satırları ve kategori grupları için canlı, yüksek kontrastlı rozet renkleri. */
+internal object SettingsAccents {
+    @Composable
+    fun violet(): Color =
+        if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFFB388FF) else Color(0xFF6D28D9)
+
+    @Composable
+    fun cyan(): Color =
+        if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFF00E5FF) else Color(0xFF008394)
+
+    @Composable
+    fun emerald(): Color =
+        if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFF00E676) else Color(0xFF058A49)
+
+    @Composable
+    fun amber(): Color =
+        if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFFFFB300) else Color(0xFFB45309)
+
+    @Composable
+    fun magenta(): Color =
+        if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFFFF4081) else Color(0xFFDB2777)
+
+    @Composable
+    fun cobalt(): Color =
+        if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFF448AFF) else Color(0xFF1D4ED8)
+
+    @Composable
+    fun coral(): Color =
+        if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFFFF6E40) else Color(0xFFD84315)
+
+    @Composable
+    fun teal(): Color =
+        if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFF1DE9B6) else Color(0xFF0F766E)
+}
+
+/** Metrolist tarzı, net kenarlıklı ve renkli başlıklı ayar grubu kartı. */
 @Composable
 fun SettingsGroupCard(
     title: String? = null,
+    headerIcon: ImageVector? = null,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
         if (title != null) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+            Row(
                 modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
-            )
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (headerIcon != null) {
+                    Icon(
+                        imageVector = headerIcon,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 4.dp, height = 14.dp)
+                            .clip(CircleShape)
+                            .background(accentColor),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = accentColor,
+                )
+            }
         }
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)),
         ) {
             Column(Modifier.fillMaxWidth(), content = content)
         }
@@ -79,12 +142,12 @@ fun SettingsGroupCard(
 @Composable
 fun SettingsDivider() {
     HorizontalDivider(
-        modifier = Modifier.padding(start = 66.dp, end = 18.dp),
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+        modifier = Modifier.padding(start = 72.dp, end = 18.dp),
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.36f),
     )
 }
 
-/** Tıklanabilir ayar satırı; değer veya ok göstergesi alabilir. */
+/** Tıklanabilir ayar satırı; renkli ikon rozeti ve değer kapsülü içerir. */
 @Composable
 fun SettingsActionRow(
     icon: ImageVector,
@@ -93,6 +156,7 @@ fun SettingsActionRow(
     value: String? = null,
     showChevron: Boolean = false,
     enabled: Boolean = true,
+    iconTint: Color = MaterialTheme.colorScheme.primary,
     onClick: () -> Unit,
 ) {
     val tapHaptic = rememberNavigationHaptic()
@@ -103,16 +167,16 @@ fun SettingsActionRow(
                 tapHaptic()
                 onClick()
             }
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SettingsRowIcon(icon, enabled)
+        SettingsRowIcon(icon, enabled, iconTint)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 color = if (enabled) {
                     MaterialTheme.colorScheme.onSurface
                 } else {
@@ -124,7 +188,7 @@ fun SettingsActionRow(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.5f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 0.92f else 0.45f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -132,21 +196,29 @@ fun SettingsActionRow(
         }
         if (value != null) {
             Spacer(Modifier.width(10.dp))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = iconTint.copy(alpha = if (enabled) 0.16f else 0.06f),
+                border = BorderStroke(1.dp, iconTint.copy(alpha = if (enabled) 0.30f else 0.10f)),
+            ) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = iconTint.copy(alpha = if (enabled) 1f else 0.45f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                )
+            }
         }
         if (showChevron) {
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(6.dp))
             Icon(
                 imageVector = Icons.Rounded.ChevronRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                modifier = Modifier.size(22.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                modifier = Modifier.size(20.dp),
             )
         }
     }
@@ -160,6 +232,7 @@ fun SettingsToggleRow(
     subtitle: String? = null,
     checked: Boolean,
     enabled: Boolean = true,
+    iconTint: Color = MaterialTheme.colorScheme.primary,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val tapHaptic = rememberNavigationHaptic()
@@ -170,16 +243,16 @@ fun SettingsToggleRow(
                 tapHaptic()
                 onCheckedChange(!checked)
             }
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SettingsRowIcon(icon, enabled)
+        SettingsRowIcon(icon, enabled, iconTint)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 color = if (enabled) {
                     MaterialTheme.colorScheme.onSurface
                 } else {
@@ -191,7 +264,7 @@ fun SettingsToggleRow(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.5f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 0.92f else 0.45f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -207,20 +280,24 @@ fun SettingsToggleRow(
 }
 
 @Composable
-private fun SettingsRowIcon(icon: ImageVector, enabled: Boolean) {
+internal fun SettingsRowIcon(
+    icon: ImageVector,
+    enabled: Boolean,
+    tint: Color = MaterialTheme.colorScheme.primary,
+) {
+    val shape = RoundedCornerShape(13.dp)
     Box(
         modifier = Modifier
-            .size(38.dp)
-            .background(
-                color = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 0.12f else 0.06f),
-                shape = CircleShape,
-            ),
+            .size(40.dp)
+            .clip(shape)
+            .background(tint.copy(alpha = if (enabled) 0.19f else 0.06f))
+            .border(1.dp, tint.copy(alpha = if (enabled) 0.42f else 0.14f), shape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.45f),
+            tint = tint.copy(alpha = if (enabled) 1f else 0.42f),
             modifier = Modifier.size(20.dp),
         )
     }
@@ -235,6 +312,7 @@ fun SettingsSelectRow(
     icon: ImageVector,
     title: String,
     value: String,
+    iconTint: Color = MaterialTheme.colorScheme.primary,
     onClick: () -> Unit,
     switchChecked: Boolean? = null,
     onSwitchChange: ((Boolean) -> Unit)? = null,
@@ -247,22 +325,23 @@ fun SettingsSelectRow(
                 tapHaptic()
                 onClick()
             }
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SettingsRowIcon(icon, enabled = true)
+        SettingsRowIcon(icon, enabled = true, tint = iconTint)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(2.dp))
             Text(
                 text = value,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = iconTint,
+                fontWeight = FontWeight.Medium,
             )
         }
         Spacer(Modifier.width(8.dp))
@@ -272,8 +351,8 @@ fun SettingsSelectRow(
         Icon(
             imageVector = Icons.Rounded.ChevronRight,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-            modifier = Modifier.size(22.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+            modifier = Modifier.size(20.dp),
         )
     }
 }
@@ -376,22 +455,23 @@ fun SettingsSliderRow(
     resetLabel: String,
     subtitle: String? = null,
     enabled: Boolean = true,
+    iconTint: Color = MaterialTheme.colorScheme.primary,
     onValueChange: (Float) -> Unit,
 ) {
     val tapHaptic = rememberNavigationHaptic()
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SettingsRowIcon(icon, enabled)
+            SettingsRowIcon(icon, enabled, iconTint)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                     color = if (enabled) {
                         MaterialTheme.colorScheme.onSurface
                     } else {
@@ -403,20 +483,21 @@ fun SettingsSliderRow(
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.5f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 0.92f else 0.45f),
                     )
                 }
             }
             Spacer(Modifier.width(8.dp))
             Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 0.14f else 0.06f),
+                shape = RoundedCornerShape(10.dp),
+                color = iconTint.copy(alpha = if (enabled) 0.16f else 0.06f),
+                border = BorderStroke(1.dp, iconTint.copy(alpha = if (enabled) 0.30f else 0.10f)),
             ) {
                 Text(
                     text = valueLabel,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.45f),
+                    color = iconTint.copy(alpha = if (enabled) 1f else 0.45f),
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
@@ -439,7 +520,7 @@ fun SettingsSliderRow(
             valueRange = range,
             steps = steps,
             enabled = enabled,
-            modifier = Modifier.fillMaxWidth().padding(start = 48.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 52.dp),
         )
     }
 }
@@ -452,17 +533,17 @@ fun themeModeLabel(strings: Strings, mode: ThemeMode): String = when (mode) {
     ThemeMode.PURE_BLACK -> strings.get("pure_black")
 }
 
-/** Metrolist'teki tema modu önizlemesi. */
+/** Tema modu küçük önizlemesi. */
 @Composable
 fun ThemeModePreview(mode: ThemeMode) {
-    val light = Color(0xFFF4F1EC)
-    val dark = Color(0xFF292725)
+    val light = Color(0xFFF6F7FB)
+    val dark = Color(0xFF101524)
     val shape = RoundedCornerShape(8.dp)
     Row(
         modifier = Modifier
             .width(64.dp)
             .height(30.dp)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .border(1.dp, MaterialTheme.colorScheme.outline, shape)
             .background(Color.Transparent, shape),
     ) {
         when (mode) {

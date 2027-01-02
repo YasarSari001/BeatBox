@@ -1,4 +1,5 @@
 package com.blackstack.beatbox.metadata
+
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
@@ -6,6 +7,7 @@ import android.provider.OpenableColumns
 import android.util.Log
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.core.content.edit
+import com.blackstack.beatbox.AudioFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -22,20 +24,23 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.MessageDigest
 import java.util.Collections
-import com.blackstack.beatbox.AudioFile
 
 /**
- * Yerel şarkıların eksik sanatçı adını ve albüm kapağını çevrim içi kaynaklardan
- * tamamlar; sonuçları diske ve SharedPreferences'a önbelleğe alır.
+ * Yerel şarkıların eksik sanatçı adını, klasör-adı albümlerini, kirli başlıklarını
+ * ve albüm kapağını çevrim içi kaynaklardan tamamlar; sonuçları diske ve
+ * SharedPreferences'a önbelleğe alır.
  *
- * Eşleşme bulunamazsa [AudioFile] üzerindeki mevcut değerler değiştirilmez.
+ * Otomatik eşleşme mevcut düzgün verileri ezmez; kullanıcının toplu tarama
+ * diyaloğunda onayladığı düzeltmeler `override_$key` ile her zaman uygulanır.
  */
 object SongMetadataRepository {
 
     private const val PREFS_NAME = "song_metadata_cache_v1"
     private const val SETTINGS_PREFS_NAME = "BeatBoxSettings"
     private const val PREF_AUTO = "auto_song_metadata"
-    private const val MISS_TTL_MS = 3L * 24 * 60 * 60 * 1000
+    private const val MISS_TTL_MS = 2L * 60 * 60 * 1000L
+    private const val ARTIST_MISS_PREFIX = "artist_miss_v2_"
+    private const val ART_MISS_PREFIX = "art_miss_v2_"
 
     /**
      * Kapağı çözülen şarkılar. [AlbumArtImage] bu haritayı izleyerek kapağı
@@ -57,6 +62,17 @@ object SongMetadataRepository {
     private fun preferences(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
+    /** Olumsuz (bulunamadı) önbellek kayıtlarını temizler; bir sonraki tarama tüm şarkıları yeniden dener. */
+    fun clearMissCache(context: Context) {
+        val prefs = preferences(context)
+        val keysToRemove = prefs.all.keys.filter {
+            it.startsWith("artist_miss_") || it.startsWith("art_miss_")
+        }
+        if (keysToRemove.isNotEmpty()) {
+            prefs.edit { keysToRemove.forEach(::remove) }
+        }
+    }
+
     /**
      * MediaStore kimliği değişse bile aynı dosyayı eşleştirmek için URI tabanlı
      * sabit bir anahtar üretir.
@@ -76,12 +92,14 @@ object SongMetadataRepository {
         val fillsArtist: Boolean,
         val fillsAlbum: Boolean,
         val fillsArtwork: Boolean,
+        val fillsTitle: Boolean = false,
     )
 
-    /** Eksik sanatçı, albüm veya kapak bilgisi olan şarkıları bulur. */
+    /** Eksik sanatçı, genel klasör albümü, kirli başlık veya kapak eksikliği olan şarkıları bulur. */
     fun findMissingTargets(songs: List<AudioFile>): List<AudioFile> = songs.filter { song ->
         SongMetadataMatcher.isUnknownArtist(song.artist) ||
-            SongMetadataMatcher.isMissingAlbum(song.albumName) ||
+            SongMetadataMatcher.isMissingAlbum(song.albumName, song.folderName) ||
+            SongMetadataMatcher.needsTitleCleanup(song.title, song.artist) ||
             song.artworkPath.isNullOrBlank()
     }
 
@@ -91,26 +109,25 @@ object SongMetadataRepository {
     suspend fun scanCandidates(
         context: Context,
         songs: List<AudioFile>,
-        maxItems: Int = 40,
+        maxItems: Int = 100,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): List<MetadataProposal> = withContext(Dispatchers.IO) {
+        clearMissCache(context)
         val targets = findMissingTargets(songs).take(maxItems)
         if (targets.isEmpty()) return@withContext emptyList()
         val proposals = mutableListOf<MetadataProposal>()
         targets.forEachIndexed { index, song ->
             val knownArtist = song.artist.takeUnless { SongMetadataMatcher.isUnknownArtist(it) }
             val candidates = SongMetadataProvider.search(song.title, knownArtist).getOrDefault(emptyList())
-            val best = SongMetadataMatcher.pickBest(
-                queryTitle = song.title,
-                queryArtist = knownArtist,
-                queryDurationMs = song.duration,
-                candidates = candidates,
-            )
+            val best = pickBestWithEmbeddedFallback(song, knownArtist, candidates)
             if (best != null) {
                 val fillsArtist = SongMetadataMatcher.isUnknownArtist(song.artist) && best.artist.isNotBlank()
-                val fillsAlbum = SongMetadataMatcher.isMissingAlbum(song.albumName) && !best.album.isNullOrBlank()
+                val fillsAlbum = SongMetadataMatcher.isMissingAlbum(song.albumName, song.folderName) && !best.album.isNullOrBlank()
+                val fillsTitle = SongMetadataMatcher.needsTitleCleanup(song.title, song.artist) &&
+                    best.title.isNotBlank() &&
+                    best.title != song.title.trim()
                 val fillsArtwork = song.artworkPath.isNullOrBlank() && !best.artworkUrl.isNullOrBlank()
-                if (fillsArtist || fillsAlbum || fillsArtwork) {
+                if (fillsArtist || fillsAlbum || fillsTitle || fillsArtwork) {
                     val conf = (SongMetadataMatcher.score(song.title, knownArtist, song.duration, best) * 100.0)
                         .toInt()
                         .coerceIn(0, 100)
@@ -121,11 +138,12 @@ object SongMetadataRepository {
                         fillsArtist = fillsArtist,
                         fillsAlbum = fillsAlbum,
                         fillsArtwork = fillsArtwork,
+                        fillsTitle = fillsTitle,
                     )
                 }
             }
             withContext(Dispatchers.Main) { onProgress(index + 1, targets.size) }
-            delay(100)
+            delay(80)
         }
         proposals
     }
@@ -137,11 +155,15 @@ object SongMetadataRepository {
             val key = cacheKey(proposal.audio)
             val match = proposal.candidate
             prefs.edit {
-                if (proposal.fillsArtist) putString("artist_$key", match.artist)
+                putBoolean("override_$key", true)
+                if (proposal.fillsTitle && match.title.isNotBlank()) putString("title_$key", match.title)
+                if (proposal.fillsArtist && match.artist.isNotBlank()) putString("artist_$key", match.artist)
                 if (proposal.fillsAlbum && !match.album.isNullOrBlank()) putString("album_$key", match.album)
                 match.year?.takeIf { it.isNotBlank() }?.let { putString("year_$key", it) }
                 match.genre?.takeIf { it.isNotBlank() }?.let { putString("genre_$key", it) }
                 match.isrc?.takeIf { it.isNotBlank() }?.let { putString("isrc_$key", it) }
+                remove("$ARTIST_MISS_PREFIX$key")
+                remove("$ART_MISS_PREFIX$key")
                 remove("artist_miss_$key")
                 remove("art_miss_$key")
             }
@@ -157,28 +179,30 @@ object SongMetadataRepository {
         }
 
     /**
-     * Daha önce çözülen sanatçı ve kapakları listedeki şarkılara uygular.
-     * Ana iş parçacığından çağrılmalıdır.
+     * Daha önce çözülen başlık, sanatçı, albüm ve kapakları listedeki şarkılara uygular.
      */
     fun applyCached(context: Context, songs: List<AudioFile>): List<AudioFile> {
-        // Otomatik tamamlama kapatılsa bile daha önce çözülen bilgiler korunur;
-        // anahtar yalnızca yeni ağ aramalarını durdurur.
         val prefs = preferences(context)
         return songs.map { song ->
             val key = cacheKey(song)
+            val isOverride = prefs.getBoolean("override_$key", false)
+            val cachedTitle = prefs.getString("title_$key", null)
             val cachedArtist = prefs.getString("artist_$key", null)
             val cachedArt = prefs.getString("art_$key", null)
                 ?.takeIf { it.isNotBlank() && File(it).exists() }
             val cachedAlbum = prefs.getString("album_$key", null)
 
             var updated = song
-            if (SongMetadataMatcher.isUnknownArtist(song.artist) && !cachedArtist.isNullOrBlank()) {
+            if (!cachedTitle.isNullOrBlank() && (isOverride || SongMetadataMatcher.needsTitleCleanup(song.title, song.artist))) {
+                updated = updated.copy(title = cachedTitle)
+            }
+            if (!cachedArtist.isNullOrBlank() && (isOverride || SongMetadataMatcher.isUnknownArtist(song.artist))) {
                 updated = updated.copy(artist = cachedArtist)
             }
-            if (SongMetadataMatcher.isMissingAlbum(song.albumName) && !cachedAlbum.isNullOrBlank()) {
+            if (!cachedAlbum.isNullOrBlank() && (isOverride || SongMetadataMatcher.isMissingAlbum(song.albumName, song.folderName))) {
                 updated = updated.copy(albumName = cachedAlbum)
             }
-            if (cachedArt != null) {
+            if (cachedArt != null && (song.artworkPath.isNullOrBlank() || isOverride)) {
                 updated = updated.copy(artworkPath = cachedArt)
                 resolvedArtwork[song.id] = cachedArt
             }
@@ -187,34 +211,40 @@ object SongMetadataRepository {
     }
 
     /**
-     * Çözülen sanatçı, albüm ve kapağı yalnızca eksik alanlara uygular. Mevcut
-     * bir sanatçı adı, albüm adı veya yerel kapak asla ezilmez.
+     * Çözülen sanatçı, albüm, başlık ve kapağı yalnızca eksik/kirli alanlara uygular.
+     * Mevcut düzgün bir sanatçı adı, albüm adı veya yerel kapak asla ezilmez.
      */
     fun applyResolved(
         songs: List<AudioFile>,
         id: Long,
         artist: String,
         artworkPath: String?,
-        album: String? = null
+        album: String? = null,
+        title: String? = null,
     ): List<AudioFile> = songs.map { song ->
         if (song.id != id) {
             song
         } else {
             song.copy(
+                title = if (!title.isNullOrBlank() && SongMetadataMatcher.needsTitleCleanup(song.title, song.artist)) {
+                    title
+                } else {
+                    song.title
+                },
                 artist = if (SongMetadataMatcher.isUnknownArtist(song.artist)) artist else song.artist,
                 artworkPath = song.artworkPath ?: artworkPath,
-                albumName = if (SongMetadataMatcher.isMissingAlbum(song.albumName)) {
+                albumName = if (SongMetadataMatcher.isMissingAlbum(song.albumName, song.folderName)) {
                     album?.takeIf { it.isNotBlank() } ?: song.albumName
                 } else {
                     song.albumName
-                }
+                },
             )
         }
     }
 
     /**
-     * Sanatçısı veya albümü eksik şarkılar için çevrim içi arama yapar. Bulunan
-     * sanatçı, albüm ve kapak [onResolved] ile ana iş parçacığında bildirilir.
+     * Sanatçısı, albümü (veya klasör-adı albümü), başlığı ya da kapağı eksik
+     * şarkılar için çevrim içi arama yapar.
      */
     suspend fun enrichMissing(
         context: Context,
@@ -223,28 +253,34 @@ object SongMetadataRepository {
             id: Long,
             artist: String,
             artworkPath: String?,
-            album: String?
-        ) -> Unit
+            album: String?,
+            title: String?,
+        ) -> Unit,
     ) {
         if (!isEnabled(context)) return
         val prefs = preferences(context)
         val now = System.currentTimeMillis()
 
-        // Albümü bilinen şarkılarda yalnızca sanatçı, sanatçısı bilinen
-        // şarkılarda yalnızca albüm aranır; eksik olmayan alan için istek
-        // yapılmaz, aynı şarkı önbellekte varsa hiç ağ araması yapılmaz.
         val targets = songs.filter { song ->
             val needsArtist = SongMetadataMatcher.isUnknownArtist(song.artist)
-            val needsAlbum = SongMetadataMatcher.isMissingAlbum(song.albumName)
-            if (!needsArtist && !needsAlbum) return@filter false
+            val needsAlbum = SongMetadataMatcher.isMissingAlbum(song.albumName, song.folderName)
+            val needsTitle = SongMetadataMatcher.needsTitleCleanup(song.title, song.artist)
+            val needsArt = song.artworkPath.isNullOrBlank()
+            if (!needsArtist && !needsAlbum && !needsTitle && !needsArt) return@filter false
 
             val key = cacheKey(song)
             val hasCachedArtist = !prefs.getString("artist_$key", null).isNullOrBlank()
             val hasCachedAlbum = !prefs.getString("album_$key", null).isNullOrBlank()
-            if ((!needsArtist || hasCachedArtist) && (!needsAlbum || hasCachedAlbum)) {
+            val hasCachedTitle = !prefs.getString("title_$key", null).isNullOrBlank()
+            val hasCachedArt = prefs.getString("art_$key", null)?.let { File(it).exists() } == true
+            if ((!needsArtist || hasCachedArtist) &&
+                (!needsAlbum || hasCachedAlbum) &&
+                (!needsTitle || hasCachedTitle) &&
+                (!needsArt || hasCachedArt)
+            ) {
                 return@filter false
             }
-            now - prefs.getLong("artist_miss_$key", 0L) > MISS_TTL_MS
+            now - prefs.getLong("$ARTIST_MISS_PREFIX$key", 0L) > MISS_TTL_MS
         }
         if (targets.isEmpty()) return
 
@@ -256,43 +292,39 @@ object SongMetadataRepository {
                 launch(Dispatchers.IO) {
                     try {
                         artistSemaphore.withPermit {
-                            // Deezer'ın hız sınırına nazik davran.
-                            delay(120)
-                            // Bilinen sanatçı sorguya eklenir; albümü eksik
-                            // şarkılarda eşleşme isabeti belirgin artar.
+                            delay(100)
                             val knownArtist = song.artist
                                 .takeUnless { SongMetadataMatcher.isUnknownArtist(it) }
                             val result = SongMetadataProvider.search(song.title, knownArtist)
                             val candidates = result.getOrNull()
                             if (candidates == null) {
-                                Log.w("SongMetadata", "Sanatçı araması başarısız: ${song.title}")
+                                Log.w("SongMetadata", "Şarkı bilgisi araması başarısız: ${song.title}")
                                 return@withPermit
                             }
 
-                            val match = SongMetadataMatcher.pickBest(
-                                queryTitle = song.title,
-                                queryArtist = knownArtist,
-                                queryDurationMs = song.duration,
-                                candidates = candidates
-                            )
+                            val match = pickBestWithEmbeddedFallback(song, knownArtist, candidates)
                             if (match == null) {
-                                prefs.edit { putLong("artist_miss_$key", System.currentTimeMillis()) }
+                                prefs.edit { putLong("$ARTIST_MISS_PREFIX$key", System.currentTimeMillis()) }
                                 return@withPermit
                             }
 
-                            prefs.edit { putString("artist_$key", match.artist) }
-                            match.album?.takeIf { it.isNotBlank() }?.let { album ->
-                                prefs.edit { putString("album_$key", album) }
+                            val cleanTitleToSave = match.title.takeIf {
+                                it.isNotBlank() && SongMetadataMatcher.needsTitleCleanup(song.title, song.artist)
+                            }
+                            prefs.edit {
+                                putString("artist_$key", match.artist)
+                                match.album?.takeIf { it.isNotBlank() }?.let { putString("album_$key", it) }
+                                cleanTitleToSave?.let { putString("title_$key", it) }
                             }
                             val artworkPath = resolveArtworkForMatch(
                                 context = context,
                                 audio = song,
                                 key = key,
                                 match = match,
-                                prefs = prefs
+                                prefs = prefs,
                             )
                             withContext(Dispatchers.Main) {
-                                onResolved(song.id, match.artist, artworkPath, match.album)
+                                onResolved(song.id, match.artist, artworkPath, match.album, cleanTitleToSave)
                             }
                         }
                     } finally {
@@ -301,6 +333,29 @@ object SongMetadataRepository {
                 }
             }
         }
+    }
+
+    private fun pickBestWithEmbeddedFallback(
+        song: AudioFile,
+        knownArtist: String?,
+        candidates: List<SongMetadataCandidate>,
+    ): SongMetadataCandidate? {
+        SongMetadataMatcher.pickBest(
+            queryTitle = song.title,
+            queryArtist = knownArtist,
+            queryDurationMs = song.duration,
+            candidates = candidates,
+        )?.let { return it }
+
+        if (knownArtist != null && (song.title.contains(" - ") || song.title.contains(" – "))) {
+            return SongMetadataMatcher.pickBest(
+                queryTitle = song.title,
+                queryArtist = null,
+                queryDurationMs = song.duration,
+                candidates = candidates,
+            )
+        }
+        return null
     }
 
     /**
@@ -323,7 +378,7 @@ object SongMetadataRepository {
             }
         }
 
-        if (System.currentTimeMillis() - prefs.getLong("art_miss_$key", 0L) <= MISS_TTL_MS) {
+        if (System.currentTimeMillis() - prefs.getLong("$ART_MISS_PREFIX$key", 0L) <= MISS_TTL_MS) {
             return null
         }
 
@@ -344,7 +399,7 @@ object SongMetadataRepository {
         audio: AudioFile,
         key: String,
         match: SongMetadataCandidate,
-        prefs: SharedPreferences
+        prefs: SharedPreferences,
     ): String? {
         audio.artworkPath?.let { path ->
             if (File(path).exists()) return path
@@ -355,7 +410,7 @@ object SongMetadataRepository {
 
         val url = match.artworkUrl
         if (url.isNullOrBlank()) {
-            prefs.edit { putLong("art_miss_$key", System.currentTimeMillis()) }
+            prefs.edit { putLong("$ART_MISS_PREFIX$key", System.currentTimeMillis()) }
             return null
         }
 
@@ -371,24 +426,20 @@ object SongMetadataRepository {
         context: Context,
         audio: AudioFile,
         key: String,
-        prefs: SharedPreferences
+        prefs: SharedPreferences,
     ): String? {
-        val result = SongMetadataProvider.search(audio.title, audio.artist)
+        val knownArtist = audio.artist.takeUnless { SongMetadataMatcher.isUnknownArtist(it) }
+        val result = SongMetadataProvider.search(audio.title, knownArtist)
         val candidates = result.getOrNull()
         if (candidates == null) {
             Log.w("SongMetadata", "Kapak araması başarısız: ${audio.title}")
             return null
         }
 
-        val match = SongMetadataMatcher.pickBest(
-            queryTitle = audio.title,
-            queryArtist = audio.artist,
-            queryDurationMs = audio.duration,
-            candidates = candidates
-        )
+        val match = pickBestWithEmbeddedFallback(audio, knownArtist, candidates)
         val url = match?.artworkUrl
         if (match == null || url.isNullOrBlank()) {
-            prefs.edit { putLong("art_miss_$key", System.currentTimeMillis()) }
+            prefs.edit { putLong("$ART_MISS_PREFIX$key", System.currentTimeMillis()) }
             return null
         }
 
@@ -402,12 +453,7 @@ object SongMetadataRepository {
 
     /**
      * Dosya adından okunan başlık ve sanatçıyı yalnızca uygulama görünümü için
-     * uygular. Ses dosyasının etiketi ve MediaStore satırı değiştirilmez;
-     * dosyalar salt okunur kalır. Uygulamanın diske yazdığı tek çıktı, indirilen
-     * albüm kapağının önbelleğidir.
-     *
-     * Dosya adı biçimi: "Sanatçı - Başlık.mp3" veya sadece "Başlık.mp3".
-     * Görünen değerler zaten aynıysa null döner.
+     * uygular. Ses dosyasının etiketi ve MediaStore satırı değiştirilmez.
      */
     fun displayMetadataFor(audio: AudioFile, context: Context): AudioFile? {
         val fileName = queryDisplayName(context, audio.uri)
@@ -431,7 +477,7 @@ object SongMetadataRepository {
                 arrayOf(OpenableColumns.DISPLAY_NAME),
                 null,
                 null,
-                null
+                null,
             )?.use { cursor ->
                 if (cursor.moveToFirst()) cursor.getString(0) else null
             }

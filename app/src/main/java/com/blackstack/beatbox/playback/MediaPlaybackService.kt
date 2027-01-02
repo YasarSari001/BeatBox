@@ -7,7 +7,6 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.ComponentCallbacks2
-import android.content.ComponentName
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
@@ -25,7 +24,6 @@ import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.Visualizer
-import android.net.Uri
 import android.os.Binder
 import android.os.Build
 import android.os.Handler
@@ -1362,14 +1360,6 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
     fun setUiForeground(foreground: Boolean) {
         uiForeground = foreground
         updateVisualizerState()
-    }
-    
-    fun pauseVisualizer() {
-        setUiForeground(false)
-    }
-    
-    fun resumeVisualizer() {
-        setUiForeground(true)
     }
 
     private fun updateMediaSession(audio: AudioFile, playing: Boolean) {

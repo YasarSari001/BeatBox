@@ -91,6 +91,45 @@ class SongMetadataRepositoryTest : StringSpec({
 
         result.single() shouldBe song
     }
+
+    "kirli başlık ve klasör adı albümü düzeltilir ama temiz veriler korunur" {
+        val dirty = AudioFile(
+            id = 10L,
+            title = "01 - Mavi Gri - Duy Beni (Official Video)",
+            artist = "<unknown>",
+            duration = 210_000L,
+            uri = mockk<Uri>(relaxed = true),
+            albumId = 0L,
+            folderName = "Download",
+            dateAdded = 0L,
+            artworkPath = null,
+            albumName = "Download",
+        )
+        val clean = song(11L, "Mavi Gri", albumName = "Gerçek Albüm").copy(title = "Temiz Şarkı")
+
+        val fixed = SongMetadataRepository.applyResolved(
+            songs = listOf(dirty, clean),
+            id = 10L,
+            artist = "Mavi Gri",
+            artworkPath = "/art/10.jpg",
+            album = "Duy Beni EP",
+            title = "Duy Beni",
+        )
+        val untouched = SongMetadataRepository.applyResolved(
+            songs = listOf(clean),
+            id = 11L,
+            artist = "Başka",
+            artworkPath = "/art/11.jpg",
+            album = "Başka Albüm",
+            title = "Başka Başlık",
+        )
+
+        fixed[0].title shouldBe "Duy Beni"
+        fixed[0].artist shouldBe "Mavi Gri"
+        fixed[0].albumName shouldBe "Duy Beni EP"
+        untouched.single().title shouldBe "Temiz Şarkı"
+        untouched.single().albumName shouldBe "Gerçek Albüm"
+    }
 })
 
 private fun song(

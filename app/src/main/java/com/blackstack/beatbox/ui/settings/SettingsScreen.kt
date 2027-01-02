@@ -30,7 +30,9 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,34 +48,50 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ManageSearch
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Analytics
-import androidx.compose.material.icons.rounded.Backup
-import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CleaningServices
-import androidx.compose.material.icons.rounded.Extension
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Info
-import com.blackstack.beatbox.connect.ConnectSheet
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.ScreenLockLandscape
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Podcasts
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.SdStorage
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Translate
+import com.blackstack.beatbox.connect.ConnectSheet
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -81,6 +99,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -95,6 +115,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
@@ -112,6 +133,7 @@ import com.blackstack.beatbox.audio.VisualizerStyle
 import com.blackstack.beatbox.ui.components.PREF_VISUALIZER_STYLE
 import com.blackstack.beatbox.ui.components.loadVisualizerStyle
 import com.blackstack.beatbox.metadata.ArtistImageProvider
+import com.blackstack.beatbox.metadata.SongMetadataRepository
 import com.blackstack.beatbox.MainActivity
 import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.ui.components.UserAgreementDialog
@@ -139,6 +161,16 @@ private enum class SettingsPage {
     APPEARANCE,
     PLAYER_STYLE,
     INTEGRATIONS,
+}
+
+private enum class SettingsCategory(val labelKey: String, val icon: ImageVector) {
+    ALL("all", Icons.Rounded.GridView),
+    APPEARANCE("appearance", Icons.Rounded.Palette),
+    PLAYBACK("playback", Icons.Rounded.PlayCircle),
+    LIBRARY("library", Icons.Rounded.LibraryMusic),
+    PERSONALIZATION("personalization", Icons.Rounded.Analytics),
+    INTEGRATIONS("integrations", Icons.Rounded.Hub),
+    ABOUT("about", Icons.Rounded.Info),
 }
 
 private fun keepScreenOnModeLabel(strings: Strings, mode: KeepScreenOnMode): String = when (mode) {
@@ -180,6 +212,9 @@ fun SettingsScreen(
     onOpenFolderDialog: () -> Unit,
     onOpenWrappedDialog: () -> Unit,
     onOpenHistoryDialog: () -> Unit,
+    onOpenListenTogether: () -> Unit = {},
+    onOpenEQ: () -> Unit = {},
+    onOpenSetupWizard: () -> Unit = {},
     onClose: () -> Unit,
     allSongs: List<AudioFile> = emptyList(),
 ) {
@@ -269,6 +304,9 @@ fun SettingsScreen(
                 },
                 playerStyleSummary = playerStyleSummary,
                 onOpenIntegrations = { navHaptic(); page = SettingsPage.INTEGRATIONS },
+                onOpenListenTogether = onOpenListenTogether,
+                onOpenEQ = onOpenEQ,
+                onOpenSetupWizard = onOpenSetupWizard,
                 onClose = onClose,
                 allSongs = allSongs,
             )
@@ -299,6 +337,9 @@ private fun MainSettingsPage(
     onOpenPlayerStyle: () -> Unit,
     playerStyleSummary: String,
     onOpenIntegrations: () -> Unit,
+    onOpenListenTogether: () -> Unit,
+    onOpenEQ: () -> Unit,
+    onOpenSetupWizard: () -> Unit,
     onClose: () -> Unit,
     allSongs: List<AudioFile> = emptyList(),
 ) {
@@ -313,7 +354,15 @@ private fun MainSettingsPage(
     val playerStyleConfig = rememberPlayerStyleConfig(prefs)
     var dailyGoal by remember { mutableStateOf(prefs.getInt("daily_goal_plays", 10)) }
     var storageAccessGranted by remember { mutableStateOf(hasManageExternalStoragePermission(ctx)) }
+    var autoMetadata by remember { mutableStateOf(prefs.getBoolean("auto_song_metadata", true)) }
+    var shakeToShuffle by remember { mutableStateOf(prefs.getBoolean("shake_to_shuffle", true)) }
+    var leastPlayed by remember { mutableStateOf(prefs.getBoolean("shuffle_least_played", false)) }
+    var crossfade by remember { mutableStateOf(prefs.getBoolean("crossfade_enabled", true)) }
+    var replayGain by remember { mutableStateOf(prefs.getBoolean("replay_gain_enabled", false)) }
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf(SettingsCategory.ALL) }
     val cacheScope = rememberCoroutineScope()
+    val navHaptic = rememberNavigationHaptic()
 
     // Yedek dosyası: telefondan bilgisayara taşınabilen tek JSON dosyası.
     val backupExportLauncher = rememberLauncherForActivityResult(
@@ -346,6 +395,58 @@ private fun MainSettingsPage(
         storageAccessGranted = hasManageExternalStoragePermission(ctx)
     }
 
+    val openStorageAccess: () -> Unit = {
+        val appSettings = Intent(
+            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION
+        ).setData(Uri.parse("package:${ctx.packageName}"))
+        runCatching { storageAccessLauncher.launch(appSettings) }
+            .onFailure {
+                runCatching {
+                    storageAccessLauncher.launch(
+                        Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+                    )
+                }
+            }
+    }
+    val toggleTempoViz: (Boolean) -> Unit = { enabled ->
+        if (enabled) {
+            val needsMic = ContextCompat.checkSelfPermission(
+                ctx, Manifest.permission.RECORD_AUDIO
+            ) != PackageManager.PERMISSION_GRANTED
+            if (needsMic) {
+                micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            } else {
+                onTempoVizChange(true)
+                prefs.edit { putBoolean("tempo_visualization", true) }
+            }
+        } else {
+            onTempoVizChange(false)
+            prefs.edit { putBoolean("tempo_visualization", false) }
+        }
+    }
+    val clearAllCaches: () -> Unit = {
+        ArtistImageProvider.bitmapCache.evictAll()
+        AlbumArtCache.bitmapCache.evictAll()
+        // Çevrimdışı söz önbelleği de temizlenir.
+        cacheScope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    LyricsDatabase.getDatabase(ctx).lyricsCacheDao().clearAll()
+                }
+            }
+            Toast.makeText(ctx, strings.get("cache_cleared"), Toast.LENGTH_SHORT).show()
+        }
+    }
+    val violet = SettingsAccents.violet()
+    val cyan = SettingsAccents.cyan()
+    val emerald = SettingsAccents.emerald()
+    val amber = SettingsAccents.amber()
+    val magenta = SettingsAccents.magenta()
+    val cobalt = SettingsAccents.cobalt()
+    val coral = SettingsAccents.coral()
+    val teal = SettingsAccents.teal()
+    val performanceMode = DeviceProfile.isReduced(ctx)
+
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.statusBarsPadding()) {
             TopAppBar(
@@ -357,305 +458,879 @@ private fun MainSettingsPage(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(Color.Transparent),
             )
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
-            ) {
-                item { ProfileCard(userProfile, avatarIcons, strings, onProfileClick) }
-                item {
-                    SettingsGroupCard(title = strings.get("appearance")) {
-                        SettingsActionRow(
-                            icon = Icons.Rounded.Palette,
-                            title = strings.get("appearance_title"),
-                            subtitle = themeModeLabel(strings, themeConfig.mode),
-                            showChevron = true,
-                            onClick = onOpenAppearance,
-                        )
-                        SettingsDivider()
-                        SettingsActionRow(
-                            icon = Icons.Rounded.Language,
-                            title = strings.get("language"),
-                            value = currentLang.label,
-                            showChevron = true,
-                            onClick = { showLanguageDialog = true },
-                        )
-                    }
-                }
-                item {
-                    SettingsGroupCard(title = strings.get("library")) {
-                        SettingsActionRow(
-                            icon = Icons.Rounded.Folder,
-                            title = strings.get("folders"),
-                            showChevron = true,
-                            onClick = onOpenFolderDialog,
-                        )
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                            SettingsDivider()
-                            SettingsActionRow(
-                                icon = Icons.Rounded.Storage,
-                                title = strings.get("storage_access"),
-                                subtitle = if (storageAccessGranted) {
-                                    strings.get("storage_access_granted")
-                                } else {
-                                    strings.get("storage_access_desc")
-                                },
-                                showChevron = true,
-                                onClick = {
-                                    val appSettings = Intent(
-                                        Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION
-                                    ).setData(Uri.parse("package:${ctx.packageName}"))
-                                    runCatching { storageAccessLauncher.launch(appSettings) }
-                                        .onFailure {
-                                            runCatching {
-                                                storageAccessLauncher.launch(
-                                                    Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
-                                                )
-                                            }
-                                        }
-                                },
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = {
+                    Text(
+                        text = strings.get("settings_search"),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = strings.get("close"),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        SettingsDivider()
-                        var autoMetadata by remember {
-                            mutableStateOf(prefs.getBoolean("auto_song_metadata", true))
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(18.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+            if (searchQuery.isBlank()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SettingsCategory.entries.forEach { category ->
+                        val selected = selectedCategory == category
+                        val chipTint = when (category) {
+                            SettingsCategory.ALL -> MaterialTheme.colorScheme.primary
+                            SettingsCategory.APPEARANCE -> violet
+                            SettingsCategory.PLAYBACK -> cyan
+                            SettingsCategory.LIBRARY -> amber
+                            SettingsCategory.PERSONALIZATION -> magenta
+                            SettingsCategory.INTEGRATIONS -> cobalt
+                            SettingsCategory.ABOUT -> teal
                         }
-                        SettingsToggleRow(
-                            icon = Icons.Rounded.AutoAwesome,
-                            title = strings.get("auto_song_metadata"),
-                            checked = autoMetadata,
-                            onCheckedChange = { enabled ->
-                                autoMetadata = enabled
-                                prefs.edit { putBoolean("auto_song_metadata", enabled) }
+                        Surface(
+                            modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable {
+                                navHaptic()
+                                selectedCategory = category
                             },
-                        )
-                        SettingsDivider()
-                        SettingsActionRow(
-                            icon = Icons.Rounded.AutoAwesome,
-                            title = strings.get("metadata_bulk_title"),
-                            subtitle = strings.get("metadata_bulk_desc"),
-                            showChevron = true,
-                            onClick = { showBulkMetadataDialog = true },
-                        )
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (selected) chipTint.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceContainer,
+                            border = BorderStroke(
+                                1.dp,
+                                if (selected) chipTint.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                            ),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = category.icon,
+                                    contentDescription = null,
+                                    tint = if (selected) chipTint else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = strings.get(category.labelKey),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) chipTint else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
                     }
                 }
-                item {
-                    SettingsGroupCard(title = strings.get("playback")) {
-                        SettingsActionRow(
-                            icon = Icons.Rounded.Tune,
-                            title = strings.get("appearance_player_style"),
-                            subtitle = playerStyleSummary,
-                            showChevron = true,
-                            onClick = onOpenPlayerStyle,
-                        )
-                        SettingsDivider()
-                        SettingsToggleRow(
-                            icon = Icons.Rounded.Tune,
-                            title = strings.get("tempo_visualization"),
-                            checked = tempoViz,
-                            onCheckedChange = { enabled ->
-                                if (enabled) {
-                                    val needsMic = ContextCompat.checkSelfPermission(
-                                        ctx, Manifest.permission.RECORD_AUDIO
-                                    ) != PackageManager.PERMISSION_GRANTED
-                                    if (needsMic) {
-                                        micLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                    } else {
-                                        onTempoVizChange(true)
-                                        prefs.edit { putBoolean("tempo_visualization", true) }
-                                    }
-                                } else {
-                                    onTempoVizChange(false)
-                                    prefs.edit { putBoolean("tempo_visualization", false) }
-                                }
-                            },
-                        )
-                        SettingsDivider()
-                        SettingsActionRow(
-                            icon = Icons.Rounded.GraphicEq,
-                            title = strings.get("visualizer_style"),
-                            value = visualizerStyleLabel(strings, visualizerStyle),
-                            showChevron = true,
-                            onClick = { showVisualizerStyleDialog = true },
-                        )
-                        SettingsDivider()
-                        // Etkin değer cihaz sınıfını da kapsar: zayıf cihazda
-                        // mod otomatik açık görünür. Kullanıcı düğmeye
-                        // dokunduğunda açık bir tercih kaydedilir ve efektler
-                        // yeniden başlatma gerekmeden anında değişir.
-                        val performanceMode = DeviceProfile.isReduced(ctx)
-                        SettingsToggleRow(
-                            icon = Icons.Rounded.Speed,
-                            title = strings.get("performance_mode"),
-                            checked = performanceMode,
-                            onCheckedChange = { enabled ->
-                                DeviceProfile.setEnabled(ctx, enabled)
-                                if (enabled) {
-                                    onTempoVizChange(false)
-                                    prefs.edit { putBoolean("tempo_visualization", false) }
-                                }
-                            },
-                        )
-                        SettingsDivider()
-                        var shakeToShuffle by remember {
-                            mutableStateOf(prefs.getBoolean("shake_to_shuffle", true))
+            }
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 32.dp),
+            ) {
+                if (searchQuery.isNotBlank()) {
+                    val needle = searchQuery.trim().lowercase()
+                    val hits = buildList<(@Composable () -> Unit)> {
+                        fun matches(vararg texts: String): Boolean =
+                            texts.any { it.lowercase().contains(needle) }
+
+                        if (matches(strings.get("appearance_title"), strings.get("appearance"), strings.get("theme_mode"))) {
+                            add {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.Palette,
+                                    title = strings.get("appearance_title"),
+                                    value = themeModeLabel(strings, themeConfig.mode),
+                                    showChevron = true,
+                                    iconTint = violet,
+                                    onClick = onOpenAppearance,
+                                )
+                            }
                         }
-                        SettingsToggleRow(
-                            icon = Icons.Rounded.Shuffle,
-                            title = strings.get("shake_to_shuffle"),
-                            checked = shakeToShuffle,
-                            onCheckedChange = {
-                                shakeToShuffle = it
-                                prefs.edit { putBoolean("shake_to_shuffle", it) }
-                            },
-                        )
-                        SettingsDivider()
-                        var leastPlayed by remember {
-                            mutableStateOf(prefs.getBoolean("shuffle_least_played", false))
+                        if (matches(strings.get("appearance_player_style"), playerStyleSummary, strings.get("appearance_player"))) {
+                            add {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.Style,
+                                    title = strings.get("appearance_player_style"),
+                                    subtitle = playerStyleSummary,
+                                    showChevron = true,
+                                    iconTint = cyan,
+                                    onClick = onOpenPlayerStyle,
+                                )
+                            }
                         }
-                        SettingsToggleRow(
-                            icon = Icons.Rounded.Shuffle,
-                            title = strings.get("shuffle_least_played"),
-                            checked = leastPlayed,
-                            onCheckedChange = {
-                                leastPlayed = it
-                                prefs.edit { putBoolean("shuffle_least_played", it) }
-                            },
-                        )
-                        SettingsDivider()
-                        var crossfade by remember {
-                            mutableStateOf(prefs.getBoolean("crossfade_enabled", true))
+                        if (matches(strings.get("wizard_reopen_title"), strings.get("wizard_reopen_desc"))) {
+                            add {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.AutoAwesome,
+                                    title = strings.get("wizard_reopen_title"),
+                                    subtitle = strings.get("wizard_reopen_desc"),
+                                    showChevron = true,
+                                    iconTint = magenta,
+                                    onClick = onOpenSetupWizard,
+                                )
+                            }
                         }
-                        SettingsToggleRow(
-                            icon = Icons.Rounded.SwapHoriz,
-                            title = strings.get("crossfade"),
-                            checked = crossfade,
-                            onCheckedChange = {
-                                crossfade = it
-                                prefs.edit { putBoolean("crossfade_enabled", it) }
-                            },
-                        )
-                        SettingsDivider()
-                        var replayGain by remember {
-                            mutableStateOf(prefs.getBoolean("replay_gain_enabled", false))
+                        if (matches(strings.get("equalizer"))) {
+                            add {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.Equalizer,
+                                    title = strings.get("equalizer"),
+                                    showChevron = true,
+                                    iconTint = cyan,
+                                    onClick = onOpenEQ,
+                                )
+                            }
                         }
-                        SettingsToggleRow(
-                            icon = Icons.Rounded.GraphicEq,
-                            title = strings.get("replay_gain"),
-                            subtitle = strings.get("replay_gain_desc"),
-                            checked = replayGain,
-                            onCheckedChange = { enabled ->
-                                replayGain = enabled
-                                player.setReplayGainEnabled(enabled)
-                            },
-                        )
-                        SettingsDivider()
-                        SettingsActionRow(
-                            icon = Icons.Rounded.ScreenLockLandscape,
-                            title = strings.get("keep_screen_on"),
-                            value = keepScreenOnModeLabel(strings, playerStyleConfig.keepScreenOnMode),
-                            showChevron = true,
-                            onClick = { showKeepScreenOnDialog = true },
-                        )
-                    }
-                }
-                item {
-                    SettingsGroupCard(title = strings.get("personalization")) {
-                        SettingsActionRow(
-                            icon = Icons.Rounded.Tune,
-                            title = strings.get("daily_goal"),
-                            subtitle = if (dailyGoal <= 0) strings.get("daily_goal_off")
-                            else "$dailyGoal ${strings.get("stats_plays_word")}",
-                            value = if (dailyGoal <= 0) strings.get("daily_goal_off") else "$dailyGoal",
-                            showChevron = true,
-                            onClick = { showDailyGoalDialog = true },
-                        )
-                        SettingsDivider()
-                        SettingsActionRow(
-                            icon = Icons.Rounded.Analytics,
-                            title = strings.get("wrapped_title"),
-                            subtitle = strings.get("wrapped_desc"),
-                            showChevron = true,
-                            onClick = onOpenWrappedDialog,
-                        )
-                        SettingsDivider()
-                        SettingsActionRow(
-                            icon = Icons.Rounded.History,
-                            title = strings.get("listening_history"),
-                            subtitle = strings.get("history_desc"),
-                            showChevron = true,
-                            onClick = onOpenHistoryDialog,
-                        )
-                        SettingsDivider()
-                        SettingsActionRow(
-                            icon = Icons.Rounded.CleaningServices,
-                            title = strings.get("clear_cache"),
-                            subtitle = strings.get("cache_subtitle"),
-                            onClick = {
-                                ArtistImageProvider.bitmapCache.evictAll()
-                                AlbumArtCache.bitmapCache.evictAll()
-                                // Çevrimdışı söz önbelleği de temizlenir.
-                                cacheScope.launch {
-                                    withContext(Dispatchers.IO) {
-                                        runCatching {
-                                            LyricsDatabase.getDatabase(ctx).lyricsCacheDao().clearAll()
+                        if (matches(strings.get("language"), currentLang.label)) {
+                            add {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.Translate,
+                                    title = strings.get("language"),
+                                    value = currentLang.label,
+                                    showChevron = true,
+                                    iconTint = cobalt,
+                                    onClick = { showLanguageDialog = true },
+                                )
+                            }
+                        }
+                        if (matches(strings.get("folders"), strings.get("library"))) {
+                            add {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.FolderOpen,
+                                    title = strings.get("folders"),
+                                    showChevron = true,
+                                    iconTint = amber,
+                                    onClick = onOpenFolderDialog,
+                                )
+                            }
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && matches(strings.get("storage_access"), strings.get("storage_access_desc"))) {
+                            add {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.SdStorage,
+                                    title = strings.get("storage_access"),
+                                    subtitle = if (storageAccessGranted) strings.get("storage_access_granted") else strings.get("storage_access_desc"),
+                                    showChevron = true,
+                                    iconTint = coral,
+                                    onClick = openStorageAccess,
+                                )
+                            }
+                        }
+                        if (matches(strings.get("auto_song_metadata"), strings.get("library"))) {
+                            add {
+                                SettingsToggleRow(
+                                    icon = Icons.AutoMirrored.Rounded.ManageSearch,
+                                    title = strings.get("auto_song_metadata"),
+                                    checked = autoMetadata,
+                                    iconTint = cyan,
+                                    onCheckedChange = { enabled ->
+                                        autoMetadata = enabled
+                                        prefs.edit { putBoolean("auto_song_metadata", enabled) }
+                                        if (enabled) {
+                                            SongMetadataRepository.clearMissCache(ctx)
+                                            player.libraryRefreshTick++
                                         }
-                                    }
-                                    Toast.makeText(ctx, strings.get("cache_cleared"), Toast.LENGTH_SHORT).show()
+                                    },
+                                )
+                            }
+                        }
+                        if (matches(strings.get("metadata_bulk_title"), strings.get("metadata_bulk_desc"))) {
+                            add {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.AutoFixHigh,
+                                    title = strings.get("metadata_bulk_title"),
+                                    subtitle = strings.get("metadata_bulk_desc"),
+                                    showChevron = true,
+                                    iconTint = violet,
+                                    onClick = { showBulkMetadataDialog = true },
+                                )
+                            }
+                        }
+                        if (matches(strings.get("tempo_visualization"), strings.get("playback"))) {
+                            add {
+                                SettingsToggleRow(
+                                    icon = Icons.Rounded.Equalizer,
+                                    title = strings.get("tempo_visualization"),
+                                    checked = tempoViz,
+                                    iconTint = cyan,
+                                    onCheckedChange = toggleTempoViz,
+                                )
+                            }
+                        }
+                        if (matches(strings.get("visualizer_style"), visualizerStyleLabel(strings, visualizerStyle))) {
+                            add {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.GraphicEq,
+                                    title = strings.get("visualizer_style"),
+                                    value = visualizerStyleLabel(strings, visualizerStyle),
+                                    showChevron = true,
+                                    iconTint = teal,
+                                    onClick = { showVisualizerStyleDialog = true },
+                                )
+                            }
+                        }
+                        if (matches(strings.get("performance_mode"))) {
+                            add {
+                                SettingsToggleRow(
+                                    icon = Icons.Rounded.Bolt,
+                                    title = strings.get("performance_mode"),
+                                    checked = performanceMode,
+                                    iconTint = amber,
+                                    onCheckedChange = { enabled ->
+                                        DeviceProfile.setEnabled(ctx, enabled)
+                                        if (enabled) {
+                                            onTempoVizChange(false)
+                                            prefs.edit { putBoolean("tempo_visualization", false) }
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                        if (matches(strings.get("shake_to_shuffle"))) {
+                            add {
+                                SettingsToggleRow(
+                                    icon = Icons.Rounded.Shuffle,
+                                    title = strings.get("shake_to_shuffle"),
+                                    checked = shakeToShuffle,
+                                    iconTint = emerald,
+                                    onCheckedChange = {
+                                        shakeToShuffle = it
+                                        prefs.edit { putBoolean("shake_to_shuffle", it) }
+                                    },
+                                )
+                            }
+                        }
+                        if (matches(strings.get("shuffle_least_played"))) {
+                            add {
+                                SettingsToggleRow(
+                                    icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                                    title = strings.get("shuffle_least_played"),
+                                    checked = leastPlayed,
+                                    iconTint = emerald,
+                                    onCheckedChange = {
+                                        leastPlayed = it
+                                        prefs.edit { putBoolean("shuffle_least_played", it) }
+                                    },
+                                )
+                            }
+                        }
+                        if (matches(strings.get("crossfade"))) {
+                            add {
+                                SettingsToggleRow(
+                                    icon = Icons.Rounded.SwapHoriz,
+                                    title = strings.get("crossfade"),
+                                    checked = crossfade,
+                                    iconTint = cobalt,
+                                    onCheckedChange = {
+                                        crossfade = it
+                                        prefs.edit { putBoolean("crossfade_enabled", it) }
+                                    },
+                                )
+                            }
+                        }
+                        if (matches(strings.get("replay_gain"), strings.get("replay_gain_desc"))) {
+                            add {
+                                SettingsToggleRow(
+                                    icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                                    title = strings.get("replay_gain"),
+                                    subtitle = strings.get("replay_gain_desc"),
+                                    checked = replayGain,
+                                    iconTint = teal,
+                                    onCheckedChange = { enabled ->
+                                        replayGain = enabled
+                                        player.setReplayGainEnabled(enabled)
+                                    },
+                                )
+                            }
+                        }
+                        if (matches(strings.get("keep_screen_on"))) {
+                            add {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.BrightnessHigh,
+                                    title = strings.get("keep_screen_on"),
+                                    value = keepScreenOnModeLabel(strings, playerStyleConfig.keepScreenOnMode),
+                                    showChevron = true,
+                                    iconTint = amber,
+                                    onClick = { showKeepScreenOnDialog = true },
+                                )
+                            }
+                        }
+                        if (matches(strings.get("daily_goal"))) {
+                            add {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.Flag,
+                                    title = strings.get("daily_goal"),
+                                    value = if (dailyGoal <= 0) strings.get("daily_goal_off") else "$dailyGoal",
+                                    showChevron = true,
+                                    iconTint = magenta,
+                                    onClick = { showDailyGoalDialog = true },
+                                )
+                            }
+                        }
+                        if (matches(strings.get("wrapped_title"), strings.get("wrapped_desc"))) {
+                            add {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.Analytics,
+                                    title = strings.get("wrapped_title"),
+                                    subtitle = strings.get("wrapped_desc"),
+                                    showChevron = true,
+                                    iconTint = violet,
+                                    onClick = onOpenWrappedDialog,
+                                )
+                            }
+                        }
+                        if (matches(strings.get("listening_history"), strings.get("history_desc"))) {
+                            add {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.History,
+                                    title = strings.get("listening_history"),
+                                    subtitle = strings.get("history_desc"),
+                                    showChevron = true,
+                                    iconTint = cobalt,
+                                    onClick = onOpenHistoryDialog,
+                                )
+                            }
+                        }
+                        if (matches(strings.get("clear_cache"), strings.get("cache_subtitle"))) {
+                            add {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.CleaningServices,
+                                    title = strings.get("clear_cache"),
+                                    subtitle = strings.get("cache_subtitle"),
+                                    iconTint = coral,
+                                    onClick = clearAllCaches,
+                                )
+                            }
+                        }
+                        if (matches(strings.get("backup_export"), strings.get("backup_export_desc"))) {
+                            add {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.CloudUpload,
+                                    title = strings.get("backup_export"),
+                                    subtitle = strings.get("backup_export_desc"),
+                                    iconTint = teal,
+                                    onClick = { backupExportLauncher.launch("neuro-yedek.json") },
+                                )
+                            }
+                        }
+                        if (matches(strings.get("backup_import"), strings.get("backup_import_desc"))) {
+                            add {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.Restore,
+                                    title = strings.get("backup_import"),
+                                    subtitle = strings.get("backup_import_desc"),
+                                    iconTint = cobalt,
+                                    onClick = { backupImportLauncher.launch(arrayOf("application/json", "*/*")) },
+                                )
+                            }
+                        }
+                        if (matches(strings.get("connect_title"), strings.get("connect_desc"))) {
+                            add {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.Devices,
+                                    title = strings.get("connect_title"),
+                                    subtitle = strings.get("connect_desc"),
+                                    showChevron = true,
+                                    iconTint = cobalt,
+                                    onClick = { showConnectSheet = true },
+                                )
+                            }
+                        }
+                        if (matches(strings.get("listen_together_title"), strings.get("listen_together_desc"))) {
+                            add {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.Podcasts,
+                                    title = strings.get("listen_together_title"),
+                                    subtitle = strings.get("listen_together_desc"),
+                                    showChevron = true,
+                                    iconTint = emerald,
+                                    onClick = onOpenListenTogether,
+                                )
+                            }
+                        }
+                        if (matches(strings.get("integrations"), strings.get("integrations_desc"), strings.get("listenbrainz"), strings.get("lyrics"))) {
+                            add {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.Hub,
+                                    title = strings.get("integrations"),
+                                    subtitle = strings.get("integrations_desc"),
+                                    showChevron = true,
+                                    iconTint = violet,
+                                    onClick = onOpenIntegrations,
+                                )
+                            }
+                        }
+                        if (matches(strings.get("about"))) {
+                            add {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.Info,
+                                    title = strings.get("about"),
+                                    value = "Neuro ${BuildConfig.VERSION_NAME}",
+                                    showChevron = true,
+                                    iconTint = cobalt,
+                                    onClick = { showAboutDialog = true },
+                                )
+                            }
+                        }
+                        if (matches(strings.get("update_check"), strings.get("update_check_desc"))) {
+                            add {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.SystemUpdate,
+                                    title = strings.get("update_check"),
+                                    subtitle = strings.get("update_check_desc"),
+                                    showChevron = true,
+                                    iconTint = emerald,
+                                    onClick = { player.checkForUpdatesManually() },
+                                )
+                            }
+                        }
+                        val subpageEntries = listOf(
+                            Triple(
+                                strings.get("material_you") to strings.get("theme_studio"),
+                                "${strings.get("appearance_title")} › ${strings.get("theme_studio")}",
+                                Triple(Icons.Rounded.Palette, violet, onOpenAppearance),
+                            ),
+                            Triple(
+                                strings.get("motion_blur") to strings.get("haptic_feedback"),
+                                "${strings.get("appearance_title")} › ${strings.get("motion_haptics_section")}",
+                                Triple(Icons.Rounded.AutoFixHigh, cyan, onOpenAppearance),
+                            ),
+                            Triple(
+                                strings.get("palette_style") to strings.get("song_artwork_colors"),
+                                "${strings.get("appearance_title")} › ${strings.get("palette_style")}",
+                                Triple(Icons.Rounded.Palette, magenta, onOpenAppearance),
+                            ),
+                            Triple(
+                                strings.get("canvas_enabled") to strings.get("canvas_section"),
+                                "${strings.get("appearance_player_style")} › ${strings.get("canvas_section")}",
+                                Triple(Icons.Rounded.Style, magenta, onOpenPlayerStyle),
+                            ),
+                            Triple(
+                                strings.get("slider_style") to strings.get("vinyl_mode"),
+                                "${strings.get("appearance_player_style")} › ${strings.get("progress_bar")}",
+                                Triple(Icons.Rounded.Equalizer, emerald, onOpenPlayerStyle),
+                            ),
+                            Triple(
+                                strings.get("player_background_style") to strings.get("song_gestures"),
+                                "${strings.get("appearance_player_style")} › ${strings.get("background_section")}",
+                                Triple(Icons.Rounded.Style, cyan, onOpenPlayerStyle),
+                            ),
+                            Triple(
+                                strings.get("listenbrainz") to strings.get("lyrics_providers"),
+                                "${strings.get("integrations")} › ${strings.get("listenbrainz")}",
+                                Triple(Icons.Rounded.Hub, cobalt, onOpenIntegrations),
+                            ),
+                        )
+                        subpageEntries.forEach { (keywords, breadcrumb, meta) ->
+                            if (matches(keywords.first, keywords.second, breadcrumb)) {
+                                add {
+                                    SettingsActionRow(
+                                        icon = meta.first,
+                                        title = keywords.first,
+                                        subtitle = breadcrumb,
+                                        showChevron = true,
+                                        iconTint = meta.second,
+                                        onClick = meta.third,
+                                    )
                                 }
-                            },
-                        )
-                        SettingsDivider()
-                        SettingsActionRow(
-                            icon = Icons.Rounded.Backup,
-                            title = strings.get("backup_export"),
-                            subtitle = strings.get("backup_export_desc"),
-                            onClick = { backupExportLauncher.launch("neuro-yedek.json") },
-                        )
-                        SettingsDivider()
-                        SettingsActionRow(
-                            icon = Icons.Rounded.Restore,
-                            title = strings.get("backup_import"),
-                            subtitle = strings.get("backup_import_desc"),
-                            onClick = { backupImportLauncher.launch(arrayOf("application/json", "*/*")) },
-                        )
+                            }
+                        }
                     }
-                }
-                item {
-                    SettingsGroupCard(title = strings.get("integrations")) {
-                        SettingsActionRow(
-                            icon = Icons.Rounded.Computer,
-                            title = strings.get("connect_title"),
-                            subtitle = strings.get("connect_desc"),
-                            showChevron = true,
-                            onClick = { showConnectSheet = true },
-                        )
-                        SettingsDivider()
-                        SettingsActionRow(
-                            icon = Icons.Rounded.Extension,
-                            title = strings.get("integrations"),
-                            subtitle = strings.get("integrations_desc"),
-                            showChevron = true,
-                            onClick = onOpenIntegrations,
-                        )
+                    if (hits.isEmpty()) {
+                        item {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.SearchOff,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                    modifier = Modifier.size(44.dp),
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                Text(
+                                    text = strings.get("settings_no_results"),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    } else {
+                        item {
+                            SettingsGroupCard {
+                                hits.forEachIndexed { index, row ->
+                                    if (index > 0) SettingsDivider()
+                                    row()
+                                }
+                            }
+                        }
                     }
-                }
-                item {
-                    SettingsGroupCard(title = strings.get("about")) {
-                        SettingsActionRow(
-                            icon = Icons.Rounded.Info,
-                            title = strings.get("about"),
-                            value = "Neuro ${BuildConfig.VERSION_NAME}",
-                            showChevron = true,
-                            onClick = { showAboutDialog = true },
-                        )
-                        SettingsDivider()
-                        SettingsActionRow(
-                            icon = Icons.Rounded.Refresh,
-                            title = strings.get("update_check"),
-                            subtitle = strings.get("update_check_desc"),
-                            showChevron = true,
-                            onClick = { player.checkForUpdatesManually() },
-                        )
+                } else {
+                    if (selectedCategory == SettingsCategory.ALL) {
+                        item { ProfileCard(userProfile, avatarIcons, strings, onProfileClick) }
+                    }
+                    if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.APPEARANCE) {
+                        item {
+                            SettingsGroupCard(
+                                title = strings.get("appearance"),
+                                headerIcon = Icons.Rounded.Palette,
+                                accentColor = violet,
+                            ) {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.Palette,
+                                    title = strings.get("appearance_title"),
+                                    value = themeModeLabel(strings, themeConfig.mode),
+                                    showChevron = true,
+                                    iconTint = violet,
+                                    onClick = onOpenAppearance,
+                                )
+                                SettingsDivider()
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.Style,
+                                    title = strings.get("appearance_player_style"),
+                                    subtitle = playerStyleSummary,
+                                    showChevron = true,
+                                    iconTint = cyan,
+                                    onClick = onOpenPlayerStyle,
+                                )
+                                SettingsDivider()
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.AutoAwesome,
+                                    title = strings.get("wizard_reopen_title"),
+                                    subtitle = strings.get("wizard_reopen_desc"),
+                                    showChevron = true,
+                                    iconTint = magenta,
+                                    onClick = onOpenSetupWizard,
+                                )
+                                SettingsDivider()
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.Translate,
+                                    title = strings.get("language"),
+                                    value = currentLang.label,
+                                    showChevron = true,
+                                    iconTint = cobalt,
+                                    onClick = { showLanguageDialog = true },
+                                )
+                            }
+                        }
+                    }
+                    if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.PLAYBACK) {
+                        item {
+                            SettingsGroupCard(
+                                title = strings.get("playback"),
+                                headerIcon = Icons.Rounded.PlayCircle,
+                                accentColor = cyan,
+                            ) {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.Equalizer,
+                                    title = strings.get("equalizer"),
+                                    showChevron = true,
+                                    iconTint = violet,
+                                    onClick = onOpenEQ,
+                                )
+                                SettingsDivider()
+                                SettingsToggleRow(
+                                    icon = Icons.Rounded.Equalizer,
+                                    title = strings.get("tempo_visualization"),
+                                    checked = tempoViz,
+                                    iconTint = cyan,
+                                    onCheckedChange = toggleTempoViz,
+                                )
+                                SettingsDivider()
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.GraphicEq,
+                                    title = strings.get("visualizer_style"),
+                                    value = visualizerStyleLabel(strings, visualizerStyle),
+                                    showChevron = true,
+                                    iconTint = teal,
+                                    onClick = { showVisualizerStyleDialog = true },
+                                )
+                                SettingsDivider()
+                                SettingsToggleRow(
+                                    icon = Icons.Rounded.Bolt,
+                                    title = strings.get("performance_mode"),
+                                    checked = performanceMode,
+                                    iconTint = amber,
+                                    onCheckedChange = { enabled ->
+                                        DeviceProfile.setEnabled(ctx, enabled)
+                                        if (enabled) {
+                                            onTempoVizChange(false)
+                                            prefs.edit { putBoolean("tempo_visualization", false) }
+                                        }
+                                    },
+                                )
+                                SettingsDivider()
+                                SettingsToggleRow(
+                                    icon = Icons.Rounded.Shuffle,
+                                    title = strings.get("shake_to_shuffle"),
+                                    checked = shakeToShuffle,
+                                    iconTint = emerald,
+                                    onCheckedChange = {
+                                        shakeToShuffle = it
+                                        prefs.edit { putBoolean("shake_to_shuffle", it) }
+                                    },
+                                )
+                                SettingsDivider()
+                                SettingsToggleRow(
+                                    icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                                    title = strings.get("shuffle_least_played"),
+                                    checked = leastPlayed,
+                                    iconTint = emerald,
+                                    onCheckedChange = {
+                                        leastPlayed = it
+                                        prefs.edit { putBoolean("shuffle_least_played", it) }
+                                    },
+                                )
+                                SettingsDivider()
+                                SettingsToggleRow(
+                                    icon = Icons.Rounded.SwapHoriz,
+                                    title = strings.get("crossfade"),
+                                    checked = crossfade,
+                                    iconTint = cobalt,
+                                    onCheckedChange = {
+                                        crossfade = it
+                                        prefs.edit { putBoolean("crossfade_enabled", it) }
+                                    },
+                                )
+                                SettingsDivider()
+                                SettingsToggleRow(
+                                    icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                                    title = strings.get("replay_gain"),
+                                    subtitle = strings.get("replay_gain_desc"),
+                                    checked = replayGain,
+                                    iconTint = teal,
+                                    onCheckedChange = { enabled ->
+                                        replayGain = enabled
+                                        player.setReplayGainEnabled(enabled)
+                                    },
+                                )
+                                SettingsDivider()
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.BrightnessHigh,
+                                    title = strings.get("keep_screen_on"),
+                                    value = keepScreenOnModeLabel(strings, playerStyleConfig.keepScreenOnMode),
+                                    showChevron = true,
+                                    iconTint = amber,
+                                    onClick = { showKeepScreenOnDialog = true },
+                                )
+                            }
+                        }
+                    }
+                    if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.LIBRARY) {
+                        item {
+                            SettingsGroupCard(
+                                title = strings.get("library"),
+                                headerIcon = Icons.Rounded.LibraryMusic,
+                                accentColor = amber,
+                            ) {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.FolderOpen,
+                                    title = strings.get("folders"),
+                                    showChevron = true,
+                                    iconTint = amber,
+                                    onClick = onOpenFolderDialog,
+                                )
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                    SettingsDivider()
+                                    SettingsActionRow(
+                                        icon = Icons.Rounded.SdStorage,
+                                        title = strings.get("storage_access"),
+                                        subtitle = if (storageAccessGranted) {
+                                            strings.get("storage_access_granted")
+                                        } else {
+                                            strings.get("storage_access_desc")
+                                        },
+                                        showChevron = true,
+                                        iconTint = coral,
+                                        onClick = openStorageAccess,
+                                    )
+                                }
+                                SettingsDivider()
+                                SettingsToggleRow(
+                                    icon = Icons.AutoMirrored.Rounded.ManageSearch,
+                                    title = strings.get("auto_song_metadata"),
+                                    checked = autoMetadata,
+                                    iconTint = cyan,
+                                    onCheckedChange = { enabled ->
+                                        autoMetadata = enabled
+                                        prefs.edit { putBoolean("auto_song_metadata", enabled) }
+                                        if (enabled) {
+                                            SongMetadataRepository.clearMissCache(ctx)
+                                            player.libraryRefreshTick++
+                                        }
+                                    },
+                                )
+                                SettingsDivider()
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.AutoFixHigh,
+                                    title = strings.get("metadata_bulk_title"),
+                                    subtitle = strings.get("metadata_bulk_desc"),
+                                    showChevron = true,
+                                    iconTint = violet,
+                                    onClick = { showBulkMetadataDialog = true },
+                                )
+                            }
+                        }
+                    }
+                    if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.PERSONALIZATION) {
+                        item {
+                            SettingsGroupCard(
+                                title = strings.get("personalization"),
+                                headerIcon = Icons.Rounded.Analytics,
+                                accentColor = magenta,
+                            ) {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.Flag,
+                                    title = strings.get("daily_goal"),
+                                    value = if (dailyGoal <= 0) strings.get("daily_goal_off")
+                                    else "$dailyGoal ${strings.get("stats_plays_word")}",
+                                    showChevron = true,
+                                    iconTint = magenta,
+                                    onClick = { showDailyGoalDialog = true },
+                                )
+                                SettingsDivider()
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.Analytics,
+                                    title = strings.get("wrapped_title"),
+                                    subtitle = strings.get("wrapped_desc"),
+                                    showChevron = true,
+                                    iconTint = violet,
+                                    onClick = onOpenWrappedDialog,
+                                )
+                                SettingsDivider()
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.History,
+                                    title = strings.get("listening_history"),
+                                    subtitle = strings.get("history_desc"),
+                                    showChevron = true,
+                                    iconTint = cobalt,
+                                    onClick = onOpenHistoryDialog,
+                                )
+                            }
+                        }
+                        item {
+                            SettingsGroupCard(
+                                title = strings.get("backup_section"),
+                                headerIcon = Icons.Rounded.Backup,
+                                accentColor = teal,
+                            ) {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.CleaningServices,
+                                    title = strings.get("clear_cache"),
+                                    subtitle = strings.get("cache_subtitle"),
+                                    iconTint = coral,
+                                    onClick = clearAllCaches,
+                                )
+                                SettingsDivider()
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.CloudUpload,
+                                    title = strings.get("backup_export"),
+                                    subtitle = strings.get("backup_export_desc"),
+                                    iconTint = teal,
+                                    onClick = { backupExportLauncher.launch("neuro-yedek.json") },
+                                )
+                                SettingsDivider()
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.Restore,
+                                    title = strings.get("backup_import"),
+                                    subtitle = strings.get("backup_import_desc"),
+                                    iconTint = cobalt,
+                                    onClick = { backupImportLauncher.launch(arrayOf("application/json", "*/*")) },
+                                )
+                            }
+                        }
+                    }
+                    if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.INTEGRATIONS) {
+                        item {
+                            SettingsGroupCard(
+                                title = strings.get("integrations"),
+                                headerIcon = Icons.Rounded.Hub,
+                                accentColor = cobalt,
+                            ) {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.Podcasts,
+                                    title = strings.get("listen_together_title"),
+                                    subtitle = strings.get("listen_together_desc"),
+                                    showChevron = true,
+                                    iconTint = emerald,
+                                    onClick = onOpenListenTogether,
+                                )
+                                SettingsDivider()
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.Devices,
+                                    title = strings.get("connect_title"),
+                                    subtitle = strings.get("connect_desc"),
+                                    showChevron = true,
+                                    iconTint = cobalt,
+                                    onClick = { showConnectSheet = true },
+                                )
+                                SettingsDivider()
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.Hub,
+                                    title = strings.get("integrations"),
+                                    subtitle = strings.get("integrations_desc"),
+                                    showChevron = true,
+                                    iconTint = violet,
+                                    onClick = onOpenIntegrations,
+                                )
+                            }
+                        }
+                    }
+                    if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.ABOUT) {
+                        item {
+                            SettingsGroupCard(
+                                title = strings.get("about"),
+                                headerIcon = Icons.Rounded.Info,
+                                accentColor = teal,
+                            ) {
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.Info,
+                                    title = strings.get("about"),
+                                    value = "Neuro ${BuildConfig.VERSION_NAME}",
+                                    showChevron = true,
+                                    iconTint = cobalt,
+                                    onClick = { showAboutDialog = true },
+                                )
+                                SettingsDivider()
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.SystemUpdate,
+                                    title = strings.get("update_check"),
+                                    subtitle = strings.get("update_check_desc"),
+                                    showChevron = true,
+                                    iconTint = emerald,
+                                    onClick = { player.checkForUpdatesManually() },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -682,7 +1357,11 @@ private fun MainSettingsPage(
         SettingsChoiceDialog(
             title = strings.get("visualizer_style"),
             choices = VisualizerStyle.entries.map { style ->
-                SettingsChoice(id = style.name, label = visualizerStyleLabel(strings, style))
+                SettingsChoice(
+                    id = style.name,
+                    label = visualizerStyleLabel(strings, style),
+                    preview = { VisualizerStylePreview(style) },
+                )
             },
             selectedId = visualizerStyle.name,
             strings = strings,
@@ -799,17 +1478,29 @@ private fun ProfileCard(
             .padding(vertical = 8.dp)
             .cardShadow(),
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)),
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.10f),
+                            Color.Transparent,
+                        )
+                    )
+                )
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
                     .size(52.dp)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f), CircleShape),
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.24f), CircleShape)
+                    .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

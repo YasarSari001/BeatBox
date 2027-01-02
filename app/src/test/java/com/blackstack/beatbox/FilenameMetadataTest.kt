@@ -2,7 +2,6 @@ package com.blackstack.beatbox
 
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
-import com.blackstack.beatbox.metadata.FilenameMetadata
 import com.blackstack.beatbox.metadata.cleanDisplayTitle
 import com.blackstack.beatbox.metadata.parseFilenameMetadata
 

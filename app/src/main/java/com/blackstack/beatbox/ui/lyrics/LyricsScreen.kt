@@ -15,10 +15,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -277,68 +280,67 @@ fun LyricsScreen(
                     .background(Color.Black.copy(alpha = 0.28f))
             )
 
-            Column(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
                     .navigationBarsPadding()
+                    .displayCutoutPadding()
                     .padding(horizontal = 18.dp)
             ) {
-                // Metrolist söz listesi: tüm satırlar, aktif satır ortada.
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    when (val state = lyricsState) {
-                        is LyricsState.Success -> {
-                            if (displayLyrics?.lines.isNullOrEmpty()) {
-                                LyricsErrorState(
-                                    message = strings.get("no_lyrics_found"),
-                                    strings = strings,
-                                    primaryColor = primaryColor,
-                                    onRetry = { viewModel.retry(audio) },
-                                    onManualSearch = { showManualSearchDialog = true }
-                                )
-                            } else {
-                                MetrolistLyrics(
-                                    lines = displayLyrics?.lines.orEmpty(),
-                                    activeIndex = displayLineIndex,
-                                    positionProvider = { positionState.value },
-                                    strings = strings,
-                                    onSeek = { ms -> seekTo(ms) },
-                                    onLongPress = { idx, line -> lineAction = idx to line },
-                                    modifier = Modifier.fillMaxSize(),
-                                    textSizeSp = lyricsPrefs.textSizeSp,
-                                    lineSpacing = lyricsPrefs.lineSpacing,
-                                    progressiveBlur = lyricsPrefs.progressiveBlur,
-                                    showTranslation = lyricsPrefs.showTranslation,
-                                    showRomanization = lyricsPrefs.showRomanization,
-                                    glowEnabled = lyricsPrefs.glowEnabled,
-                                    clickToSeek = lyricsPrefs.clickToSeek,
-                                    scrollSpeed = lyricsPrefs.scrollSpeed,
-                                    synced = isSyncedLyrics
-                                )
+                val isLandscapeSplit = maxWidth > maxHeight && maxWidth >= 500.dp && !fullScreen
+
+                val lyricsBody: @Composable (Modifier) -> Unit = { bodyMod ->
+                    Box(
+                        modifier = bodyMod,
+                        contentAlignment = Alignment.Center
+                    ) {
+                        when (val state = lyricsState) {
+                            is LyricsState.Success -> {
+                                if (displayLyrics?.lines.isNullOrEmpty()) {
+                                    LyricsErrorState(
+                                        message = strings.get("no_lyrics_found"),
+                                        strings = strings,
+                                        primaryColor = primaryColor,
+                                        onRetry = { viewModel.retry(audio) },
+                                        onManualSearch = { showManualSearchDialog = true }
+                                    )
+                                } else {
+                                    MetrolistLyrics(
+                                        lines = displayLyrics?.lines.orEmpty(),
+                                        activeIndex = displayLineIndex,
+                                        positionProvider = { positionState.value },
+                                        strings = strings,
+                                        onSeek = { ms -> seekTo(ms) },
+                                        onLongPress = { idx, line -> lineAction = idx to line },
+                                        modifier = Modifier.fillMaxSize(),
+                                        textSizeSp = lyricsPrefs.textSizeSp,
+                                        lineSpacing = lyricsPrefs.lineSpacing,
+                                        progressiveBlur = lyricsPrefs.progressiveBlur,
+                                        showTranslation = lyricsPrefs.showTranslation,
+                                        showRomanization = lyricsPrefs.showRomanization,
+                                        glowEnabled = lyricsPrefs.glowEnabled,
+                                        clickToSeek = lyricsPrefs.clickToSeek,
+                                        scrollSpeed = lyricsPrefs.scrollSpeed,
+                                        synced = isSyncedLyrics
+                                    )
+                                }
                             }
+
+                            is LyricsState.Error -> LyricsErrorState(
+                                message = state.message,
+                                strings = strings,
+                                primaryColor = primaryColor,
+                                onRetry = { viewModel.retry(audio) },
+                                onManualSearch = { showManualSearchDialog = true }
+                            )
+
+                            LyricsState.Loading, LyricsState.Idle -> LyricsLoadingState(strings)
                         }
-
-                        is LyricsState.Error -> LyricsErrorState(
-                            message = state.message,
-                            strings = strings,
-                            primaryColor = primaryColor,
-                            onRetry = { viewModel.retry(audio) },
-                            onManualSearch = { showManualSearchDialog = true }
-                        )
-
-                        LyricsState.Loading, LyricsState.Idle -> LyricsLoadingState(strings)
                     }
                 }
 
-                if (!fullScreen) {
-                    Spacer(Modifier.height(4.dp))
-
-                    // Şarkı satırı: küçük kapak, ad/sanatçı, büyüt ve menü.
+                val lyricsControls: @Composable () -> Unit = {
                     PlayerTrackRow(
                         audio = audio,
                         strings = strings,
@@ -351,7 +353,6 @@ fun LyricsScreen(
 
                     Spacer(Modifier.height(8.dp))
 
-                    // Dalga formu ilerleme çubuğu ve süreler.
                     PlayerSeekSection(
                         positionProvider = { (scrubMs ?: currentPositionMs).toFloat() },
                         durationMs = durationMs,
@@ -402,32 +403,58 @@ fun LyricsScreen(
                         onRepeat = { onRepeat?.invoke() },
                         onMore = { showOptions = true }
                     )
+                }
 
-                    Spacer(Modifier.height(10.dp))
-                } else {
-                    // Tam ekran söz modunda hızlı oynat/duraklat ve çıkış düğmesi.
+                if (isLandscapeSplit) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.fillMaxSize().padding(top = 48.dp, bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (onPlayPause != null) {
-                            PlayerSquareButton(
-                                icon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = if (isPlaying) strings.get("pause") else strings.get("play"),
-                                onClick = { onPlayPause.invoke() }
-                            )
+                        Column(
+                            modifier = Modifier
+                                .weight(0.42f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            lyricsControls()
                         }
-                        PlayerSquareButton(
-                            icon = Icons.Rounded.FullscreenExit,
-                            contentDescription = strings.get("lyrics_fullscreen_exit"),
-                            onClick = {
-                                fullScreen = false
-                                LyricsPreferences.saveFullscreen(prefs, false)
+                        lyricsBody(Modifier.weight(0.58f).fillMaxHeight())
+                    }
+                } else {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        lyricsBody(Modifier.weight(1f).fillMaxWidth())
+
+                        if (!fullScreen) {
+                            Spacer(Modifier.height(4.dp))
+                            lyricsControls()
+                            Spacer(Modifier.height(10.dp))
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (onPlayPause != null) {
+                                    PlayerSquareButton(
+                                        icon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                        contentDescription = if (isPlaying) strings.get("pause") else strings.get("play"),
+                                        onClick = { onPlayPause.invoke() }
+                                    )
+                                }
+                                PlayerSquareButton(
+                                    icon = Icons.Rounded.FullscreenExit,
+                                    contentDescription = strings.get("lyrics_fullscreen_exit"),
+                                    onClick = {
+                                        fullScreen = false
+                                        LyricsPreferences.saveFullscreen(prefs, false)
+                                    }
+                                )
                             }
-                        )
+                        }
                     }
                 }
             }

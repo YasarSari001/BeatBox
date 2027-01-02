@@ -5,7 +5,6 @@ import android.content.ContextWrapper
 import android.graphics.Matrix
 import android.net.Uri
 import android.view.TextureView
-import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.OptIn
 import androidx.compose.animation.core.animateFloatAsState

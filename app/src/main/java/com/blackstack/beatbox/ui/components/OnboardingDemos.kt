@@ -59,7 +59,7 @@ import com.blackstack.beatbox.ui.theme.DefaultThemeSeedColor
 import com.blackstack.beatbox.ui.theme.LocalReducedMotion
 import com.blackstack.beatbox.ui.theme.ThemePaletteStyle
 import com.blackstack.beatbox.ui.theme.generateColorScheme
-import com.blackstack.beatbox.ui.theme.pureBlack
+import com.blackstack.beatbox.ui.theme.withBeatBoxPolish
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -350,10 +350,10 @@ private data class DemoThemePreset(
 )
 
 private val demoThemePresets = listOf(
-    DemoThemePreset("theme_preset_aurora", DefaultThemeSeedColor, ThemePaletteStyle.TONAL_SPOT),
+    DemoThemePreset("theme_preset_aurora", DefaultThemeSeedColor, ThemePaletteStyle.VIBRANT),
     DemoThemePreset("theme_preset_neon", Color(0xFF00F5D4), ThemePaletteStyle.VIBRANT),
-    DemoThemePreset("theme_preset_rose", Color(0xFFF2CC8F), ThemePaletteStyle.EXPRESSIVE),
-    DemoThemePreset("theme_preset_amoled", Color(0xFF6750A4), ThemePaletteStyle.TONAL_SPOT, amoled = true),
+    DemoThemePreset("theme_preset_rose", Color(0xFFFF4D8D), ThemePaletteStyle.EXPRESSIVE),
+    DemoThemePreset("theme_preset_amoled", Color(0xFF7C3AED), ThemePaletteStyle.VIBRANT, amoled = true),
 )
 
 /** Tema demosu: renk seçilince mini oynatıcı önizlemesi anında değişir. */
@@ -367,8 +367,8 @@ fun ThemeDemo(
     var selected by remember { mutableIntStateOf(0) }
     val preset = demoThemePresets[selected]
     val scheme = remember(selected) {
-        val base = generateColorScheme(preset.seed, darkTheme = true, paletteStyle = preset.style)
-        if (preset.amoled) base.pureBlack() else base
+        generateColorScheme(preset.seed, darkTheme = true, paletteStyle = preset.style)
+            .withBeatBoxPolish(pureBlack = preset.amoled)
     }
     LaunchedEffect(scheme.primary) { onAccentChange(scheme.primary) }
 

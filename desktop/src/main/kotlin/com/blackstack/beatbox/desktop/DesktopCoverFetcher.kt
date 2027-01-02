@@ -44,11 +44,6 @@ object DesktopCoverFetcher {
         return bytes
     }
 
-    /** Testler için: başarısız deneme kayıtlarını temizler. */
-    internal fun resetFailures() {
-        failed.clear()
-    }
-
     private fun download(track: Track, title: String): ByteArray? {
         val query = listOf(title, track.artist.trim())
             .filter { it.isNotEmpty() }

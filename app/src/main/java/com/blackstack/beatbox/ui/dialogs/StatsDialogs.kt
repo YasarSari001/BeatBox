@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Analytics
@@ -65,7 +64,6 @@ import com.blackstack.beatbox.library.ListeningStats
 import com.blackstack.beatbox.library.SongStat
 import com.blackstack.beatbox.library.clearListeningStats
 import com.blackstack.beatbox.ui.components.AlbumArtImage
-import com.blackstack.beatbox.ui.components.buttonShadow
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle

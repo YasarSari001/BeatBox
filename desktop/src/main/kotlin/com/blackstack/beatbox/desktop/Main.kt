@@ -121,10 +121,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.awt.Desktop
 import java.awt.GraphicsEnvironment
 import java.io.File
-import java.net.URI
 import java.util.Calendar
 import java.util.prefs.Preferences
 import javax.swing.JFileChooser
@@ -249,6 +247,7 @@ fun main() = application {
 
     var windowVisible by remember { mutableStateOf(true) }
     val trayController = remember { TrayController() }
+    var stopExtraEngines by remember { mutableStateOf<() -> Unit>({}) }
 
     val (savedWidth, savedHeight) = fitWindowToScreen(
         width = prefs.getInt("window_width", 1320),
@@ -267,8 +266,19 @@ fun main() = application {
         saveWindowSize()
         prefs.putBoolean("now_playing_visible", nowPlayingVisible)
         prefs.putBoolean("close_to_tray", closeToTray)
+        runCatching { prefs.flush() }
+        runCatching { stopExtraEngines() }
         engine.stop()
         exitApplication()
+        // AWT tepsi veya ses iş parçacıkları JVM'i ayakta tutarsa güncelleme betiği
+        // sürecin bitmesini bekleyip takılmasın diye kısa bir emniyet çıkışı zamanlanır.
+        Thread({
+            Thread.sleep(1_200L)
+            kotlin.system.exitProcess(0)
+        }, "Neuro-ExitWatchdog").apply {
+            isDaemon = true
+            start()
+        }
     }
 
     BeatBoxTray(
@@ -389,6 +399,7 @@ fun main() = application {
                 },
                 windowState = windowState,
                 windowVisible = windowVisible,
+                onRegisterCleanup = { cleanup -> stopExtraEngines = cleanup },
                 onExit = { quit() },
             )
         }
@@ -404,6 +415,7 @@ private fun BeatBoxDesktop(
     trayController: TrayController,
     closeToTray: Boolean,
     onCloseToTrayChange: (Boolean) -> Unit,
+    onRegisterCleanup: (() -> Unit) -> Unit = {},
     onExit: () -> Unit,
     onAlbumArtAccentChange: ((Color) -> Unit)? = null,
     glassEnabled: Boolean,
@@ -785,7 +797,8 @@ private fun BeatBoxDesktop(
         trayController.onTogglePlay = { togglePlayback() }
         trayController.onNext = { step(1) }
         trayController.onPrevious = { step(-1) }
-        trayController.updateAvailable = updateState is UpdateUiState.Available
+        trayController.updateAvailable =
+            updateState is UpdateUiState.Available || updateState is UpdateUiState.ReadyToInstall
     }
 
     /*
@@ -898,8 +911,15 @@ private fun BeatBoxDesktop(
             connectServer.stop()
         }
     }
-    DisposableEffect(connectServer) {
-        onDispose { connectServer.stop() }
+    DisposableEffect(connectServer, videoEngine) {
+        onRegisterCleanup {
+            runCatching { videoEngine.stop() }
+            runCatching { connectServer.stop() }
+        }
+        onDispose {
+            runCatching { connectServer.stop() }
+            onRegisterCleanup {}
+        }
     }
 
     DisposableEffect(engine) {

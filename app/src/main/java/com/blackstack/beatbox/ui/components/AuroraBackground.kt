@@ -138,8 +138,8 @@ fun AuroraBackground(
                     .background(
                         Brush.radialGradient(
                             colors = listOf(
-                                primary.copy(alpha = 0.30f),
-                                primary.copy(alpha = 0.10f),
+                                primary.copy(alpha = if (isLight) 0.22f else 0.40f),
+                                primary.copy(alpha = if (isLight) 0.08f else 0.14f),
                                 Color.Transparent
                             )
                         ),
@@ -160,8 +160,8 @@ fun AuroraBackground(
                     .background(
                         Brush.radialGradient(
                             colors = listOf(
-                                secondary.copy(alpha = 0.24f),
-                                secondary.copy(alpha = 0.08f),
+                                secondary.copy(alpha = if (isLight) 0.18f else 0.32f),
+                                secondary.copy(alpha = if (isLight) 0.06f else 0.11f),
                                 Color.Transparent
                             )
                         ),
@@ -182,7 +182,7 @@ fun AuroraBackground(
                     .background(
                         Brush.radialGradient(
                             colors = listOf(
-                                tertiary.copy(alpha = 0.14f),
+                                tertiary.copy(alpha = if (isLight) 0.14f else 0.22f),
                                 Color.Transparent
                             )
                         ),

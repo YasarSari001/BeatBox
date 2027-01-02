@@ -35,15 +35,18 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BlurOn
-import androidx.compose.material.icons.rounded.Vibration
-import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Style
+import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -81,7 +84,7 @@ import com.blackstack.beatbox.ui.theme.ThemeMode
 import com.blackstack.beatbox.ui.theme.ThemePaletteStyle
 import com.blackstack.beatbox.ui.theme.ThemeSeedPresets
 import com.blackstack.beatbox.ui.theme.generateColorScheme
-import com.blackstack.beatbox.ui.theme.pureBlack
+import com.blackstack.beatbox.ui.theme.withBeatBoxPolish
 
 /**
  * Metrolist tarzı "Görünüm" alt ekranı.
@@ -120,18 +123,28 @@ fun AppearanceSettingsScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
             ) {
                 item {
-                    SettingsGroupCard(title = strings.get("appearance_theme")) {
+                    LiveAppearancePreviewCard(strings = strings, themeConfig = themeConfig)
+                }
+
+                item {
+                    SettingsGroupCard(
+                        title = strings.get("appearance_theme"),
+                        headerIcon = Icons.Rounded.Palette,
+                        accentColor = SettingsAccents.violet(),
+                    ) {
                         ThemeModeRow(
                             strings = strings,
                             mode = themeConfig.mode,
+                            accent = SettingsAccents.violet(),
                             onClick = { showModeDialog = true },
                         )
                         SettingsDivider()
                         SettingsToggleRow(
-                            icon = Icons.Rounded.Brightness6,
+                            icon = Icons.Rounded.Wallpaper,
                             title = strings.get("material_you"),
                             subtitle = strings.get("material_you_desc"),
                             checked = themeConfig.materialYou,
+                            iconTint = SettingsAccents.cyan(),
                             onCheckedChange = { enabled ->
                                 onThemeConfigChange(
                                     themeConfig.copy(
@@ -143,68 +156,20 @@ fun AppearanceSettingsScreen(
                         )
                         SettingsDivider()
                         SettingsToggleRow(
-                            icon = Icons.Rounded.AutoAwesome,
-                            title = strings.get("ui_enhancements"),
-                            subtitle = strings.get("ui_enhancements_desc"),
-                            checked = themeConfig.uiEnhancements,
-                            onCheckedChange = { onThemeConfigChange(themeConfig.copy(uiEnhancements = it)) },
-                        )
-                        SettingsDivider()
-                        SettingsSelectRow(
-                            icon = Icons.Rounded.BlurOn,
-                            title = strings.get("motion_blur"),
-                            value = if (themeConfig.motionBlurEnabled) {
-                                motionBlurLabel(strings, themeConfig.motionBlurLevel)
-                            } else {
-                                strings.get("motion_blur_off")
-                            },
-                            onClick = { showMotionBlurDialog = true },
-                            switchChecked = themeConfig.motionBlurEnabled,
-                            onSwitchChange = { enabled ->
-                                onThemeConfigChange(themeConfig.copy(motionBlurEnabled = enabled))
-                            },
-                        )
-                        SettingsDivider()
-                        SettingsSelectRow(
-                            icon = Icons.Rounded.Vibration,
-                            title = strings.get("haptic_feedback"),
-                            value = if (themeConfig.hapticEnabled) {
-                                hapticLabel(strings, themeConfig.hapticLevel)
-                            } else {
-                                strings.get("haptic_off")
-                            },
-                            onClick = { showHapticDialog = true },
-                            switchChecked = themeConfig.hapticEnabled,
-                            onSwitchChange = { enabled ->
-                                onThemeConfigChange(themeConfig.copy(hapticEnabled = enabled))
-                            },
-                        )
-                        SettingsDivider()
-                        SettingsToggleRow(
-                            icon = Icons.Rounded.Palette,
+                            icon = Icons.Rounded.Album,
                             title = strings.get("song_artwork_colors"),
                             subtitle = strings.get("song_artwork_colors_desc"),
                             checked = themeConfig.dynamicTheme,
                             enabled = themeConfig.materialYou,
+                            iconTint = SettingsAccents.amber(),
                             onCheckedChange = { onThemeConfigChange(themeConfig.copy(dynamicTheme = it)) },
                         )
                         SettingsDivider()
                         PaletteStyleRow(
                             strings = strings,
                             style = themeConfig.paletteStyle,
+                            accent = SettingsAccents.magenta(),
                             onClick = { showPaletteDialog = true },
-                        )
-                    }
-                }
-
-                item {
-                    SettingsGroupCard(title = strings.get("appearance_player")) {
-                        SettingsActionRow(
-                            icon = Icons.Rounded.Tune,
-                            title = strings.get("appearance_player_style"),
-                            subtitle = playerStyleSummary ?: strings.get("appearance_player_style_desc"),
-                            showChevron = true,
-                            onClick = onOpenPlayerStyle,
                         )
                     }
                 }
@@ -223,6 +188,72 @@ fun AppearanceSettingsScreen(
                             strings = strings,
                             themeConfig = themeConfig,
                             onThemeConfigChange = onThemeConfigChange,
+                        )
+                    }
+                }
+
+                item {
+                    SettingsGroupCard(
+                        title = strings.get("motion_haptics_section"),
+                        headerIcon = Icons.Rounded.Animation,
+                        accentColor = SettingsAccents.emerald(),
+                    ) {
+                        SettingsToggleRow(
+                            icon = Icons.Rounded.AutoAwesome,
+                            title = strings.get("ui_enhancements"),
+                            subtitle = strings.get("ui_enhancements_desc"),
+                            checked = themeConfig.uiEnhancements,
+                            iconTint = SettingsAccents.magenta(),
+                            onCheckedChange = { onThemeConfigChange(themeConfig.copy(uiEnhancements = it)) },
+                        )
+                        SettingsDivider()
+                        SettingsSelectRow(
+                            icon = Icons.Rounded.BlurOn,
+                            title = strings.get("motion_blur"),
+                            value = if (themeConfig.motionBlurEnabled) {
+                                motionBlurLabel(strings, themeConfig.motionBlurLevel)
+                            } else {
+                                strings.get("motion_blur_off")
+                            },
+                            iconTint = SettingsAccents.cyan(),
+                            onClick = { showMotionBlurDialog = true },
+                            switchChecked = themeConfig.motionBlurEnabled,
+                            onSwitchChange = { enabled ->
+                                onThemeConfigChange(themeConfig.copy(motionBlurEnabled = enabled))
+                            },
+                        )
+                        SettingsDivider()
+                        SettingsSelectRow(
+                            icon = Icons.Rounded.Vibration,
+                            title = strings.get("haptic_feedback"),
+                            value = if (themeConfig.hapticEnabled) {
+                                hapticLabel(strings, themeConfig.hapticLevel)
+                            } else {
+                                strings.get("haptic_off")
+                            },
+                            iconTint = SettingsAccents.emerald(),
+                            onClick = { showHapticDialog = true },
+                            switchChecked = themeConfig.hapticEnabled,
+                            onSwitchChange = { enabled ->
+                                onThemeConfigChange(themeConfig.copy(hapticEnabled = enabled))
+                            },
+                        )
+                    }
+                }
+
+                item {
+                    SettingsGroupCard(
+                        title = strings.get("appearance_player"),
+                        headerIcon = Icons.Rounded.Style,
+                        accentColor = SettingsAccents.cyan(),
+                    ) {
+                        SettingsActionRow(
+                            icon = Icons.Rounded.Style,
+                            title = strings.get("appearance_player_style"),
+                            subtitle = playerStyleSummary ?: strings.get("appearance_player_style_desc"),
+                            showChevron = true,
+                            iconTint = SettingsAccents.cyan(),
+                            onClick = onOpenPlayerStyle,
                         )
                     }
                 }
@@ -258,7 +289,11 @@ fun AppearanceSettingsScreen(
         SettingsChoiceDialog(
             title = strings.get("motion_blur"),
             choices = MotionBlurLevel.entries.map { level ->
-                SettingsChoice(id = level.name, label = motionBlurLabel(strings, level))
+                SettingsChoice(
+                    id = level.name,
+                    label = motionBlurLabel(strings, level),
+                    preview = { MotionBlurPreview(level) },
+                )
             },
             selectedId = themeConfig.motionBlurLevel.name,
             strings = strings,
@@ -312,42 +347,39 @@ fun AppearanceSettingsScreen(
 private fun ThemeModeRow(
     strings: Strings,
     mode: ThemeMode,
+    accent: Color,
     onClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = Icons.Rounded.Brightness6,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(24.dp),
-        )
-        Spacer(Modifier.width(16.dp))
+        SettingsRowIcon(Icons.Rounded.DarkMode, enabled = true, tint = accent)
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 text = strings.get("theme_mode"),
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(2.dp))
             Text(
                 text = themeModeLabel(strings, mode),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = accent,
+                fontWeight = FontWeight.Medium,
             )
         }
         ThemeModePreview(mode)
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(6.dp))
         Icon(
             imageVector = Icons.Rounded.ChevronRight,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-            modifier = Modifier.size(22.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+            modifier = Modifier.size(20.dp),
         )
     }
 }
@@ -356,42 +388,17 @@ private fun ThemeModeRow(
 private fun PaletteStyleRow(
     strings: Strings,
     style: ThemePaletteStyle,
+    accent: Color,
     onClick: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.ColorLens,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(24.dp),
-        )
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = strings.get("palette_style"),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = strings.get(paletteStyleKey(style)),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Icon(
-            imageVector = Icons.Rounded.ChevronRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-            modifier = Modifier.size(22.dp),
-        )
-    }
+    SettingsActionRow(
+        icon = Icons.Rounded.ColorLens,
+        title = strings.get("palette_style"),
+        value = strings.get(paletteStyleKey(style)),
+        showChevron = true,
+        iconTint = accent,
+        onClick = onClick,
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -406,7 +413,11 @@ private fun ThemeColorCard(
     val selected = themeConfig.selectedThemeColor
     var hex by remember(selected) { mutableStateOf(selected.toHexRgb()) }
 
-    SettingsGroupCard(title = strings.get("theme_color")) {
+    SettingsGroupCard(
+        title = strings.get("theme_color"),
+        headerIcon = Icons.Rounded.ColorLens,
+        accentColor = SettingsAccents.cobalt(),
+    ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
             Text(
                 text = strings.get("theme_color_desc"),
@@ -420,8 +431,11 @@ private fun ThemeColorCard(
             ) {
                 ThemeSeedPresets.forEach { color ->
                     val isSelected = color.toHexRgb() == selected.toHexRgb()
+                    val preserveGray = themeConfig.paletteStyle == ThemePaletteStyle.MONOCHROME ||
+                        themeConfig.paletteStyle == ThemePaletteStyle.NEUTRAL
                     val scheme = remember(color, isDark, themeConfig.paletteStyle) {
                         generateColorScheme(color, isDark, themeConfig.paletteStyle)
+                            .withBeatBoxPolish(preserveGrayscale = preserveGray)
                     }
                     Surface(
                         modifier = Modifier
@@ -504,10 +518,20 @@ private fun PalettePreviewCard(
     themeConfig: ThemeConfig,
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val preserveGray = themeConfig.paletteStyle == ThemePaletteStyle.MONOCHROME ||
+        themeConfig.paletteStyle == ThemePaletteStyle.NEUTRAL
     val scheme = remember(themeConfig, isDark) {
         generateColorScheme(themeConfig.selectedThemeColor, isDark, themeConfig.paletteStyle)
+            .withBeatBoxPolish(
+                pureBlack = themeConfig.mode == ThemeMode.PURE_BLACK && isDark,
+                preserveGrayscale = preserveGray,
+            )
     }
-    SettingsGroupCard(title = strings.get("theme_preview")) {
+    SettingsGroupCard(
+        title = strings.get("theme_preview"),
+        headerIcon = Icons.Rounded.Palette,
+        accentColor = SettingsAccents.teal(),
+    ) {
         Column(Modifier.fillMaxWidth().padding(18.dp)) {
             Row(
                 modifier = Modifier
@@ -593,8 +617,9 @@ private fun PalettePreviewCard(
 @Composable
 private fun PaletteStylePreview(style: ThemePaletteStyle, seedColor: Color) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val preserveGray = style == ThemePaletteStyle.MONOCHROME || style == ThemePaletteStyle.NEUTRAL
     val scheme = remember(style, seedColor, isDark) {
-        generateColorScheme(seedColor, isDark, style)
+        generateColorScheme(seedColor, isDark, style).withBeatBoxPolish(preserveGrayscale = preserveGray)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         listOf(scheme.primary, scheme.secondary, scheme.tertiary, scheme.primaryContainer).forEach { color ->
@@ -641,7 +666,7 @@ private val ThemeStudioPresets = listOf(
         key = "aurora",
         config = ThemeConfig(),
         previewSeed = DefaultThemeSeedColor,
-        previewStyle = ThemePaletteStyle.TONAL_SPOT,
+        previewStyle = ThemePaletteStyle.VIBRANT,
         labelKey = "theme_preset_aurora",
     ),
     ThemeStudioPreset(
@@ -650,10 +675,11 @@ private val ThemeStudioPresets = listOf(
             mode = ThemeMode.PURE_BLACK,
             materialYou = false,
             dynamicTheme = false,
-            selectedThemeColor = Color(0xFF6750A4),
+            selectedThemeColor = Color(0xFF7C3AED),
+            paletteStyle = ThemePaletteStyle.VIBRANT,
         ),
-        previewSeed = Color(0xFF6750A4),
-        previewStyle = ThemePaletteStyle.TONAL_SPOT,
+        previewSeed = Color(0xFF7C3AED),
+        previewStyle = ThemePaletteStyle.VIBRANT,
         labelKey = "theme_preset_amoled",
     ),
     ThemeStudioPreset(
@@ -675,10 +701,10 @@ private val ThemeStudioPresets = listOf(
             mode = ThemeMode.DARK,
             materialYou = false,
             dynamicTheme = false,
-            selectedThemeColor = Color(0xFFF2CC8F),
+            selectedThemeColor = Color(0xFFFF4D8D),
             paletteStyle = ThemePaletteStyle.EXPRESSIVE,
         ),
-        previewSeed = Color(0xFFF2CC8F),
+        previewSeed = Color(0xFFFF4D8D),
         previewStyle = ThemePaletteStyle.EXPRESSIVE,
         labelKey = "theme_preset_rose",
     ),
@@ -687,9 +713,10 @@ private val ThemeStudioPresets = listOf(
 private fun isThemePresetSelected(preset: ThemeStudioPreset, config: ThemeConfig): Boolean = when (preset.key) {
     "aurora" -> config.materialYou && config.dynamicTheme
     "amoled" -> config.mode == ThemeMode.PURE_BLACK && !config.materialYou &&
-        config.selectedThemeColor.toHexRgb() == "6750A4"
+        (config.selectedThemeColor.toHexRgb() == "7C3AED" || config.selectedThemeColor.toHexRgb() == "6750A4")
     "neon" -> !config.materialYou && config.selectedThemeColor.toHexRgb() == "00F5D4"
-    "rose" -> !config.materialYou && config.selectedThemeColor.toHexRgb() == "F2CC8F"
+    "rose" -> !config.materialYou &&
+        (config.selectedThemeColor.toHexRgb() == "FF4D8D" || config.selectedThemeColor.toHexRgb() == "F2CC8F")
     else -> false
 }
 
@@ -700,7 +727,11 @@ private fun ThemeStudioCard(
     themeConfig: ThemeConfig,
     onThemeConfigChange: (ThemeConfig) -> Unit,
 ) {
-    SettingsGroupCard(title = strings.get("theme_studio")) {
+    SettingsGroupCard(
+        title = strings.get("theme_studio"),
+        headerIcon = Icons.Rounded.AutoAwesome,
+        accentColor = SettingsAccents.magenta(),
+    ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
             Text(
                 text = strings.get("theme_studio_desc"),
@@ -740,8 +771,8 @@ private fun ThemeStudioPresetCard(
     val interaction = remember { MutableInteractionSource() }
     val tapHaptic = rememberNavigationHaptic()
     val scheme = remember(preset) {
-        val base = generateColorScheme(preset.previewSeed, darkTheme = true, paletteStyle = preset.previewStyle)
-        if (preset.key == "amoled") base.pureBlack() else base
+        generateColorScheme(preset.previewSeed, darkTheme = true, paletteStyle = preset.previewStyle)
+            .withBeatBoxPolish(pureBlack = preset.key == "amoled")
     }
     val shape = RoundedCornerShape(18.dp)
     Surface(

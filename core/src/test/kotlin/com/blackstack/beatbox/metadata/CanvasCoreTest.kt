@@ -137,4 +137,57 @@ class CanvasCoreTest : StringSpec({
             candidates = candidates,
         ).shouldContainExactly("6D8y7Bck8h11byRY88Pt2z", "2222222222222222222222")
     }
+
+    "generic local folder album names are ignored" {
+        CanvasCore.isGenericLocalAlbum("Download") shouldBe true
+        CanvasCore.isGenericLocalAlbum("WhatsApp Audio") shouldBe true
+        CanvasCore.isGenericLocalAlbum("<unknown>") shouldBe true
+        CanvasCore.isGenericLocalAlbum("  ") shouldBe true
+        CanvasCore.isGenericLocalAlbum("After Hours") shouldBe false
+    }
+
+    "relaxed matching accepts featuring differences but still rejects remixes" {
+        val candidates = listOf(
+            SpotifyTrackCandidate(
+                id = "3333333333333333333333",
+                title = "Blinding Lights (Slowed)",
+                artist = "The Weeknd",
+                album = "After Hours",
+                durationMs = 200_000L,
+            ),
+            SpotifyTrackCandidate(
+                id = "0VjIjW4GlUZAMYd2vXMi3b",
+                title = "Blinding Lights",
+                artist = "The Weeknd, Rosalia",
+                album = "After Hours",
+                durationMs = 200_500L,
+            ),
+        )
+        CanvasCore.rankSpotifyTrackIds(
+            rawTitle = "Blinding Lights",
+            rawArtist = "The Weeknd",
+            rawAlbum = "Download",
+            durationMs = 200_000L,
+            candidates = candidates,
+        ).shouldContainExactly("0VjIjW4GlUZAMYd2vXMi3b")
+    }
+
+    "ranking returns up to 8 candidates for multi-edition canvas search" {
+        val candidates = (1..10).map { i ->
+            SpotifyTrackCandidate(
+                id = "${i.toString().padStart(2, '0')}jIjW4GlUZAMYd2vXMi3b",
+                title = "Espresso",
+                artist = "Sabrina Carpenter",
+                album = "Edition $i",
+                durationMs = 175_000L,
+            )
+        }
+        CanvasCore.rankSpotifyTrackIds(
+            rawTitle = "Espresso",
+            rawArtist = "Sabrina Carpenter",
+            rawAlbum = null,
+            durationMs = 175_000L,
+            candidates = candidates,
+        ).size shouldBe 8
+    }
 })

@@ -130,19 +130,6 @@ object LyricsCache {
         File(cacheDir, "$base.src").delete()
     }
 
-    fun clearOlderThan(timestamp: Long) {
-        cacheDir.listFiles()?.forEach { file ->
-            if (file.name.endsWith(".lrc")) {
-                val src = File(cacheDir, file.name.removeSuffix(".lrc") + ".src")
-                val (_, fetchedAt) = readSource(src)
-                if (fetchedAt in 1 until timestamp) {
-                    file.delete()
-                    src.delete()
-                }
-            }
-        }
-    }
-
     private fun readSource(file: File): Pair<String, Long> {
         if (!file.exists()) return "" to 0L
         return try {

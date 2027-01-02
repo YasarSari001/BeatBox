@@ -42,4 +42,20 @@ class SongMetadataCoreTest {
         picked shouldBe candidate
         SongMetadataCoreMatcher.score("Duy Beni", "Mavi Gri", 211_000L, candidate) shouldBeGreaterThan 0.9
     }
+
+    @Test
+    fun `detects generic folder album names and album equal to folder`() {
+        SongMetadataCoreMatcher.isMissingAlbum("Download") shouldBe true
+        SongMetadataCoreMatcher.isMissingAlbum("SnapTube Audio") shouldBe true
+        SongMetadataCoreMatcher.isMissingAlbum("WhatsApp Audio") shouldBe true
+        SongMetadataCoreMatcher.isMissingAlbum("MyDownloads", folderName = "MyDownloads") shouldBe true
+        SongMetadataCoreMatcher.isMissingAlbum("After Hours", folderName = "Download") shouldBe false
+    }
+
+    @Test
+    fun `detects titles needing cleanup`() {
+        SongMetadataCoreMatcher.needsTitleCleanup("01 - Tarkan - Dudu (Official Video) [320kbps].mp3", "<unknown>") shouldBe true
+        SongMetadataCoreMatcher.needsTitleCleanup("Blinding Lights (Official Audio)", "The Weeknd") shouldBe true
+        SongMetadataCoreMatcher.needsTitleCleanup("Blinding Lights", "The Weeknd") shouldBe false
+    }
 }

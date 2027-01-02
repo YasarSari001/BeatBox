@@ -5,7 +5,6 @@ import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
 import org.jaudiotagger.tag.Tag
 import java.io.File
-import kotlin.math.pow
 
 /**
  * Kullanıcı tarafından düzenlenebilen etiket alanları.

@@ -39,10 +39,20 @@ object SongMetadataCoreMatcher {
 
     private val unknownArtists = setOf(
         "", "unknown", "unknown artist", "<unknown>", "<unknown artist>",
-        "bilinmeyen sanatçı", "<bilinmeyen sanatçı>", "artiste inconnu",
+        "bilinmeyen", "bilinmeyen sanatçı", "<bilinmeyen sanatçı>", "artiste inconnu",
         "unbekannter künstler", "artista desconocido", "artista sconosciuto",
         "неизвестный исполнитель", "不明なアーティスト", "未知艺术家",
         "فنان غير معروف", "알 수 없는 아티스트",
+        "various", "various artists", "netd muzik", "netd müzik", "youtube",
+        "none", "null", "-", "artist",
+    )
+
+    private val genericFolderAlbums = setOf(
+        "download", "downloads", "music", "mp3", "audio", "whatsapp audio",
+        "telegram audio", "snaptube audio", "snaptube", "muzik", "müzik",
+        "muzikler", "müzikler", "songs", "media", "unknown album",
+        "bilinmeyen albüm", "bilinmeyen album", "0", "records", "recordings",
+        "internal storage", "sd card", "sdcard", "sound", "sounds",
     )
 
     private val stopwords = setOf("ve", "the", "and", "with", "ile", "feat", "ft", "featuring")
@@ -56,7 +66,28 @@ object SongMetadataCoreMatcher {
         return unknownArtists.contains(artist.trim().lowercase(Locale.ROOT))
     }
 
-    fun isMissingAlbum(album: String?): Boolean = isUnknownArtist(album)
+    /**
+     * Albüm adı boş, bilinmeyen veya Android `MediaStore`'un klasör adından
+     * türettiği genel bir ad (`Download`, `Music`, `SnapTube Audio`, vb.) ise true döner.
+     */
+    fun isMissingAlbum(album: String?, folderName: String? = null): Boolean {
+        if (isUnknownArtist(album)) return true
+        val norm = album.orEmpty().trim().lowercase(Locale.ROOT).replace(WHITESPACE, " ")
+        if (norm in genericFolderAlbums) return true
+        val folderNorm = folderName?.trim()?.lowercase(Locale.ROOT)?.replace(WHITESPACE, " ")
+        return !folderNorm.isNullOrBlank() && norm == folderNorm
+    }
+
+    /**
+     * Başlıkta `(Official Video)`, `[320kbps]`, `.mp3`, `_`, parça numarası öneki
+     * veya sanatçı eksikken gömülü `"Sanatçı - Başlık"` biçimi varsa true döner.
+     */
+    fun needsTitleCleanup(rawTitle: String, rawArtist: String? = null): Boolean {
+        val trimmed = rawTitle.trim()
+        if (trimmed.isEmpty()) return false
+        val cleaned = cleanQueryPair(trimmed, rawArtist).first
+        return cleaned.isNotBlank() && cleaned != trimmed
+    }
 
     /**
      * Arama sorgusu üretmeden önce dosya adı / ham başlık içindeki çöp ekleri

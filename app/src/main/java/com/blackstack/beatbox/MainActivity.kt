@@ -27,10 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -39,7 +36,6 @@ import com.blackstack.beatbox.ui.theme.BeatBoxTheme
 import com.blackstack.beatbox.ui.theme.PlayerArtworkColors
 import com.blackstack.beatbox.ui.theme.PlayerColorExtractor
 import com.blackstack.beatbox.ui.theme.ThemePreferences
-import android.graphics.Bitmap
 import android.util.Log
 import kotlinx.coroutines.*
 import kotlin.math.sqrt
@@ -77,7 +73,6 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         private const val SHAKE_THRESHOLD = 51f
         private const val SHAKE_DELAY_MS = 3000L
         private const val AUTO_UPDATE_CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L
-        private const val SLEEP_TIMER_INTERVAL_MS = 60000L
         private const val FADE_STEP = 0.05f
         private const val FADE_DELAY_MS = 1500L
         private const val DELETE_REQUEST_CODE = 1001
@@ -250,7 +245,6 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         }
     }
 
-    @SuppressLint("SourceLockedOrientationActivity")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
@@ -279,7 +273,6 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         
         WindowCompat.setDecorFitsSystemWindows(window, false)
         enableEdgeToEdge()
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         
         // Enable High Refresh Rate (90Hz / 120Hz)
         try {
@@ -386,6 +379,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
     private fun skipUpdate(info: UpdateInfo) {
         pendingUpdate = null
+        UpdateInstaller.clearPendingPermissionUpdate(this)
         prefs.edit {
             putInt("update_skipped_version", info.versionCode)
             putInt("update_notified_version", info.versionCode)
@@ -625,13 +619,16 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                         strings = s,
                         onDownload = {
                             pendingUpdate = null
-                            // İndirme başladı: sürüm kaydedilir, diyalog her
-                            // açılışta geri gelmez.
-                            markUpdateDownloaded(update)
-                            UpdateInstaller.downloadAndInstall(
-                                this@MainActivity,
-                                update
+                            // İndirme sıraya alınırsa sürüm işaretlenir; bilinmeyen kaynak iznine
+                            // yönlendirildiyse geri dönüşte indirme otomatik devam eder.
+                            val started = UpdateInstaller.downloadAndInstall(
+                                activity = this@MainActivity,
+                                info = update,
+                                isForeground = { activityResumed },
                             ) { message -> updateError = message }
+                            if (started) {
+                                markUpdateDownloaded(update)
+                            }
                         },
                         onDismiss = { skipUpdate(update) },
                     )
@@ -801,7 +798,6 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     fun isFavorite(audioId: Long): Boolean = getFavorites().contains(audioId.toString())
     fun saveSelectedFolders(folders: Set<String>) { prefs.edit { putStringSet("selected_folders", folders) } }
     fun loadSelectedFolders(): Set<String> = prefs.getStringSet("selected_folders", emptySet()) ?: emptySet()
-    fun saveMinDurationSetting(seconds: Int) { prefs.edit { putInt("min_duration", seconds) } }
     fun loadMinDurationSetting(): Int = prefs.getInt("min_duration", 30)
     fun savePlaylists(playlists: List<Playlist>) {
         try {
@@ -927,9 +923,20 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
 
+        // İzin verilip Ayarlar'dan geri dönüldüyse bekleyen güncelleme indirmesi başlatılır.
+        UpdateInstaller.resumeIfPermissionGranted(
+            activity = this,
+            isForeground = { activityResumed },
+            onStarted = { started ->
+                updateError = null
+                markUpdateDownloaded(started)
+            },
+            onError = { message -> updateError = message },
+        )
+
         // Yarım kalmış bir güncelleme indirmesi varsa önce o tamamlanır:
         // kurulum ekranı açılır ya da neden açılamadığı açıkça gösterilir.
-        UpdateInstaller.checkPendingDownload(this) { message -> updateError = message }
+        UpdateInstaller.checkPendingDownload(this, canLaunchUi = true) { message -> updateError = message }
 
         // Her öne gelişte güncelleme denetlenir (açılış da buradan geçer).
         checkForUpdates()
@@ -983,6 +990,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
     override fun onDestroy() {
         super.onDestroy()
+        UpdateInstaller.unregisterReceiver(this)
         // Cancel all coroutines
         fadeJob?.cancel()
         sleepTimerJob?.cancel()
@@ -1036,9 +1044,3 @@ private data class PendingTagEdit(
     val values: ContentValues,
     val onResult: (Boolean) -> Unit
 )
-
-fun Bitmap.extractThemeColor(): Color {
-    val palette = Palette.from(this).generate()
-    val dominant = palette.getVibrantColor(palette.getDominantColor(android.graphics.Color.DKGRAY))
-    return Color(dominant)
-}

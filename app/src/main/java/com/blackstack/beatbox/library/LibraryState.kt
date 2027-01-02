@@ -91,8 +91,9 @@ class LibraryState(
                 // Sonuç önbelleğe yazılır, sonraki açılışlarda tekrarlanmaz.
                 if (!displayMetadataApplied) {
                     startDisplayMetadataPass(cached.songs, folders, selected, minDuration)
+                } else {
+                    enrichMissing()
                 }
-                enrichMissing()
                 SongCanvasRepository.autoScanOnLibraryLoad(context, songs)
                 return
             }
@@ -140,7 +141,6 @@ class LibraryState(
                 }
 
                 startDisplayMetadataPass(enriched, scannedFolders, selected, minDuration)
-                enrichMissing()
                 SongCanvasRepository.autoScanOnLibraryLoad(context, enriched)
             } finally {
                 isRefreshing = false
@@ -173,19 +173,38 @@ class LibraryState(
      * Her sonuç geldiğinde yalnızca ilgili şarkı güncellenir.
      */
     private fun enrichMissing() {
-        // Aday filtreleme binlerce SharedPreferences anahtarını okur; bu iş
-        // arka planda yapılır, sonuç ana iş parçacığında state'e yazılır.
+        val snapshot = songs
+        val foldersSnapshot = folders
+        val selectedSnapshot = selectedFolders
+        val minDurationSnapshot = minDurationSeconds
         scope.launch(Dispatchers.IO) {
-            SongMetadataRepository.enrichMissing(context, songs) { id, artist, artworkPath, album ->
+            var changed = false
+            SongMetadataRepository.enrichMissing(context, snapshot) { id, artist, artworkPath, album, title ->
                 withContext(Dispatchers.Main) {
-                    songs = SongMetadataRepository.applyResolved(
+                    val updated = SongMetadataRepository.applyResolved(
                         songs = songs,
                         id = id,
                         artist = artist,
                         artworkPath = artworkPath,
-                        album = album
+                        album = album,
+                        title = title,
                     )
+                    if (updated != songs) {
+                        songs = updated
+                        changed = true
+                    }
                 }
+            }
+            if (changed) {
+                val toSave = withContext(Dispatchers.Main) { songs }
+                LibraryCache.save(
+                    context,
+                    toSave,
+                    foldersSnapshot,
+                    selectedSnapshot,
+                    minDurationSnapshot,
+                    displayMetadataApplied = true,
+                )
             }
         }
     }
@@ -237,6 +256,8 @@ class LibraryState(
                 minDurationSnapshot,
                 displayMetadataApplied = true
             )
+            // Dosya adı düzeltmesi ve önbellek kaydı tamamlandıktan sonra çevrim içi tamamlama başlar (yarış yok).
+            enrichMissing()
         }
     }
 

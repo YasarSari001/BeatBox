@@ -56,7 +56,9 @@ object SongCanvasRepository {
     private const val CLIPS_DIR_NAME = "canvas_clips"
     private const val MAX_LOCAL_CLIP_BYTES = 120L * 1024L * 1024L
     private const val HIT_TTL_MS = 30L * 24L * 60L * 60L * 1000L
-    private const val MISS_TTL_MS = 6L * 60L * 60L * 1000L
+    // Metrolist gibi: geçici ağ/token hataları önbelleğe alınmaz, gerçek bulunamama da kısa tutulur.
+    private const val MISS_TTL_MS = 5L * 60L * 1000L
+    private const val MISS_KEY_PREFIX = "miss_v3_"
 
     /** Şarkı anahtarına (`cacheKey`) göre anlık çözümlenmiş aktif Canvas videosu. */
     val activeCanvases = mutableStateMapOf<String, ResolvedCanvas>()
@@ -331,7 +333,7 @@ object SongCanvasRepository {
             return@coroutineScope cached
         }
 
-        val missTs = sp.getLong("miss_v2_$key", 0L)
+        val missTs = sp.getLong("$MISS_KEY_PREFIX$key", 0L)
         if (!forceRefresh && missTs > 0L && now - missTs <= MISS_TTL_MS) {
             return@coroutineScope null
         }
@@ -340,7 +342,7 @@ object SongCanvasRepository {
         val deferred = inFlightLock.withLock {
             inFlight[key] ?: async(Dispatchers.IO) {
                 try {
-                    val found = networkSemaphore.withPermit {
+                    val lookup = networkSemaphore.withPermit {
                         SongCanvasProvider.resolveOnlineCanvas(
                             context = context,
                             title = audio.title,
@@ -350,6 +352,7 @@ object SongCanvasRepository {
                             audioUri = audio.uri,
                         )
                     }
+                    val found = lookup.match
                     if (found != null && CanvasCore.isTrustedRemoteCanvasUrl(found.url)) {
                         val canvas = ResolvedCanvas(
                             url = found.url,
@@ -362,11 +365,14 @@ object SongCanvasRepository {
                             putBoolean("online_tall_$key", canvas.isTall)
                             putString("online_source_$key", canvas.source.name)
                             putLong("online_ts_$key", System.currentTimeMillis())
+                            remove("$MISS_KEY_PREFIX$key")
                             remove("miss_v2_$key")
                         }
                         canvas
                     } else {
-                        sp.edit { putLong("miss_v2_$key", System.currentTimeMillis()) }
+                        if (!lookup.hadTransientError) {
+                            sp.edit { putLong("$MISS_KEY_PREFIX$key", System.currentTimeMillis()) }
+                        }
                         null
                     }
                 } finally {
@@ -536,7 +542,7 @@ object SongCanvasRepository {
                 return@filter false
             }
             if (!includeRetried) {
-                val missTs = sp.getLong("miss_v2_$key", 0L)
+                val missTs = sp.getLong("$MISS_KEY_PREFIX$key", 0L)
                 if (missTs > 0L && now - missTs <= MISS_TTL_MS) return@filter false
             }
             true

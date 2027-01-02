@@ -1,12 +1,8 @@
 package com.blackstack.beatbox.ui.components
-import androidx.core.net.toUri
 import android.content.ContentUris
 import android.content.Context
 import android.content.SharedPreferences
-import android.graphics.Bitmap
 import android.media.AudioDeviceInfo
-import android.media.AudioManager
-import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.provider.MediaStore
 import androidx.compose.animation.*
@@ -16,7 +12,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.automirrored.rounded.*
 import androidx.compose.material.icons.filled.*
@@ -24,23 +19,11 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
-import androidx.palette.graphics.Palette
-import com.blackstack.beatbox.ui.theme.BeatBoxTheme
 import kotlinx.coroutines.*
 import java.io.File
 import java.util.*
@@ -258,7 +241,7 @@ fun loadAudioFilesAndFolders(ctx: Context, minSec: Int, selected: Set<String>): 
 /**
  * Coarse classification of an audio output device.
  *
- * Kept separate from [getAudioOutputDeviceName] so that the mapping can be
+ * Kept as a pure helper so that the mapping can be
  * verified in a plain JVM unit test without an Android Context.
  */
 enum class AudioOutputKind { BLUETOOTH, HEADPHONES, NONE }
@@ -282,30 +265,4 @@ fun audioOutputKindFor(deviceType: Int): AudioOutputKind = when (deviceType) {
     AudioDeviceInfo.TYPE_USB_DEVICE -> AudioOutputKind.HEADPHONES
 
     else -> AudioOutputKind.NONE
-}
-
-fun getAudioOutputDeviceName(context: Context, strings: Strings): String {
-    val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-        ?: return strings.get("phone_speaker")
-
-    val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-    for (device in devices) {
-        when (audioOutputKindFor(device.type)) {
-            AudioOutputKind.BLUETOOTH -> return strings.get("bluetooth")
-            AudioOutputKind.HEADPHONES -> return strings.get("headphones")
-            AudioOutputKind.NONE -> {}
-        }
-    }
-
-    @Suppress("DEPRECATION")
-    if (audioManager.isBluetoothA2dpOn || audioManager.isBluetoothScoOn) {
-        return strings.get("bluetooth")
-    }
-
-    @Suppress("DEPRECATION")
-    if (audioManager.isWiredHeadsetOn) {
-        return strings.get("headphones")
-    }
-
-    return strings.get("phone_speaker")
 }

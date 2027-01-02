@@ -227,14 +227,6 @@ private val desktopStrings: Map<String, Map<String, String>> = mapOf(
         "ja" to "オフ", "zh" to "关闭",
         "ar" to "مغالق", "ko" to "끔"
     ),
-    "sleep_remaining" to mapOf(
-        "tr" to "Kalan süre", "en" to "Remaining",
-        "es" to "Restante", "fr" to "Restant",
-        "de" to "Verbleibend", "it" to "Rimanente",
-        "pt" to "Restante", "ru" to "Осталось",
-        "ja" to "残り時間", "zh" to "剩余时间",
-        "ar" to "المتبقي", "ko" to "남은 시간"
-    ),
     "min_short" to mapOf(
         "tr" to "dk", "en" to "min",
         "es" to "min", "fr" to "min",

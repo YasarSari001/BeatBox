@@ -1,8 +1,10 @@
 package com.blackstack.beatbox.desktop
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,31 +22,51 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.BrightnessHigh
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.Colorize
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.FilterNone
-import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.LinearScale
 import androidx.compose.material.icons.rounded.Minimize
 import androidx.compose.material.icons.rounded.Nightlight
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.ScreenLockLandscape
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Vibration
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -58,7 +80,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -84,11 +108,25 @@ sealed interface UpdateUiState {
     data class ReadyToInstall(val installer: File) : UpdateUiState
 }
 
+private enum class DesktopSettingsCategory(val icon: ImageVector) {
+    ALL(Icons.Rounded.GridView),
+    APPEARANCE(Icons.Rounded.Palette),
+    PLAYBACK(Icons.Rounded.PlayCircle),
+    LIBRARY(Icons.Rounded.LibraryMusic),
+    CONNECT_BACKUP(Icons.Rounded.Devices),
+    LANGUAGE(Icons.Rounded.Translate),
+    ABOUT(Icons.Rounded.Info),
+}
+
+@Composable
+private fun desktopAccent(dark: Color, light: Color): Color =
+    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) dark else light
+
 /**
  * Masaüstü ayarları.
  *
- * Android'deki gruplanmış ayar ekranının masaüstü karşılığı: görünüm, ses,
- * kitaplık, zamanlayıcı, dil ve hakkında. Her satır gerçekten çalışır.
+ * Kategori filtreleme ve anlık arama destekli, renk kodlu ikon rozetli
+ * gruplanmış masaüstü ayar ekranı.
  */
 @Composable
 fun SettingsPage(
@@ -161,15 +199,117 @@ fun SettingsPage(
     onDownloadUpdate: () -> Unit,
     onInstallUpdate: () -> Unit,
 ) {
+    var searchQuery by remember { mutableStateOf("") }
+    var activeCategory by remember { mutableStateOf(DesktopSettingsCategory.ALL) }
+
+    val violet = desktopAccent(Color(0xFFB388FF), Color(0xFF6D28D9))
+    val cyan = desktopAccent(Color(0xFF00E5FF), Color(0xFF008394))
+    val emerald = desktopAccent(Color(0xFF00E676), Color(0xFF058A49))
+    val amber = desktopAccent(Color(0xFFFFB300), Color(0xFFB45309))
+    val magenta = desktopAccent(Color(0xFFFF4081), Color(0xFFDB2777))
+    val cobalt = desktopAccent(Color(0xFF448AFF), Color(0xFF1D4ED8))
+    val teal = desktopAccent(Color(0xFF1DE9B6), Color(0xFF0F766E))
+
+    val needle = searchQuery.trim().lowercase()
+    fun matches(vararg texts: String): Boolean =
+        needle.isEmpty() || texts.any { it.lowercase().contains(needle) }
+    fun showSection(cat: DesktopSettingsCategory): Boolean =
+        needle.isNotEmpty() || activeCategory == DesktopSettingsCategory.ALL || activeCategory == cat
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 8.dp)
     ) {
-        SettingsGroup(strings.dt("appearance")) {
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = { Text(strings.get("settings_search")) },
+            leadingIcon = {
+                Icon(Icons.Rounded.Search, contentDescription = null, tint = cyan)
+            },
+            trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { searchQuery = "" }) {
+                        Icon(Icons.Rounded.Close, contentDescription = strings.get("close"))
+                    }
+                }
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+        )
+        if (needle.isEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                DesktopSettingsCategory.entries.forEach { cat ->
+                    val label = when (cat) {
+                        DesktopSettingsCategory.ALL -> strings.get("all")
+                        DesktopSettingsCategory.APPEARANCE -> strings.dt("appearance")
+                        DesktopSettingsCategory.PLAYBACK -> strings.dt("playback_section")
+                        DesktopSettingsCategory.LIBRARY -> strings.get("library")
+                        DesktopSettingsCategory.CONNECT_BACKUP -> "${strings.get("connect_title")} · ${strings.get("backup_section")}"
+                        DesktopSettingsCategory.LANGUAGE -> strings.get("language")
+                        DesktopSettingsCategory.ABOUT -> strings.get("about")
+                    }
+                    val selected = activeCategory == cat
+                    val catTint = when (cat) {
+                        DesktopSettingsCategory.ALL -> MaterialTheme.colorScheme.primary
+                        DesktopSettingsCategory.APPEARANCE -> violet
+                        DesktopSettingsCategory.PLAYBACK -> cyan
+                        DesktopSettingsCategory.LIBRARY -> amber
+                        DesktopSettingsCategory.CONNECT_BACKUP -> cobalt
+                        DesktopSettingsCategory.LANGUAGE -> magenta
+                        DesktopSettingsCategory.ABOUT -> teal
+                    }
+                    Surface(
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { activeCategory = cat },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selected) catTint.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (selected) catTint.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                        ),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = cat.icon,
+                                contentDescription = null,
+                                tint = if (selected) catTint else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = label,
+                                fontSize = 12.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) catTint else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        val showAppearanceSection = showSection(DesktopSettingsCategory.APPEARANCE) && matches(
+            strings.dt("appearance"), strings.dt("theme_mode"), strings.dt("accent_color"),
+            strings.dt("accent_custom"), strings.dt("visualizer"), strings.get("visualizer_style"),
+            strings.dt("close_to_tray"), strings.dt("glass_enabled"), strings.dt("motion_blur"),
+            strings.dt("transition_haptic"),
+        )
+        if (showAppearanceSection) {
+        SettingsGroup(strings.dt("appearance"), icon = Icons.Rounded.Palette, accentColor = violet) {
             SettingsRow(
-                icon = Icons.Rounded.Palette,
+                icon = Icons.Rounded.DarkMode,
                 title = strings.dt("theme_mode"),
                 subtitle = when (theme.mode) {
                     DesktopThemeMode.DARK -> strings.dt("theme_dark")
@@ -179,6 +319,7 @@ fun SettingsPage(
                     DesktopThemeMode.AUTO -> strings.dt("theme_auto")
                     DesktopThemeMode.ALBUM_ART -> strings.dt("theme_album_art")
                 },
+                iconTint = violet,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DesktopThemeMode.values().forEach { mode ->
@@ -199,9 +340,10 @@ fun SettingsPage(
             }
             SettingsDivider()
             SettingsRow(
-                icon = Icons.Rounded.Edit,
+                icon = Icons.Rounded.Palette,
                 title = strings.dt("accent_color"),
                 subtitle = AccentPalette[theme.accentIndex.coerceIn(0, AccentPalette.lastIndex)].label,
+                iconTint = cyan,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AccentPalette.forEachIndexed { index, option ->
@@ -211,8 +353,8 @@ fun SettingsPage(
                                 .size(26.dp)
                                 .background(option.color, CircleShape)
                                 .border(
-                                    width = if (selected) 2.dp else 0.dp,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    width = if (selected) 2.dp else 1.dp,
+                                    color = if (selected) MaterialTheme.colorScheme.onSurface else Color.White.copy(alpha = 0.25f),
                                     shape = CircleShape,
                                 )
                                 .clickable { onThemeChange(theme.copy(accentIndex = index)) }
@@ -222,9 +364,10 @@ fun SettingsPage(
             }
             SettingsDivider()
             SettingsRow(
-                icon = Icons.Rounded.Edit,
+                icon = Icons.Rounded.Colorize,
                 title = strings.dt("accent_custom"),
                 subtitle = strings.dt("accent_custom_desc"),
+                iconTint = magenta,
             ) {
                 var hex by remember {
                     mutableStateOf(
@@ -256,18 +399,20 @@ fun SettingsPage(
             }
             SettingsDivider()
             SettingsRow(
-                icon = Icons.Rounded.Tune,
+                icon = Icons.Rounded.Equalizer,
                 title = strings.dt("visualizer"),
                 subtitle = strings.dt("visualizer_desc"),
+                iconTint = cyan,
             ) {
                 Switch(checked = visualizerEnabled, onCheckedChange = onVisualizerChange)
             }
             if (visualizerEnabled) {
                 SettingsDivider()
                 SettingsRow(
-                    icon = Icons.Rounded.Tune,
+                    icon = Icons.Rounded.GraphicEq,
                     title = strings.get("visualizer_style"),
                     subtitle = "",
+                    iconTint = teal,
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         VisualizerStyle.entries.forEach { style ->
@@ -291,14 +436,16 @@ fun SettingsPage(
                 icon = Icons.Rounded.Minimize,
                 title = strings.dt("close_to_tray"),
                 subtitle = strings.dt("close_to_tray_desc"),
+                iconTint = amber,
             ) {
                 Switch(checked = closeToTray, onCheckedChange = onCloseToTrayChange)
             }
             SettingsDivider()
             SettingsRow(
-                icon = Icons.Rounded.FilterNone,
+                icon = Icons.Rounded.Layers,
                 title = strings.dt("glass_enabled"),
                 subtitle = strings.dt("glass_enabled_desc"),
+                iconTint = violet,
             ) {
                 Switch(checked = glassEnabled, onCheckedChange = onGlassEnabledChange)
             }
@@ -307,14 +454,16 @@ fun SettingsPage(
                 icon = Icons.Rounded.BlurOn,
                 title = strings.dt("motion_blur"),
                 subtitle = strings.dt("motion_blur_desc"),
+                iconTint = cyan,
             ) {
                 Switch(checked = motionBlurEnabled, onCheckedChange = onMotionBlurEnabledChange)
             }
             SettingsDivider()
             SettingsRow(
-                icon = Icons.Rounded.BlurOn,
+                icon = Icons.Rounded.Tune,
                 title = strings.dt("motion_blur_level"),
                 subtitle = strings.dt(motionBlurLevel.labelKey),
+                iconTint = cobalt,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DesktopMotionBlurLevel.values().forEach { level ->
@@ -331,14 +480,16 @@ fun SettingsPage(
                 icon = Icons.Rounded.Vibration,
                 title = strings.dt("transition_haptic"),
                 subtitle = strings.dt("transition_haptic_desc"),
+                iconTint = emerald,
             ) {
                 Switch(checked = hapticEnabled, onCheckedChange = onHapticEnabledChange)
             }
             SettingsDivider()
             SettingsRow(
-                icon = Icons.Rounded.Vibration,
+                icon = Icons.Rounded.Speed,
                 title = strings.dt("haptic_level"),
                 subtitle = strings.dt(hapticLevel.labelKey),
+                iconTint = emerald,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DesktopHapticLevel.values().forEach { level ->
@@ -351,12 +502,21 @@ fun SettingsPage(
                 }
             }
         }
+        }
 
-        SettingsGroup(strings.dt("playback_section")) {
+        val showPlaybackSection = showSection(DesktopSettingsCategory.PLAYBACK) && matches(
+            strings.dt("playback_section"), strings.dt("crossfade"), strings.dt("playback_speed"),
+            strings.get("performance_mode"), strings.get("shake_to_shuffle"), strings.dt("output_device"),
+            strings.dt("replay_gain"), strings.get("equalizer"), strings.dt("volume"),
+            strings.get("sleep_timer"), strings.get("keep_screen_on"),
+        )
+        if (showPlaybackSection) {
+        SettingsGroup(strings.dt("playback_section"), icon = Icons.Rounded.PlayCircle, accentColor = cyan) {
             SettingsRow(
-                icon = Icons.Rounded.GraphicEq,
+                icon = Icons.Rounded.SwapHoriz,
                 title = strings.dt("crossfade"),
                 subtitle = strings.dt("crossfade_desc"),
+                iconTint = cobalt,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(0f, 2f, 4f, 6f).forEach { seconds ->
@@ -375,9 +535,10 @@ fun SettingsPage(
             }
             SettingsDivider()
             SettingsRow(
-                icon = Icons.Rounded.Speed,
+                icon = Icons.Rounded.FastForward,
                 title = strings.dt("playback_speed"),
                 subtitle = strings.dt("playback_speed_desc"),
+                iconTint = cyan,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { speed ->
@@ -396,9 +557,10 @@ fun SettingsPage(
             }
             SettingsDivider()
             SettingsRow(
-                icon = Icons.Rounded.Speed,
+                icon = Icons.Rounded.Bolt,
                 title = strings.get("performance_mode"),
                 subtitle = strings.dt("performance_mode_desc"),
+                iconTint = amber,
             ) {
                 Switch(checked = performanceMode, onCheckedChange = onPerformanceModeChange)
             }
@@ -407,14 +569,16 @@ fun SettingsPage(
                 icon = Icons.Rounded.Shuffle,
                 title = strings.get("shake_to_shuffle"),
                 subtitle = strings.dt("shake_to_shuffle_desc"),
+                iconTint = emerald,
             ) {
                 Switch(checked = shakeToShuffle, onCheckedChange = onShakeToShuffleChange)
             }
             SettingsDivider()
             SettingsRow(
-                icon = Icons.Rounded.VolumeUp,
+                icon = Icons.Rounded.Headphones,
                 title = strings.dt("output_device"),
                 subtitle = strings.dt("output_device_desc"),
+                iconTint = cobalt,
             ) {
                 var open by remember { mutableStateOf(false) }
                 val selectedName = audioDevices.firstOrNull { it.id == outputDeviceId }?.name
@@ -443,17 +607,19 @@ fun SettingsPage(
             }
             SettingsDivider()
             SettingsRow(
-                icon = Icons.Rounded.VolumeUp,
+                icon = Icons.AutoMirrored.Rounded.VolumeUp,
                 title = strings.dt("replay_gain"),
                 subtitle = strings.dt("replay_gain_desc"),
+                iconTint = teal,
             ) {
                 Switch(checked = replayGain, onCheckedChange = onReplayGainChange)
             }
             SettingsDivider()
             SettingsRow(
-                icon = Icons.Rounded.Tune,
+                icon = Icons.Rounded.GraphicEq,
                 title = strings.get("equalizer"),
                 subtitle = strings.getEQPresetDesc(eqPreset),
+                iconTint = violet,
             ) {
                 Text(
                     text = strings.getEQPresetLabel(eqPreset),
@@ -474,9 +640,10 @@ fun SettingsPage(
             if (eqPreset == EQPreset.CUSTOM) {
                 SettingsDivider()
                 SettingsRow(
-                    icon = Icons.Rounded.Tune,
+                    icon = Icons.Rounded.LinearScale,
                     title = strings.get("eq_band_low"),
                     subtitle = "${if (customEqLow > 0f) "+" else ""}${customEqLow.toInt()} dB",
+                    iconTint = magenta,
                 ) {
                     Slider(
                         value = customEqLow,
@@ -490,6 +657,7 @@ fun SettingsPage(
                     icon = Icons.Rounded.Tune,
                     title = strings.get("eq_band_mid"),
                     subtitle = "${if (customEqMid > 0f) "+" else ""}${customEqMid.toInt()} dB",
+                    iconTint = violet,
                 ) {
                     Slider(
                         value = customEqMid,
@@ -500,9 +668,10 @@ fun SettingsPage(
                 }
                 SettingsDivider()
                 SettingsRow(
-                    icon = Icons.Rounded.Tune,
+                    icon = Icons.Rounded.Equalizer,
                     title = strings.get("eq_band_high"),
                     subtitle = "${if (customEqHigh > 0f) "+" else ""}${customEqHigh.toInt()} dB",
+                    iconTint = cyan,
                 ) {
                     Slider(
                         value = customEqHigh,
@@ -514,9 +683,10 @@ fun SettingsPage(
             }
             SettingsDivider()
             SettingsRow(
-                icon = Icons.Rounded.Tune,
+                icon = Icons.AutoMirrored.Rounded.VolumeUp,
                 title = strings.dt("volume"),
                 subtitle = "${(volume * 100).toInt()}%",
+                iconTint = emerald,
             ) {
                 Slider(
                     value = volume,
@@ -530,6 +700,7 @@ fun SettingsPage(
                 title = strings.get("sleep_timer"),
                 subtitle = sleepRemaining?.let { formatLongTime(it / 1000.0) }
                     ?: if (sleepMinutes == 0) strings.dt("sleep_timer_off") else "$sleepMinutes ${strings.dt("min_short")}",
+                iconTint = amber,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(0, 15, 30, 60, 90).forEach { minutes ->
@@ -543,28 +714,36 @@ fun SettingsPage(
             }
             SettingsDivider()
             SettingsRow(
-                icon = Icons.Rounded.ScreenLockLandscape,
+                icon = Icons.Rounded.BrightnessHigh,
                 title = strings.get("keep_screen_on"),
                 subtitle = strings.dt("keep_screen_on_desc"),
+                iconTint = amber,
             ) {
                 Switch(checked = keepScreenOn, onCheckedChange = onKeepScreenOnChange)
             }
         }
+        }
 
-        SettingsGroup(strings.get("connect_title")) {
+        val showConnectSection = showSection(DesktopSettingsCategory.CONNECT_BACKUP) && matches(
+            strings.get("connect_title"), strings.get("connect_enable"), strings.get("connect_desc"),
+        )
+        if (showConnectSection) {
+        SettingsGroup(strings.get("connect_title"), icon = Icons.Rounded.Devices, accentColor = cobalt) {
             SettingsRow(
-                icon = Icons.Rounded.Tune,
+                icon = Icons.Rounded.Devices,
                 title = strings.get("connect_enable"),
                 subtitle = strings.get("connect_desc"),
+                iconTint = cobalt,
             ) {
                 Switch(checked = connectEnabled, onCheckedChange = onConnectEnabledChange)
             }
             if (connectEnabled) {
                 SettingsDivider()
                 SettingsRow(
-                    icon = Icons.Rounded.Refresh,
+                    icon = Icons.Rounded.Key,
                     title = "${strings.get("connect_address")}: $connectAddress:$connectPort",
                     subtitle = "${strings.get("connect_pin")}: $connectPin",
+                    iconTint = cyan,
                 ) {
                     Chip(
                         text = strings.get("refresh"),
@@ -574,46 +753,62 @@ fun SettingsPage(
                 }
             }
         }
+        }
 
-        SettingsGroup(strings.get("backup_section")) {
+        val showBackupSection = showSection(DesktopSettingsCategory.CONNECT_BACKUP) && matches(
+            strings.get("backup_section"), strings.get("backup_export"), strings.get("backup_import"),
+        )
+        if (showBackupSection) {
+        SettingsGroup(strings.get("backup_section"), icon = Icons.Rounded.CloudUpload, accentColor = teal) {
             SettingsRow(
-                icon = Icons.Rounded.FolderOpen,
+                icon = Icons.Rounded.CloudUpload,
                 title = strings.get("backup_export"),
                 subtitle = strings.get("backup_export_desc"),
+                iconTint = teal,
             ) {
                 Chip(text = strings.get("backup_export"), selected = false, onClick = onExportBackup)
             }
             SettingsDivider()
             SettingsRow(
-                icon = Icons.Rounded.Refresh,
+                icon = Icons.Rounded.Restore,
                 title = strings.get("backup_import"),
                 subtitle = strings.get("backup_import_desc"),
+                iconTint = cobalt,
             ) {
                 Chip(text = strings.get("backup_import"), selected = false, onClick = onImportBackup)
             }
         }
+        }
 
-        SettingsGroup(strings.get("library")) {
+        val showLibrarySection = showSection(DesktopSettingsCategory.LIBRARY) && matches(
+            strings.get("library"), strings.get("folders"), strings.dt("refresh_library"),
+            strings.dt("download_covers"), strings.dt("min_duration"), strings.get("songs"),
+        )
+        if (showLibrarySection) {
+        SettingsGroup(strings.get("library"), icon = Icons.Rounded.LibraryMusic, accentColor = amber) {
             SettingsRow(
                 icon = Icons.Rounded.FolderOpen,
                 title = strings.get("folders"),
                 subtitle = folder?.absolutePath ?: strings.dt("no_folder"),
+                iconTint = amber,
             ) {
                 Chip(text = strings.get("folders"), selected = false, onClick = onChooseFolder)
             }
             SettingsDivider()
             SettingsRow(
-                icon = Icons.Rounded.Refresh,
+                icon = Icons.Rounded.Sync,
                 title = strings.dt("refresh_library"),
                 subtitle = strings.dt("refresh_library_desc"),
+                iconTint = emerald,
             ) {
                 Chip(text = strings.get("refresh"), selected = false, onClick = onRefresh)
             }
             SettingsDivider()
             SettingsRow(
-                icon = Icons.Rounded.Download,
+                icon = Icons.Rounded.CloudDownload,
                 title = strings.dt("download_covers"),
                 subtitle = strings.dt("download_covers_desc"),
+                iconTint = cyan,
             ) {
                 Switch(checked = downloadCovers, onCheckedChange = onDownloadCoversChange)
             }
@@ -626,6 +821,7 @@ fun SettingsPage(
                 } else {
                     strings.dt("min_duration_value").format(minDurationSeconds / 60)
                 },
+                iconTint = amber,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(0, 30, 60, 120, 300).forEach { seconds ->
@@ -644,17 +840,24 @@ fun SettingsPage(
             }
             SettingsDivider()
             SettingsRow(
-                icon = Icons.Rounded.FolderOpen,
+                icon = Icons.Rounded.LibraryMusic,
                 title = strings.get("songs"),
                 subtitle = "$trackCount ${strings.dt("tracks")} · ${formatLongTime(totalSeconds)}",
+                iconTint = violet,
             ) {}
         }
+        }
 
-        SettingsGroup(strings.get("language")) {
+        val showLanguageSection = showSection(DesktopSettingsCategory.LANGUAGE) && matches(
+            strings.get("language"), language.label,
+        )
+        if (showLanguageSection) {
+        SettingsGroup(strings.get("language"), icon = Icons.Rounded.Translate, accentColor = magenta) {
             SettingsRow(
-                icon = Icons.Rounded.Language,
+                icon = Icons.Rounded.Translate,
                 title = strings.get("language"),
                 subtitle = language.label,
+                iconTint = magenta,
             ) {}
             Spacer(Modifier.height(4.dp))
             AppLanguage.values().toList().chunked(4).forEach { row ->
@@ -672,18 +875,25 @@ fun SettingsPage(
                 }
             }
         }
+        }
 
         var showTermsDialog by remember { mutableStateOf(false) }
 
-        SettingsGroup(strings.get("about")) {
+        val showAboutSection = showSection(DesktopSettingsCategory.ABOUT) && matches(
+            strings.get("about"), "neuro", strings.get("update_check"),
+            strings.dt("supported_formats"), strings.get("user_agreement"),
+        )
+        if (showAboutSection) {
+        SettingsGroup(strings.get("about"), icon = Icons.Rounded.Info, accentColor = teal) {
             SettingsRow(
                 icon = Icons.Rounded.Info,
                 title = "Neuro ${DesktopUpdateChecker.VERSION_NAME}",
                 subtitle = "BlackStack Labs · ${strings.dt("desktop_build")}",
+                iconTint = cobalt,
             ) {}
             SettingsDivider()
             SettingsRow(
-                icon = Icons.Rounded.Refresh,
+                icon = Icons.Rounded.SystemUpdate,
                 title = strings.get("update_check"),
                 subtitle = when (val state = updateState) {
                     UpdateUiState.Idle, UpdateUiState.Checking -> strings.get("update_check_desc")
@@ -695,6 +905,7 @@ fun SettingsPage(
                         "${strings.get("update_downloading")} ${(state.progress * 100).toInt()}%"
                     is UpdateUiState.ReadyToInstall -> strings.get("update_ready")
                 },
+                iconTint = emerald,
             ) {
                 when (val state = updateState) {
                     is UpdateUiState.Available -> Chip(
@@ -731,25 +942,43 @@ fun SettingsPage(
                     text = pending.changelog,
                     fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 48.dp, end = 8.dp, top = 2.dp, bottom = 12.dp),
+                    modifier = Modifier.padding(start = 52.dp, end = 8.dp, top = 2.dp, bottom = 12.dp),
                 )
             }
             SettingsDivider()
             SettingsRow(
-                icon = Icons.Rounded.Info,
+                icon = Icons.Rounded.AudioFile,
                 title = strings.dt("supported_formats"),
                 subtitle = "MP3, WAV, OGG, AIFF, AU",
+                iconTint = violet,
             ) {}
             SettingsDivider()
             SettingsRow(
                 icon = Icons.Rounded.Description,
                 title = strings.get("user_agreement"),
                 subtitle = "Neuro · BlackStack Labs",
+                iconTint = teal,
             ) {
                 Chip(
                     text = strings.get("user_agreement"),
                     selected = false,
                     onClick = { showTermsDialog = true },
+                )
+            }
+        }
+        }
+
+        if (!showAppearanceSection && !showPlaybackSection && !showConnectSection &&
+            !showBackupSection && !showLibrarySection && !showLanguageSection && !showAboutSection
+        ) {
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = strings.get("settings_no_results"),
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -801,19 +1030,33 @@ fun SettingsPage(
 }
 
 @Composable
-private fun SettingsGroup(title: String, content: @Composable () -> Unit) {
+private fun SettingsGroup(
+    title: String,
+    icon: ImageVector? = null,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
+    content: @Composable () -> Unit,
+) {
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-        Text(
-            text = title,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
+        Row(
             modifier = Modifier.padding(start = 6.dp, bottom = 8.dp),
-        )
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(
+                text = title,
+                color = accentColor,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.30f)),
         ) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                 content()
@@ -827,6 +1070,7 @@ private fun SettingsRow(
     icon: ImageVector,
     title: String,
     subtitle: String? = null,
+    iconTint: Color = MaterialTheme.colorScheme.primary,
     trailing: @Composable () -> Unit,
 ) {
     Row(
@@ -835,15 +1079,17 @@ private fun SettingsRow(
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f), CircleShape),
+                .size(38.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(iconTint.copy(alpha = 0.20f))
+                .border(1.dp, iconTint.copy(alpha = 0.44f), RoundedCornerShape(11.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
+            Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(19.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
+            Text(title, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
@@ -862,7 +1108,7 @@ private fun SettingsDivider() {
     Box(
         Modifier
             .fillMaxWidth()
-            .padding(start = 48.dp)
+            .padding(start = 50.dp)
             .height(1.dp)
             .background(Color.White.copy(alpha = GlassAlphaLow))
     )

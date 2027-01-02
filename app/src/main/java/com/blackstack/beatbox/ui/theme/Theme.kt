@@ -57,14 +57,13 @@ fun BeatBoxTheme(
     // yeniden compose eder; zayıf cihazda şarkı değişiminde belirgin takılma
     // yapar. Performans modunda doğrudan yeni şema uygulanır.
     val performanceMode = rememberPerformanceMode()
+    val preserveGrayscale = config.paletteStyle == ThemePaletteStyle.MONOCHROME ||
+        config.paletteStyle == ThemePaletteStyle.NEUTRAL
     val baseScheme = remember(config, artworkSeedColor, darkTheme, context) {
         buildBeatBoxColorScheme(config, artworkSeedColor, darkTheme, context)
     }
-    val colorScheme = remember(baseScheme, pureBlack) {
-        val base = if (pureBlack) baseScheme.pureBlack() else baseScheme
-        // Tüm ekranlarda metin ve zemin ayrımı güçlendirilir; vurgu renkleri
-        // soluk pastel tonlardan canlı tonlara çekilir.
-        base.withHigherContrast().withVividAccents()
+    val colorScheme = remember(baseScheme, pureBlack, preserveGrayscale) {
+        baseScheme.withBeatBoxPolish(pureBlack = pureBlack, preserveGrayscale = preserveGrayscale)
     }
     val animatedScheme = animateColorScheme(
         colorScheme = colorScheme,
@@ -134,7 +133,7 @@ fun generateColorScheme(
     // HCT şema üretimi ucuz değildir; ayarlar ekranındaki palet önizlemeleri ve
     // aynı tohumun tekrar kullanımı için sonuçlar kısa süreliğine saklanır.
     val cacheKey = "$seed|$darkTheme|${paletteStyle.name}|$contrastLevel"
-    schemeCache.get(cacheKey)?.let { return it }
+    synchronized(schemeCache) { schemeCache[cacheKey] }?.let { return it }
     val hct = Hct.fromInt(seed)
     val scheme: DynamicScheme = when (paletteStyle) {
         ThemePaletteStyle.TONAL_SPOT -> SchemeTonalSpot(hct, darkTheme, contrastLevel)
@@ -146,13 +145,27 @@ fun generateColorScheme(
         ThemePaletteStyle.NEUTRAL -> SchemeNeutral(hct, darkTheme, contrastLevel)
         ThemePaletteStyle.CONTENT -> SchemeContent(hct, darkTheme, contrastLevel)
     }
-    return scheme.toColorScheme().also { schemeCache.put(cacheKey, it) }
+    return scheme.toColorScheme().also { created ->
+        synchronized(schemeCache) { schemeCache[cacheKey] = created }
+    }
 }
 
-private val schemeCache = object : android.util.LruCache<String, ColorScheme>(16) {}
+private val schemeCache = object : LinkedHashMap<String, ColorScheme>(24, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ColorScheme>?): Boolean =
+        size > 16
+}
 
 /** Üretilen şemalarda kullanılan taban kontrast. 0 varsayılan, 1 en yüksek. */
-private const val BaseContrastLevel = 0.4
+private const val BaseContrastLevel = 0.55
+
+/** Tüm Neuro yüzey ve vurgu cilasını tek adımda uygular. */
+fun ColorScheme.withBeatBoxPolish(
+    pureBlack: Boolean = false,
+    preserveGrayscale: Boolean = false,
+): ColorScheme {
+    val styled = withHigherContrast().withVividAccents(preserveGrayscale = preserveGrayscale)
+    return if (pureBlack) styled.pureBlack() else styled
+}
 
 /** [this] rengi [other] rengine [fraction] oranında yaklaştırır. */
 private fun Color.blendWith(other: Color, fraction: Float): Color {
@@ -166,82 +179,152 @@ private fun Color.blendWith(other: Color, fraction: Float): Color {
 }
 
 /**
- * Arayüz genelinde kontrastı artırır.
+ * Arayüz genelinde kontrastı ve yüzey derinliğini güçlendirir.
  *
- * Zeminler koyulaşır (açık temada açar), metin ve çizgiler hedef renge
- * yaklaşır, kartlar zeminden ayrışır. Böylece her ekranda yazı daha okunur
- * olur; tek tek bileşenleri değiştirmek gerekmez.
+ * Koyu temada puslu gri yüzeyler derin obsidyene çekilir, kartlar net sınırlarla
+ * ayrışır ve metinler yüksek okunurluğa çıkar. Açık temada ise tuval temizlenip
+ * mürekkep koyulaştırılır.
  */
 fun ColorScheme.withHigherContrast(): ColorScheme {
     val dark = surface.luminance() < 0.5f
-    val ground = if (dark) Color.Black else Color.White
-    val ink = if (dark) Color.White else Color.Black
-    val panel = if (dark) Color.White else Color.Black
+    val ground = if (dark) Color(0xFF04060D) else Color(0xFFFAFBFD)
+    val ink = if (dark) Color(0xFFF6F8FF) else Color(0xFF0B0E17)
+    val panel = if (dark) Color(0xFFE6ECFF) else Color(0xFF101522)
 
-    fun darker(color: Color, amount: Float) = color.blendWith(ground, amount)
-    fun stronger(color: Color, amount: Float) = color.blendWith(ink, amount)
+    fun towardGround(color: Color, amount: Float) = color.blendWith(ground, amount)
+    fun towardInk(color: Color, amount: Float) = color.blendWith(ink, amount)
     fun lifted(color: Color, amount: Float) = color.blendWith(panel, amount)
 
-    return copy(
-        background = darker(background, 0.18f),
-        surface = darker(surface, 0.18f),
-        surfaceDim = darker(surfaceDim, 0.20f),
-        surfaceContainerLowest = darker(surfaceContainerLowest, 0.22f),
-        surfaceContainerLow = darker(surfaceContainerLow, 0.14f),
-        surfaceContainer = darker(surfaceContainer, 0.10f),
-        // Kartlar zeminden ayrışsın diye hafifçe yukarı çekilir.
-        surfaceContainerHigh = lifted(surfaceContainerHigh, 0.05f),
-        surfaceContainerHighest = lifted(surfaceContainerHighest, 0.08f),
-        surfaceVariant = lifted(surfaceVariant, 0.06f),
-        // Metin ve çizgiler daha güçlü.
-        onBackground = stronger(onBackground, 0.45f),
-        onSurface = stronger(onSurface, 0.45f),
-        onSurfaceVariant = stronger(onSurfaceVariant, 0.40f),
-        outline = stronger(outline, 0.40f),
-        outlineVariant = stronger(outlineVariant, 0.30f),
-    )
+    return if (dark) {
+        copy(
+            background = towardGround(background, 0.56f),
+            surface = towardGround(surface, 0.50f),
+            surfaceDim = towardGround(surfaceDim, 0.62f),
+            surfaceContainerLowest = towardGround(surfaceContainerLowest, 0.65f),
+            surfaceContainerLow = towardGround(surfaceContainerLow, 0.40f),
+            surfaceContainer = towardGround(surfaceContainer, 0.24f),
+            surfaceContainerHigh = lifted(towardGround(surfaceContainerHigh, 0.12f), 0.08f),
+            surfaceContainerHighest = lifted(towardGround(surfaceContainerHighest, 0.06f), 0.13f),
+            surfaceVariant = lifted(towardGround(surfaceVariant, 0.14f), 0.09f),
+            onBackground = towardInk(onBackground, 0.80f),
+            onSurface = towardInk(onSurface, 0.80f),
+            onSurfaceVariant = towardInk(onSurfaceVariant, 0.52f),
+            outline = towardInk(outline, 0.48f),
+            outlineVariant = towardInk(outlineVariant, 0.36f),
+        )
+    } else {
+        copy(
+            background = towardGround(background, 0.42f),
+            surface = towardGround(surface, 0.45f),
+            surfaceDim = towardGround(surfaceDim, 0.25f),
+            surfaceContainerLowest = Color.White,
+            surfaceContainerLow = towardGround(surfaceContainerLow, 0.30f),
+            surfaceContainer = towardGround(surfaceContainer, 0.18f),
+            surfaceContainerHigh = lifted(surfaceContainerHigh, 0.04f),
+            surfaceContainerHighest = lifted(surfaceContainerHighest, 0.07f),
+            surfaceVariant = lifted(surfaceVariant, 0.05f),
+            onBackground = towardInk(onBackground, 0.72f),
+            onSurface = towardInk(onSurface, 0.72f),
+            onSurfaceVariant = towardInk(onSurfaceVariant, 0.48f),
+            outline = towardInk(outline, 0.46f),
+            outlineVariant = towardInk(outlineVariant, 0.36f),
+        )
+    }
 }
 
-/** Vurgu renklerinin doygunluk çarpanı; koyu zeminde daha fazla açılır. */
-private const val AccentChromaBoostDark = 1.6f
-private const val AccentChromaBoostLight = 1.4f
+/** Vurgu renklerinin doygunluk çarpanı; koyu zeminde daha güçlü açılır. */
+private const val AccentChromaBoostDark = 2.15f
+private const val AccentChromaBoostLight = 1.80f
 
 /** HCT renk uzayındaki en yüksek doygunluk sınırı. */
-private const val MaxHctChroma = 130.0
+private const val MaxHctChroma = 142.0
 
 /**
- * Vurgu renklerinin doygunluğunu artırır.
+ * Vurgu renklerini soluk pastel tonlardan canlı ve yüksek kontrastlı tonlara taşır.
  *
- * Material şeması koyu temada soluk pastel tonlar üretir. Burada yalnızca
- * doygunluk (chroma) yükseltilir; açıklık (tone) korunur, böylece metin
- * okunabilirliği bozulmaz. Renkler daha canlı ve daha "neon" görünür.
+ * Tek renk / nötr paletlerde (`preserveGrayscale = true`) renk doygunluğu zorlanmaz;
+ * tüm diğer stillerde taban chroma garanti edilir ve ön plan metinleri okunaklı
+ * kontrasta sabitlenir.
  */
-fun ColorScheme.withVividAccents(): ColorScheme {
+fun ColorScheme.withVividAccents(preserveGrayscale: Boolean = false): ColorScheme {
+    if (preserveGrayscale) return this
     val dark = surface.luminance() < 0.5f
     val factor = if (dark) AccentChromaBoostDark else AccentChromaBoostLight
 
-    fun vivid(color: Color) = color.withBoostedChroma(factor)
+    fun vivid(
+        color: Color,
+        minChroma: Double,
+        minTone: Double,
+        maxTone: Double,
+    ) = color.withBoostedChroma(
+        factor = factor,
+        minChroma = minChroma,
+        minTone = minTone,
+        maxTone = maxTone,
+        dark = dark,
+    )
+
+    val newPrimary = vivid(primary, if (dark) 68.0 else 64.0, if (dark) 62.0 else 36.0, if (dark) 84.0 else 48.0)
+    val newSecondary = vivid(secondary, if (dark) 56.0 else 48.0, if (dark) 60.0 else 34.0, if (dark) 82.0 else 46.0)
+    val newTertiary = vivid(tertiary, if (dark) 64.0 else 52.0, if (dark) 62.0 else 36.0, if (dark) 84.0 else 48.0)
+    val newPrimaryContainer = vivid(primaryContainer, if (dark) 54.0 else 42.0, if (dark) 26.0 else 86.0, if (dark) 36.0 else 93.0)
+    val newSecondaryContainer = vivid(secondaryContainer, if (dark) 44.0 else 36.0, if (dark) 24.0 else 86.0, if (dark) 34.0 else 93.0)
+    val newTertiaryContainer = vivid(tertiaryContainer, if (dark) 48.0 else 38.0, if (dark) 26.0 else 86.0, if (dark) 36.0 else 93.0)
+    val newError = vivid(error, if (dark) 72.0 else 64.0, if (dark) 60.0 else 38.0, if (dark) 76.0 else 48.0)
+    val newErrorContainer = vivid(errorContainer, if (dark) 52.0 else 42.0, if (dark) 24.0 else 86.0, if (dark) 34.0 else 93.0)
 
     return copy(
-        primary = vivid(primary),
-        primaryContainer = vivid(primaryContainer),
-        inversePrimary = vivid(inversePrimary),
-        secondary = vivid(secondary),
-        secondaryContainer = vivid(secondaryContainer),
-        tertiary = vivid(tertiary),
-        tertiaryContainer = vivid(tertiaryContainer),
-        error = vivid(error),
-        errorContainer = vivid(errorContainer),
+        primary = newPrimary,
+        onPrimary = contrastingInk(newPrimary),
+        primaryContainer = newPrimaryContainer,
+        onPrimaryContainer = contrastingInk(newPrimaryContainer),
+        inversePrimary = vivid(inversePrimary, 64.0, if (dark) 40.0 else 76.0, if (dark) 52.0 else 86.0),
+        secondary = newSecondary,
+        onSecondary = contrastingInk(newSecondary),
+        secondaryContainer = newSecondaryContainer,
+        onSecondaryContainer = contrastingInk(newSecondaryContainer),
+        tertiary = newTertiary,
+        onTertiary = contrastingInk(newTertiary),
+        tertiaryContainer = newTertiaryContainer,
+        onTertiaryContainer = contrastingInk(newTertiaryContainer),
+        error = newError,
+        onError = contrastingInk(newError),
+        errorContainer = newErrorContainer,
+        onErrorContainer = contrastingInk(newErrorContainer),
     )
 }
 
-/** Renk doygunluğunu [factor] katına çıkarır; açıklık aynı kalır. */
-private fun Color.withBoostedChroma(factor: Float): Color {
+private fun contrastingInk(background: Color): Color =
+    if (background.luminance() > 0.22f) Color(0xFF060913) else Color(0xFFF8FAFF)
+
+/**
+ * Renk doygunluğunu yükseltir ve sRGB gamutu yüksek tonlarda doygunluğu
+ * kısıyorsa (ör. mor/pembe/kırmızı) koyu temada tonu canlı aralığa çeker.
+ */
+private fun Color.withBoostedChroma(
+    factor: Float,
+    minChroma: Double,
+    minTone: Double,
+    maxTone: Double,
+    dark: Boolean,
+): Color {
     if (alpha < 1f) return this
     return runCatching {
         val hct = Hct.fromInt(toArgb())
-        val chroma = (hct.chroma * factor).coerceAtMost(MaxHctChroma)
-        Color(Hct.from(hct.hue, chroma, hct.tone).toInt())
+        val desiredChroma = (hct.chroma * factor).coerceAtLeast(minChroma).coerceAtMost(MaxHctChroma)
+        val clampedTone = hct.tone.coerceIn(minTone, maxTone)
+        var best = Hct.from(hct.hue, desiredChroma, clampedTone)
+        if (dark && minTone >= 58.0 && best.chroma < desiredChroma * 0.78) {
+            for (candidateTone in listOf(70.0, 64.0, 58.0)) {
+                if (candidateTone >= clampedTone) continue
+                val candidate = Hct.from(hct.hue, desiredChroma, candidateTone)
+                if (candidate.chroma > best.chroma) {
+                    best = candidate
+                }
+                if (best.chroma >= desiredChroma * 0.90) break
+            }
+        }
+        Color(best.toInt())
     }.getOrDefault(this)
 }
 

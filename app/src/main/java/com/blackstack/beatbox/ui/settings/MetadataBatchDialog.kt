@@ -63,11 +63,11 @@ fun MetadataBatchDialog(
     LaunchedEffect(songs) {
         scanning = true
         val targets = SongMetadataRepository.findMissingTargets(songs)
-        totalCount = targets.size.coerceAtMost(40)
+        totalCount = targets.size.coerceAtMost(100)
         val found = SongMetadataRepository.scanCandidates(
             context = context,
             songs = songs,
-            maxItems = 40,
+            maxItems = 100,
             onProgress = { done, total ->
                 doneCount = done
                 totalCount = total
@@ -139,6 +139,9 @@ fun MetadataBatchDialog(
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                         val details = buildList {
+                                            if (item.fillsTitle) {
+                                                add("${item.audio.title} → ${item.candidate.title}")
+                                            }
                                             if (item.fillsArtist) {
                                                 add("${item.audio.artist} → ${item.candidate.artist}")
                                             }

@@ -3,7 +3,10 @@ package com.blackstack.beatbox.metadata
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -21,19 +24,21 @@ import java.util.concurrent.TimeUnit
 /**
  * Çevrim içi Canvas ve hareketli albüm kapağı video URL'lerini çözümler.
  *
- * Sırasıyla:
- * 1. Yerel ses dosyasında gömülü Spotify parça bağlantısı varsa herkese açık Canvas indeksleri
- *    (`spicylyrics`, `auramusic` — yalnızca `*.scdn.co` HTTPS bağlantıları).
- * 2. Apple Music herkese açık katalog + `amp-api` hareketli albüm kapağı HLS akışı
- *    (`motionTallVideo3x4` / `motionDetailTall`, yedeği `motionSquareVideo1x1`).
+ * Metrolist mantığına paralel çalışır:
+ * 1. Yerel ses dosyasında gömülü Spotify Track ID varsa doğrudan Canvas indekslerini sorar.
+ * 2. Spotify anonim Pathfinder araması (8 aday sürüme kadar) ve Apple Music katalog/AMP
+ *    hareketli kapak aramasını **eşzamanlı** çalıştırır.
+ * 3. Geçici ağ/token hatalarını (`hadTransientError = true`) olumsuz önbelleğe yazılmaz.
  */
 object SongCanvasProvider {
 
     private const val TAG = "SongCanvasProvider"
+    // Metrolist masaüstü UA'sı: Pathfinder ve Apple browse/JS uçlarında tutarlı yanıt verir.
     private const val USER_AGENT =
-        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
-    private const val MAX_JS_BUNDLE_BYTES = 14 * 1024 * 1024
-    private const val MAX_TEXT_BYTES = 2 * 1024 * 1024
+        "Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0"
+    private const val MAX_HTML_BYTES = 6 * 1024 * 1024
+    private const val MAX_JS_BUNDLE_BYTES = 18 * 1024 * 1024
+    private const val MAX_JSON_BYTES = 4 * 1024 * 1024
     private const val SPOTIFY_APP_VERSION = "1.2.96.390.gd46a85db"
     private const val SPOTIFY_WEB_CLIENT_ID = "d8a5ed958d274c2e8ee717e6a4b0971d"
     private const val SPOTIFY_SEARCH_HASH = "12d940b3f7381506a82ff5382eb59b0ed65118656e6bcdfbe4cebc528f75d29d"
@@ -41,7 +46,7 @@ object SongCanvasProvider {
 
     private val httpClient = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(12, TimeUnit.SECONDS)
         .build()
 
     private val tokenMutex = Mutex()
@@ -61,6 +66,15 @@ object SongCanvasProvider {
         val source: CanvasSourceKind,
     )
 
+    data class OnlineCanvasLookupResult(
+        val match: OnlineCanvasMatch? = null,
+        val hadTransientError: Boolean = false,
+    )
+
+    private class ErrorTracker {
+        @Volatile var any = false
+    }
+
     suspend fun resolveOnlineCanvas(
         context: Context,
         title: String,
@@ -68,42 +82,73 @@ object SongCanvasProvider {
         album: String?,
         durationMs: Long,
         audioUri: Uri,
-    ): OnlineCanvasMatch? = withContext(Dispatchers.IO) {
-        // 1. Varsa ses dosyasının üstbilgisinden gömülü Spotify Track ID kontrolü.
+    ): OnlineCanvasLookupResult = withContext(Dispatchers.IO) {
+        val errors = ErrorTracker()
+        val effectiveAlbum = album?.takeUnless(CanvasCore::isGenericLocalAlbum)
+
+        // 1. Varsa ses dosyasına gömülü Spotify Track ID kontrolü.
         val embeddedSpotifyId = readEmbeddedSpotifyTrackId(context, audioUri)
         if (!embeddedSpotifyId.isNullOrBlank()) {
-            val spotifyCanvas = fetchSpotifyCommunityCanvas(embeddedSpotifyId)
+            val spotifyCanvas = fetchSpotifyCommunityCanvas(embeddedSpotifyId, errors)
             if (spotifyCanvas != null) {
-                return@withContext OnlineCanvasMatch(
-                    url = spotifyCanvas,
-                    isTall = true,
-                    source = CanvasSourceKind.SPOTIFY_CANVAS,
+                return@withContext OnlineCanvasLookupResult(
+                    match = OnlineCanvasMatch(
+                        url = spotifyCanvas,
+                        isTall = true,
+                        source = CanvasSourceKind.SPOTIFY_CANVAS,
+                    ),
+                    hadTransientError = false,
                 )
             }
         }
 
-        // 2. Başlık + sanatçıyla anonim Spotify parça araması ve Canvas indeksleri.
-        val searchedSpotify = searchSpotifyAndFetchCanvas(
-            title = title,
-            artist = artist,
-            album = album,
-            durationMs = durationMs,
-            skipTrackId = embeddedSpotifyId,
-        )
-        if (searchedSpotify != null) {
-            return@withContext searchedSpotify
+        // 2. Spotify Canvas + Apple Music hareketli kapak aramasını paralel çalıştır.
+        val (spotifyMatch, appleMatch) = coroutineScope {
+            val spDeferred = async {
+                runCatching {
+                    searchSpotifyAndFetchCanvas(
+                        title = title,
+                        artist = artist,
+                        album = effectiveAlbum,
+                        durationMs = durationMs,
+                        skipTrackId = embeddedSpotifyId,
+                        errors = errors,
+                    )
+                }.onFailure {
+                    if (it is CancellationException) throw it
+                    errors.any = true
+                    Log.d(TAG, "Spotify Canvas akışı hatası: ${it.message}")
+                }.getOrNull()
+            }
+            val amDeferred = async {
+                runCatching {
+                    fetchAppleMusicMotionCover(
+                        title = title,
+                        artist = artist,
+                        album = effectiveAlbum,
+                        durationMs = durationMs,
+                        errors = errors,
+                    )
+                }.onFailure {
+                    if (it is CancellationException) throw it
+                    errors.any = true
+                    Log.d(TAG, "Apple Music motion cover akışı hatası: ${it.message}")
+                }.getOrNull()
+            }
+            spDeferred.await() to amDeferred.await()
         }
 
-        // 3. Apple Music hareketli kapak (3:4 dikey öncelikli, 1:1 yedek).
-        fetchAppleMusicMotionCover(
-            title = title,
-            artist = artist,
-            album = album,
-            durationMs = durationMs,
+        val chosen = spotifyMatch ?: appleMatch
+        OnlineCanvasLookupResult(
+            match = chosen,
+            hadTransientError = chosen == null && errors.any,
         )
     }
 
-    private suspend fun ensureSpotifySession(forceRefresh: Boolean = false): Pair<String, String>? =
+    private suspend fun ensureSpotifySession(
+        forceRefresh: Boolean = false,
+        errors: ErrorTracker,
+    ): Pair<String, String>? =
         spotifyMutex.withLock {
             val nowMs = System.currentTimeMillis()
             val curAccess = spotifyAccessToken
@@ -133,14 +178,17 @@ object SongCanvasProvider {
                     .header("User-Agent", USER_AGENT)
                     .build()
                 httpClient.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) return@use null
-                    val body = readLimitedString(resp, MAX_TEXT_BYTES) ?: return@use null
+                    if (!resp.isSuccessful) {
+                        errors.any = true
+                        return@use null
+                    }
+                    val body = readLimitedString(resp, MAX_JSON_BYTES) ?: return@use null
                     val obj = JSONObject(body)
                     val tok = obj.optString("accessToken").takeIf { it.isNotBlank() } ?: return@use null
                     val exp = obj.optLong("accessTokenExpirationTimestampMs", nowMs + 1_800_000L)
                     tok to exp
                 }
-            }.getOrNull() ?: return@withLock null
+            }.onFailure { errors.any = true }.getOrNull() ?: return@withLock null
 
             val clientTok = runCatching {
                 val jsSdk = JSONObject().apply {
@@ -166,14 +214,17 @@ object SongCanvasProvider {
                     .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
                     .build()
                 httpClient.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) return@use null
-                    val body = readLimitedString(resp, MAX_TEXT_BYTES) ?: return@use null
+                    if (!resp.isSuccessful) {
+                        errors.any = true
+                        return@use null
+                    }
+                    val body = readLimitedString(resp, MAX_JSON_BYTES) ?: return@use null
                     JSONObject(body)
                         .optJSONObject("granted_token")
                         ?.optString("token")
                         ?.takeIf { it.isNotBlank() }
                 }
-            }.getOrNull() ?: return@withLock null
+            }.onFailure { errors.any = true }.getOrNull() ?: return@withLock null
 
             spotifyAccessToken = tokenResult.first
             spotifyAccessExpMs = tokenResult.second
@@ -188,31 +239,44 @@ object SongCanvasProvider {
         album: String?,
         durationMs: Long,
         skipTrackId: String?,
+        errors: ErrorTracker,
     ): OnlineCanvasMatch? {
-        val query = SongMetadataCoreMatcher.buildCleanQuery(title, artist)
-        if (query.isBlank()) return null
+        val cleanQuery = SongMetadataCoreMatcher.buildCleanQuery(title, artist)
+        val rawFallbackQuery = listOf(title.trim(), artist.takeUnless(SongMetadataCoreMatcher::isUnknownArtist)?.trim().orEmpty())
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
+        val queries = listOf(cleanQuery, rawFallbackQuery).filter { it.isNotBlank() }.distinct()
+        if (queries.isEmpty()) return null
 
-        val session = ensureSpotifySession() ?: return null
-        val firstAttempt = querySpotifyTracks(query, session.first, session.second)
-        val tracks = if (firstAttempt.unauthorized) {
-            val refreshed = ensureSpotifySession(forceRefresh = true) ?: return null
-            querySpotifyTracks(query, refreshed.first, refreshed.second).candidates
-        } else {
-            firstAttempt.candidates
+        val session = ensureSpotifySession(errors = errors) ?: return null
+        val acceptLang = Locale.getDefault().toLanguageTag().ifBlank { "en" }
+
+        val collected = linkedMapOf<String, SpotifyTrackCandidate>()
+        for (query in queries) {
+            val outcome = querySpotifyTracks(query, session.first, session.second, acceptLang, errors)
+            val resolved = if (outcome.unauthorized) {
+                val refreshed = ensureSpotifySession(forceRefresh = true, errors = errors) ?: return null
+                querySpotifyTracks(query, refreshed.first, refreshed.second, acceptLang, errors).candidates
+            } else {
+                outcome.candidates
+            }
+            resolved.forEach { collected.putIfAbsent(it.id, it) }
+            if (collected.size >= 4) break
         }
-        if (tracks.isEmpty()) return null
+        if (collected.isEmpty()) return null
 
+        // İlk 8 eşleşen sürümü dene (Albüm / Single / Deluxe sürümlerin birinde Canvas olabilir).
         val rankedIds = CanvasCore.rankSpotifyTrackIds(
             rawTitle = title,
             rawArtist = artist,
             rawAlbum = album,
             durationMs = durationMs,
-            candidates = tracks,
-            maxCandidates = 3,
+            candidates = collected.values.toList(),
+            maxCandidates = 8,
         )
-        for (trackId in rankedIds.take(2)) {
+        for (trackId in rankedIds) {
             if (trackId == skipTrackId) continue
-            val canvasUrl = fetchSpotifyCommunityCanvas(trackId)
+            val canvasUrl = fetchSpotifyCommunityCanvas(trackId, errors)
             if (canvasUrl != null) {
                 return OnlineCanvasMatch(
                     url = canvasUrl,
@@ -233,6 +297,8 @@ object SongCanvasProvider {
         query: String,
         accessToken: String,
         clientToken: String,
+        acceptLanguage: String,
+        errors: ErrorTracker,
     ): SpotifySearchOutcome {
         return runCatching {
             val variables = JSONObject().apply {
@@ -241,12 +307,12 @@ object SongCanvasProvider {
                 put("offset", 0)
                 put("numberOfTopResults", 10)
                 put("includeArtistHasConcertsField", false)
-                put("includeAudiobooks", false)
+                put("includeAudiobooks", true)
                 put("includeAuthors", false)
-                put("includePreReleases", false)
+                put("includePreReleases", true)
                 put("includeAlbumPreReleases", false)
-                put("includeEpisodeContentRatingsV2", false)
-                put("sectionFilters", JSONArray().put("GENERIC"))
+                put("includeEpisodeContentRatingsV2", true)
+                put("sectionFilters", JSONArray().put("GENERIC").put("VIDEO_CONTENT"))
             }
             val persisted = JSONObject().apply {
                 put("version", 1)
@@ -261,6 +327,7 @@ object SongCanvasProvider {
             val req = Request.Builder()
                 .url("https://api-partner.spotify.com/pathfinder/v2/query")
                 .header("Accept", "application/json")
+                .header("Accept-Language", acceptLanguage)
                 .header("Origin", "https://open.spotify.com")
                 .header("Referer", "https://open.spotify.com/")
                 .header("app-platform", "WebPlayer")
@@ -273,8 +340,12 @@ object SongCanvasProvider {
 
             httpClient.newCall(req).execute().use { resp ->
                 if (resp.code == 401 || resp.code == 403) return@use SpotifySearchOutcome(unauthorized = true)
+                if (resp.code == 429 || resp.code >= 500) {
+                    errors.any = true
+                    return@use SpotifySearchOutcome()
+                }
                 if (!resp.isSuccessful) return@use SpotifySearchOutcome()
-                val text = readLimitedString(resp, MAX_TEXT_BYTES) ?: return@use SpotifySearchOutcome()
+                val text = readLimitedString(resp, MAX_JSON_BYTES) ?: return@use SpotifySearchOutcome()
                 val items = JSONObject(text)
                     .optJSONObject("data")
                     ?.optJSONObject("searchV2")
@@ -321,6 +392,7 @@ object SongCanvasProvider {
                 SpotifySearchOutcome(candidates = list)
             }
         }.onFailure {
+            errors.any = true
             Log.d(TAG, "Spotify arama hatası: ${it.message}")
         }.getOrDefault(SpotifySearchOutcome())
     }
@@ -335,15 +407,17 @@ object SongCanvasProvider {
         }
     }.getOrNull()
 
-    private fun fetchSpotifyCommunityCanvas(trackId: String): String? {
+    private fun fetchSpotifyCommunityCanvas(trackId: String, errors: ErrorTracker): String? {
         runCatching {
             val req = Request.Builder()
                 .url("https://regional.canvasstore.slnode.spicylyrics.org/provider/canvaslist/$trackId")
                 .header("User-Agent", USER_AGENT)
                 .build()
             httpClient.newCall(req).execute().use { resp ->
-                if (resp.isSuccessful) {
-                    val body = resp.body?.string().orEmpty()
+                if (resp.code == 429 || resp.code >= 500) {
+                    errors.any = true
+                } else if (resp.isSuccessful) {
+                    val body = readLimitedString(resp, 128 * 1024).orEmpty()
                     val url = JSONObject(body)
                         .optJSONObject("data")
                         ?.optJSONObject(trackId)
@@ -352,7 +426,7 @@ object SongCanvasProvider {
                     if (url != null) return url
                 }
             }
-        }
+        }.onFailure { errors.any = true }
 
         return runCatching {
             val req = Request.Builder()
@@ -360,13 +434,18 @@ object SongCanvasProvider {
                 .header("User-Agent", USER_AGENT)
                 .build()
             httpClient.newCall(req).execute().use { resp ->
+                if (resp.code == 429 || resp.code >= 500) {
+                    errors.any = true
+                    return@use null
+                }
                 if (!resp.isSuccessful) return@use null
-                val body = resp.body?.string().orEmpty()
-                JSONObject(body)
-                    .optString("canvasUrl")
-                    .takeIf { CanvasCore.isTrustedRemoteCanvasUrl(it) }
+                val body = readLimitedString(resp, 256 * 1024).orEmpty()
+                val obj = JSONObject(body)
+                val url = obj.optString("canvasUrl")
+                    .ifBlank { obj.optString("url") }
+                url.takeIf { CanvasCore.isTrustedRemoteCanvasUrl(it) }
             }
-        }.getOrNull()
+        }.onFailure { errors.any = true }.getOrNull()
     }
 
     private suspend fun fetchAppleMusicMotionCover(
@@ -374,37 +453,62 @@ object SongCanvasProvider {
         artist: String,
         album: String?,
         durationMs: Long,
+        errors: ErrorTracker,
     ): OnlineCanvasMatch? {
-        val query = SongMetadataCoreMatcher.buildCleanQuery(title, artist)
-        if (query.isBlank()) return null
+        val (cleanTitle, cleanArtist) = SongMetadataCoreMatcher.cleanQueryPair(title, artist)
+        val titleQuery = SongMetadataCoreMatcher.buildCleanQuery(title, artist)
+        val albumQuery = if (!album.isNullOrBlank()) {
+            listOfNotNull(cleanArtist?.takeIf { it.isNotBlank() }, album.trim())
+                .joinToString(" ")
+        } else {
+            ""
+        }
+        val queries = listOf(albumQuery, titleQuery).filter { it.isNotBlank() }.distinct()
+        if (queries.isEmpty()) return null
 
         val country = resolveStorefrontCountry()
         val countriesToTry = if (country == "us") listOf("us") else listOf(country, "us")
+        val lang = Locale.getDefault().language.lowercase(Locale.ROOT).takeIf { it.length == 2 }
 
         for (storefront in countriesToTry) {
-            val candidates = searchItunesCandidates(query, storefront)
-            if (candidates.isEmpty()) continue
+            val mergedCandidates = linkedMapOf<Long, CanvasTrackCandidate>()
+            for (q in queries) {
+                val found = searchItunesCandidates(q, storefront, errors)
+                found.forEach { cand -> mergedCandidates.putIfAbsent(cand.collectionId, cand) }
+            }
+            if (mergedCandidates.isEmpty()) continue
 
             val collectionIds = CanvasCore.rankAppleMusicCollections(
                 rawTitle = title,
                 rawArtist = artist,
                 rawAlbum = album,
                 durationMs = durationMs,
-                candidates = candidates,
+                candidates = mergedCandidates.values.toList(),
+                maxCandidates = 8,
             )
             if (collectionIds.isEmpty()) continue
 
-            val token = getOrRefreshAmpToken(storefront) ?: continue
+            val token = getOrRefreshAmpToken(storefront, errors = errors)
+                ?: (if (storefront != "us") getOrRefreshAmpToken("us", errors = errors) else null)
+                ?: continue
+
+            var squareFallback: OnlineCanvasMatch? = null
             for (collectionId in collectionIds) {
-                val fetched = queryEditorialVideo(storefront, collectionId, token)
+                val fetched = queryEditorialVideo(storefront, collectionId, token, lang, errors)
                 val motion = if (fetched.unauthorized) {
-                    val refreshed = getOrRefreshAmpToken(storefront, forceRefresh = true) ?: break
-                    queryEditorialVideo(storefront, collectionId, refreshed).match
+                    val refreshed = getOrRefreshAmpToken(storefront, forceRefresh = true, errors = errors)
+                        ?: getOrRefreshAmpToken("us", forceRefresh = true, errors = errors)
+                        ?: break
+                    queryEditorialVideo(storefront, collectionId, refreshed, lang, errors).match
                 } else {
                     fetched.match
                 }
-                if (motion != null) return motion
+                if (motion != null) {
+                    if (motion.isTall) return motion
+                    if (squareFallback == null) squareFallback = motion
+                }
             }
+            if (squareFallback != null) return squareFallback
         }
         return null
     }
@@ -414,18 +518,25 @@ object SongCanvasProvider {
         return if (code.length == 2 && code.all { it in 'a'..'z' }) code else "us"
     }
 
-    private fun searchItunesCandidates(query: String, country: String): List<CanvasTrackCandidate> =
+    private fun searchItunesCandidates(
+        query: String,
+        country: String,
+        errors: ErrorTracker,
+    ): List<CanvasTrackCandidate> =
         runCatching {
             val encoded = URLEncoder.encode(query, "UTF-8").replace("+", "%20")
-            val url = "https://itunes.apple.com/search?term=$encoded&entity=song&limit=18&country=$country"
+            val url = "https://itunes.apple.com/search?term=$encoded&entity=song&limit=50&country=$country"
             val req = Request.Builder()
                 .url(url)
                 .header("User-Agent", USER_AGENT)
                 .build()
             httpClient.newCall(req).execute().use { resp ->
+                if (resp.code == 429 || resp.code >= 500) {
+                    errors.any = true
+                    return@use emptyList()
+                }
                 if (!resp.isSuccessful) return@use emptyList()
-                val body = resp.body?.string().orEmpty()
-                if (body.length > MAX_TEXT_BYTES || body.isBlank()) return@use emptyList()
+                val body = readLimitedString(resp, MAX_JSON_BYTES) ?: return@use emptyList()
                 val array = JSONObject(body).optJSONArray("results") ?: return@use emptyList()
                 buildList {
                     for (i in 0 until array.length()) {
@@ -448,12 +559,14 @@ object SongCanvasProvider {
                 }
             }
         }.onFailure {
+            errors.any = true
             Log.d(TAG, "iTunes arama hatası: ${it.message}")
         }.getOrDefault(emptyList())
 
     private suspend fun getOrRefreshAmpToken(
         country: String,
         forceRefresh: Boolean = false,
+        errors: ErrorTracker,
     ): String? = tokenMutex.withLock {
         val nowSeconds = System.currentTimeMillis() / 1000L
         if (!forceRefresh) {
@@ -472,11 +585,17 @@ object SongCanvasProvider {
                 .header("Accept", "text/html")
                 .build()
             httpClient.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@use null
-                val html = readLimitedString(resp, MAX_TEXT_BYTES) ?: return@use null
+                if (!resp.isSuccessful) {
+                    errors.any = true
+                    return@use null
+                }
+                val html = readLimitedString(resp, MAX_HTML_BYTES) ?: run {
+                    errors.any = true
+                    return@use null
+                }
                 Regex("""/assets/index[^"'\s]*\.js""").find(html)?.value
             }
-        }.getOrNull() ?: return@withLock null
+        }.onFailure { errors.any = true }.getOrNull() ?: return@withLock null
 
         val jsContent = runCatching {
             val req = Request.Builder()
@@ -484,12 +603,18 @@ object SongCanvasProvider {
                 .header("User-Agent", USER_AGENT)
                 .build()
             httpClient.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@use null
+                if (!resp.isSuccessful) {
+                    errors.any = true
+                    return@use null
+                }
                 readLimitedString(resp, MAX_JS_BUNDLE_BYTES)
             }
-        }.getOrNull() ?: return@withLock null
+        }.onFailure { errors.any = true }.getOrNull() ?: return@withLock null
 
-        val extracted = CanvasCore.extractAmpTokenFromJs(jsContent, nowSeconds) ?: return@withLock null
+        val extracted = CanvasCore.extractAmpTokenFromJs(jsContent, nowSeconds) ?: run {
+            errors.any = true
+            return@withLock null
+        }
         cachedToken = extracted.first
         cachedTokenExpSeconds = extracted.second
         extracted.first
@@ -504,10 +629,13 @@ object SongCanvasProvider {
         country: String,
         collectionId: Long,
         token: String,
+        language: String?,
+        errors: ErrorTracker,
     ): AmpQueryOutcome {
         return runCatching {
+            val langParam = if (!language.isNullOrBlank()) "&l=$language" else ""
             val url = "https://amp-api.music.apple.com/v1/catalog/$country/albums/$collectionId" +
-                "?extend=editorialVideo&format%5Bresources%5D=map&platform=web"
+                "?extend=editorialArtwork,editorialVideo,extendedAssetUrls&format%5Bresources%5D=map$langParam&platform=web"
             val req = Request.Builder()
                 .url(url)
                 .header("Authorization", "Bearer $token")
@@ -518,8 +646,12 @@ object SongCanvasProvider {
 
             httpClient.newCall(req).execute().use { resp ->
                 if (resp.code == 401) return@use AmpQueryOutcome(unauthorized = true)
+                if (resp.code == 429 || resp.code >= 500) {
+                    errors.any = true
+                    return@use AmpQueryOutcome()
+                }
                 if (!resp.isSuccessful) return@use AmpQueryOutcome()
-                val body = readLimitedString(resp, MAX_TEXT_BYTES) ?: return@use AmpQueryOutcome()
+                val body = readLimitedString(resp, MAX_JSON_BYTES) ?: return@use AmpQueryOutcome()
                 val root = JSONObject(body)
                 val attributes = root.optJSONObject("resources")
                     ?.optJSONObject("albums")
@@ -538,8 +670,23 @@ object SongCanvasProvider {
                 val squareMaster = squareKeys.firstNotNullOfOrNull { key ->
                     ev.optJSONObject(key)?.optString("video")?.takeIf { CanvasCore.isTrustedRemoteCanvasUrl(it) }
                 }
+                val anyOtherMaster = if (tallMaster == null && squareMaster == null) {
+                    val keys = ev.keys()
+                    var found: String? = null
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        val candidate = ev.optJSONObject(k)?.optString("video")
+                        if (CanvasCore.isTrustedRemoteCanvasUrl(candidate)) {
+                            found = candidate
+                            break
+                        }
+                    }
+                    found
+                } else {
+                    null
+                }
 
-                val selectedMaster = tallMaster ?: squareMaster ?: return@use AmpQueryOutcome()
+                val selectedMaster = tallMaster ?: squareMaster ?: anyOtherMaster ?: return@use AmpQueryOutcome()
                 val isTall = tallMaster != null
                 val resolvedUrl = resolveHlsVariant(selectedMaster) ?: selectedMaster
                 AmpQueryOutcome(
@@ -550,7 +697,7 @@ object SongCanvasProvider {
                     ),
                 )
             }
-        }.getOrDefault(AmpQueryOutcome())
+        }.onFailure { errors.any = true }.getOrDefault(AmpQueryOutcome())
     }
 
     private fun resolveHlsVariant(masterUrl: String): String? {
@@ -562,7 +709,7 @@ object SongCanvasProvider {
                 .build()
             httpClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@use null
-                val body = readLimitedString(resp, 512 * 1024) ?: return@use null
+                val body = readLimitedString(resp, 1024 * 1024) ?: return@use null
                 CanvasCore.selectBestHlsVariant(masterUrl, body, maxShortEdgePx = 720)
             }
         }.getOrNull()
@@ -573,7 +720,7 @@ object SongCanvasProvider {
         val contentLen = body.contentLength()
         if (contentLen > maxBytes) return null
         body.byteStream().use { input ->
-            val buf = ByteArray(8192)
+            val buf = ByteArray(16 * 1024)
             val out = java.io.ByteArrayOutputStream()
             while (true) {
                 val read = input.read(buf)

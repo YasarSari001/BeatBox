@@ -79,6 +79,36 @@ object CanvasCore {
         "sped",
     )
 
+    private val IGNORED_WORDS = setOf("feat", "ft", "featuring", "official", "video", "audio")
+    private val COMBINING_MARKS = Regex("\\p{M}+")
+    private val WORD_SEPARATORS = Regex("[^\\p{L}\\p{N}]+")
+
+    private val GENERIC_LOCAL_ALBUMS = setOf(
+        "download",
+        "downloads",
+        "music",
+        "mp3",
+        "audio",
+        "whatsapp audio",
+        "telegram audio",
+        "unknown",
+        "<unknown>",
+        "unknown album",
+        "internal storage",
+        "sd card",
+        "sdcard",
+        "songs",
+        "my music",
+        "media",
+    )
+
+    /** Android klasörlerinden gelen genel/boş albüm adlarını filtreler. */
+    fun isGenericLocalAlbum(album: String?): Boolean {
+        val norm = album?.trim()?.lowercase(Locale.ROOT)?.replace(Regex("\\s+"), " ")
+        if (norm.isNullOrBlank()) return true
+        return norm in GENERIC_LOCAL_ALBUMS
+    }
+
     /**
      * Anonim Spotify Web Player belirteci için 6 haneli TOTP kodu üretir.
      */
@@ -114,14 +144,15 @@ object CanvasCore {
         rawAlbum: String?,
         durationMs: Long,
         candidates: List<SpotifyTrackCandidate>,
-        maxCandidates: Int = 3,
+        maxCandidates: Int = 8,
     ): List<String> {
         if (candidates.isEmpty() || maxCandidates <= 0) return emptyList()
         val (cleanTitle, cleanArtist) = SongMetadataCoreMatcher.cleanQueryPair(rawTitle, rawArtist)
         val effectiveTitle = cleanTitle.ifBlank { rawTitle }
         val effectiveArtist = cleanArtist ?: rawArtist
         val queryVersions = versionTokens(effectiveTitle)
-        val normalizedAlbum = rawAlbum?.let(SongMetadataCoreMatcher::normalize).orEmpty()
+        val effectiveAlbum = rawAlbum?.takeUnless(::isGenericLocalAlbum)
+        val normalizedAlbum = effectiveAlbum?.let(SongMetadataCoreMatcher::normalize).orEmpty()
 
         return candidates.mapNotNull { candidate ->
             if (!SPOTIFY_ID_ONLY_REGEX.matches(candidate.id)) return@mapNotNull null
@@ -138,20 +169,29 @@ object CanvasCore {
                 queryArtist = effectiveArtist,
                 queryDurationMs = durationMs,
                 candidates = listOf(metadataCandidate),
-            ) ?: return@mapNotNull null
+            )
+            val metrolistMatched = picked != null || matchesRelaxedTrack(
+                queryTitle = effectiveTitle,
+                queryArtist = effectiveArtist,
+                queryDurationMs = durationMs,
+                foundTitle = candidate.title,
+                foundArtist = candidate.artist,
+                foundDurationMs = candidate.durationMs,
+            )
+            if (!metrolistMatched) return@mapNotNull null
 
             var totalScore = SongMetadataCoreMatcher.score(
                 queryTitle = effectiveTitle,
                 queryArtist = effectiveArtist,
                 queryDurationMs = durationMs,
-                candidate = picked,
+                candidate = picked ?: metadataCandidate,
             )
             if (normalizedAlbum.isNotBlank() && !candidate.album.isNullOrBlank()) {
                 val candAlbum = SongMetadataCoreMatcher.normalize(candidate.album)
                 if (candAlbum == normalizedAlbum) {
-                    totalScore += 0.20
+                    totalScore += 0.25
                 } else if (candAlbum.contains(normalizedAlbum) || normalizedAlbum.contains(candAlbum)) {
-                    totalScore += 0.10
+                    totalScore += 0.12
                 }
             }
             if (durationMs > 0L && candidate.durationMs > 0L && abs(durationMs - candidate.durationMs) > 15_000L) {
@@ -232,14 +272,15 @@ object CanvasCore {
         rawAlbum: String?,
         durationMs: Long,
         candidates: List<CanvasTrackCandidate>,
-        maxCandidates: Int = 5,
+        maxCandidates: Int = 8,
     ): List<Long> {
         if (candidates.isEmpty() || maxCandidates <= 0) return emptyList()
         val (cleanTitle, cleanArtist) = SongMetadataCoreMatcher.cleanQueryPair(rawTitle, rawArtist)
         val effectiveTitle = cleanTitle.ifBlank { rawTitle }
         val effectiveArtist = cleanArtist ?: rawArtist
         val queryVersions = versionTokens(effectiveTitle)
-        val normalizedQueryAlbum = rawAlbum?.let(SongMetadataCoreMatcher::normalize).orEmpty()
+        val effectiveAlbum = rawAlbum?.takeUnless(::isGenericLocalAlbum)
+        val normalizedQueryAlbum = effectiveAlbum?.let(SongMetadataCoreMatcher::normalize).orEmpty()
 
         val scored = candidates.mapNotNull { candidate ->
             if (candidate.collectionId <= 0L) return@mapNotNull null
@@ -252,19 +293,28 @@ object CanvasCore {
                 durationSeconds = (candidate.durationMs / 1000L).toInt(),
                 album = candidate.album,
             )
-            // Temel başlık / sanatçı / süre uyumunu koru.
+            // Temel başlık / sanatçı / süre uyumunu veya Metrolist kelime benzerliğini koru.
             val picked = SongMetadataCoreMatcher.pickBest(
                 queryTitle = effectiveTitle,
                 queryArtist = effectiveArtist,
                 queryDurationMs = durationMs,
                 candidates = listOf(metadataCandidate),
-            ) ?: return@mapNotNull null
+            )
+            val metrolistMatched = picked != null || matchesRelaxedTrack(
+                queryTitle = effectiveTitle,
+                queryArtist = effectiveArtist,
+                queryDurationMs = durationMs,
+                foundTitle = candidate.title,
+                foundArtist = candidate.artist,
+                foundDurationMs = candidate.durationMs,
+            )
+            if (!metrolistMatched) return@mapNotNull null
 
             var totalScore = SongMetadataCoreMatcher.score(
                 queryTitle = effectiveTitle,
                 queryArtist = effectiveArtist,
                 queryDurationMs = durationMs,
-                candidate = picked,
+                candidate = picked ?: metadataCandidate,
             )
             if (normalizedQueryAlbum.isNotBlank() && !candidate.album.isNullOrBlank()) {
                 val candAlbum = SongMetadataCoreMatcher.normalize(candidate.album)
@@ -285,6 +335,55 @@ object CanvasCore {
             .map { it.first }
             .distinct()
             .take(maxCandidates)
+    }
+
+    /**
+     * Metrolist tarzı gevşetilmiş ama sürüm-korumalı kelime benzerliği eşleştirmesi.
+     * Yerel dosyalardaki farklı feat./noktalama biçimleri yüzünden kliplerin elenmesini önler.
+     */
+    internal fun matchesRelaxedTrack(
+        queryTitle: String,
+        queryArtist: String?,
+        queryDurationMs: Long,
+        foundTitle: String,
+        foundArtist: String,
+        foundDurationMs: Long,
+    ): Boolean {
+        if (versionTokens(queryTitle) != versionTokens(foundTitle)) return false
+        if (queryDurationMs > 0L && foundDurationMs > 0L && abs(queryDurationMs - foundDurationMs) > 15_000L) {
+            return false
+        }
+        fun wordSet(text: String?): Set<String> =
+            Normalizer.normalize(text.orEmpty(), Normalizer.Form.NFKD)
+                .replace(COMBINING_MARKS, "")
+                .lowercase(Locale.ROOT)
+                .split(WORD_SEPARATORS)
+                .filter { it.isNotBlank() && it !in IGNORED_WORDS }
+                .toSet()
+
+        fun similarity(a: Set<String>, b: Set<String>): Double =
+            if (a.isEmpty() || b.isEmpty()) 0.0 else a.intersect(b).size.toDouble() / maxOf(a.size, b.size)
+
+        val qArtist = wordSet(queryArtist?.takeUnless(SongMetadataCoreMatcher::isUnknownArtist))
+        val fArtist = wordSet(foundArtist)
+        val fPrimary = wordSet(foundArtist.split(',', '&', ';').firstOrNull())
+        val artistOk = if (qArtist.isEmpty()) {
+            true
+        } else {
+            val qPrimary = wordSet(queryArtist?.split(',', '&', ';')?.firstOrNull())
+            qArtist == fArtist ||
+                (qPrimary.isNotEmpty() && qPrimary == fPrimary) ||
+                (fArtist.isNotEmpty() && fPrimary.isNotEmpty() && fPrimary.all { it in qArtist }) ||
+                (qPrimary.isNotEmpty() && qPrimary.all { it in fArtist })
+        }
+        if (!artistOk) return false
+
+        val qTitleWords = wordSet(queryTitle)
+        val fTitleWords = wordSet(foundTitle)
+        if (similarity(qTitleWords, fTitleWords) >= 0.75) return true
+        val parts = queryTitle.split(" - ")
+        if (parts.size == 2 && parts.any { similarity(wordSet(it), fTitleWords) >= 0.75 }) return true
+        return false
     }
 
     /**

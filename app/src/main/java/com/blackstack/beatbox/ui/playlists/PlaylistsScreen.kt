@@ -154,7 +154,7 @@ fun PlaylistsScreen(
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxWidth().scrollMotionBlur(listState),
-            contentPadding = PaddingValues(top = 8.dp, bottom = 132.dp),
+            contentPadding = PaddingValues(top = 8.dp, bottom = 148.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             item(key = "playlists_hero") {

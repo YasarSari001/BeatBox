@@ -1,9 +1,12 @@
 package com.blackstack.beatbox.metadata
+
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
@@ -14,23 +17,24 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
 import java.net.URLEncoder
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /**
- * Deezer (öncelikli) ve iTunes (yedek) üzerinden şarkı sanatçısı ve albüm
- * kapağı arar. API anahtarı gerektirmez; sonuçlar [SongMetadataMatcher] ile
- * yerel şarkıya karşı puanlanır.
+ * Deezer ve iTunes üzerinden eşzamanlı olarak şarkı sanatçısı, başlık, albüm
+ * ve albüm kapağı arar. API anahtarı gerektirmez; iki kaynağın sonuçları
+ * birleştirilerek [SongMetadataMatcher] ile yerel şarkıya karşı puanlanır.
  */
 object SongMetadataProvider {
 
-    private const val USER_AGENT = "BeatBox/3.0 (Android)"
-    private const val DEEZER_LIMIT = 8
-    private const val ITUNES_LIMIT = 8
+    private const val USER_AGENT = "Neuro/4.0 (Android)"
+    private const val DEEZER_LIMIT = 12
+    private const val ITUNES_LIMIT = 12
 
     private val httpClient = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
-        .callTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(10, TimeUnit.SECONDS)
+        .callTimeout(18, TimeUnit.SECONDS)
         .build()
 
     private val downloadSemaphore = Semaphore(3)
@@ -38,37 +42,76 @@ object SongMetadataProvider {
     private val keyLocksGuard = Mutex()
 
     /**
-     * Arama başarısızsa [Result.failure], hiç sonuç yoksa boş liste döner.
-     * Bu ayrım, ağ hatasının "bulunamadı" olarak önbelleğe yazılmasını önler.
+     * Deezer ve iTunes'u **paralel** sorgular ve adayları birleştirir.
+     * Sanatçı etiketi bozuk bir kanal adıysa (örn. `Netd`, `TarkanVEVO`) ve ilk
+     * sorgudan hiç eşleşme çıkmazsa yalnızca başlıkla yedek bir arama daha yapar.
+     *
+     * Yalnızca **her iki** kaynak da ağ/HTTP hatası verirse [Result.failure] döner.
      */
     suspend fun search(title: String, artist: String?): Result<List<SongMetadataCandidate>> =
         withContext(Dispatchers.IO) {
             val query = buildQuery(title, artist)
-            if (query.isBlank()) return@withContext Result.success(emptyList())
-
-            var lastError: Exception? = null
-
-            try {
-                val deezer = searchDeezer(query)
-                if (deezer.isNotEmpty()) return@withContext Result.success(deezer)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                lastError = e
-                Log.w("SongMetadata", "Deezer araması başarısız: ${e.message}")
+            val titleOnlyQuery = buildQuery(title, null)
+            if (query.isBlank() && titleOnlyQuery.isBlank()) {
+                return@withContext Result.success(emptyList())
             }
 
-            try {
-                return@withContext Result.success(searchItunes(query))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                lastError = e
-                Log.w("SongMetadata", "iTunes araması başarısız: ${e.message}")
+            val firstOutcome = searchBoth(query.ifBlank { titleOnlyQuery })
+            var merged = firstOutcome.candidates
+            var bothFailed = firstOutcome.bothFailed
+            var lastError = firstOutcome.lastError
+
+            val hasArtist = !artist.isNullOrBlank() && !SongMetadataCoreMatcher.isUnknownArtist(artist)
+            val noGoodHit = merged.isEmpty() ||
+                SongMetadataCoreMatcher.pickBest(title, artist.takeIf { hasArtist }, 0L, merged) == null
+
+            if (hasArtist && noGoodHit && titleOnlyQuery.isNotBlank() && !titleOnlyQuery.equals(query, ignoreCase = true)) {
+                val fallback = searchBoth(titleOnlyQuery)
+                if (fallback.candidates.isNotEmpty()) {
+                    merged = (merged + fallback.candidates).distinctBy {
+                        Triple(it.source, it.title.lowercase(Locale.ROOT), it.artist.lowercase(Locale.ROOT))
+                    }
+                    bothFailed = false
+                } else if (fallback.bothFailed) {
+                    lastError = fallback.lastError ?: lastError
+                }
             }
 
-            Result.failure(lastError ?: IllegalStateException("Şarkı bilgisi araması başarısız"))
+            if (merged.isEmpty() && bothFailed) {
+                Result.failure(lastError ?: IllegalStateException("Şarkı bilgisi araması başarısız"))
+            } else {
+                Result.success(merged)
+            }
         }
+
+    private data class SearchBatchOutcome(
+        val candidates: List<SongMetadataCandidate>,
+        val bothFailed: Boolean,
+        val lastError: Exception?,
+    )
+
+    private suspend fun searchBoth(query: String): SearchBatchOutcome = coroutineScope {
+        val deezerDeferred = async {
+            runCatching { searchDeezer(query) }
+                .onFailure {
+                    if (it is CancellationException) throw it
+                    Log.w("SongMetadata", "Deezer araması başarısız: ${it.message}")
+                }
+        }
+        val itunesDeferred = async {
+            runCatching { searchItunes(query) }
+                .onFailure {
+                    if (it is CancellationException) throw it
+                    Log.w("SongMetadata", "iTunes araması başarısız: ${it.message}")
+                }
+        }
+        val dz = deezerDeferred.await()
+        val it = itunesDeferred.await()
+        val list = dz.getOrDefault(emptyList()) + it.getOrDefault(emptyList())
+        val bothFailed = dz.isFailure && it.isFailure
+        val err = (dz.exceptionOrNull() ?: it.exceptionOrNull()) as? Exception
+        SearchBatchOutcome(list, bothFailed, err)
+    }
 
     private fun buildQuery(title: String, artist: String?): String =
         SongMetadataCoreMatcher.buildCleanQuery(title, artist)
@@ -127,7 +170,9 @@ object SongMetadataProvider {
 
     private fun searchItunes(query: String): List<SongMetadataCandidate> {
         val encoded = URLEncoder.encode(query, "UTF-8")
-        val url = "https://itunes.apple.com/search?term=$encoded&entity=song&limit=$ITUNES_LIMIT"
+        val country = Locale.getDefault().country.lowercase(Locale.ROOT)
+            .takeIf { it.length == 2 && it.all { ch -> ch in 'a'..'z' } } ?: "us"
+        val url = "https://itunes.apple.com/search?term=$encoded&entity=song&limit=$ITUNES_LIMIT&country=$country"
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", USER_AGENT)
@@ -175,8 +220,6 @@ object SongMetadataProvider {
      * için daha önce indirilmiş geçerli bir dosya varsa yeniden indirmez.
      */
     suspend fun downloadArtwork(context: Context, url: String, cacheKey: String): String? {
-        // Aynı şarkı için sanatçı zenginleştirmesi ve AlbumArtImage aynı anda
-        // indirme başlatabilir; geçici dosya yarışını anahtar bazlı kilitle önle.
         val keyLock = keyLocksGuard.withLock {
             keyLocks.getOrPut(cacheKey) { Mutex() }
         }

@@ -1,8 +1,6 @@
 package com.blackstack.beatbox.desktop
 
 import androidx.compose.ui.graphics.Color
-import java.io.BufferedReader
-import java.io.InputStreamReader
 
 /**
  * Windows sistem renklerini okur (kayıt defteri üzerinden).
@@ -12,9 +10,6 @@ import java.io.InputStreamReader
  * - `ColorizationColor` → kullanıcının seçtiği Windows vurgu rengi
  */
 object DesktopDynamicColor {
-
-    private const val REG_QUERY = "reg query"
-    private const val HKCU = "HKCU"
 
     /** Sistem açık modda mı? (`true` = açık, `false` = koyu). */
     fun isLightTheme(): Boolean {

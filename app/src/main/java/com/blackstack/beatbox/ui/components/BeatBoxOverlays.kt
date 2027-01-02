@@ -41,6 +41,7 @@ import com.blackstack.beatbox.ui.settings.SettingsScreen
 import com.blackstack.beatbox.ui.theme.ThemeConfig
 import com.blackstack.beatbox.auth.AuthDialog
 import com.blackstack.beatbox.auth.ProfileDialog
+import com.blackstack.beatbox.listentogether.ListenTogetherSheet
 import com.blackstack.beatbox.playback.mergeSessionProfile
 
 /**
@@ -128,6 +129,9 @@ fun BeatBoxOverlays(
                 onOpenFolderDialog = { overlays.showFolder = true },
                 onOpenWrappedDialog = { overlays.showWrapped = true },
                 onOpenHistoryDialog = { overlays.showHistory = true },
+                onOpenListenTogether = { overlays.showListenTogether = true },
+                onOpenEQ = { overlays.showEQ = true },
+                onOpenSetupWizard = { overlays.showSetupWizard = true },
                 onClose = { overlays.showSettings = false },
                 allSongs = allAudioList
             )
@@ -216,10 +220,54 @@ fun BeatBoxOverlays(
                     onQueueChange = onCurrentPlaylistChange,
                     onOpenEQ = { overlays.showEQ = true },
                     onOpenSleepTimer = { overlays.showSleepTimer = true },
+                    onOpenListenTogether = { overlays.showListenTogether = true },
                     visualizerState = visualizerState,
                     heroSourceBounds = heroSourceBounds
                 )
             }
+        }
+
+        // Worldwide Listen Together Sheet
+        if (overlays.showListenTogether) {
+            ListenTogetherSheet(
+                strings = strings,
+                currentAudio = currentAudio,
+                isPlaying = isPlaying,
+                positionMs = player.getCurrentPosition().toLong(),
+                defaultDisplayName = userProfile.displayName.ifBlank { "Neuro" },
+                allAudioList = allAudioList,
+                onPlayLocal = { song, posMs, playNow ->
+                    onPlaySong(song, allAudioList)
+                    if (posMs > 0L) player.seekTo(posMs.toInt())
+                    if (!playNow) player.pauseAudio(song)
+                },
+                onPauseLocal = { player.pauseAudio(currentAudio) },
+                onControlLocal = { playNow, targetMs, forceSeek ->
+                    if (forceSeek) player.seekTo(targetMs.toInt())
+                    if (playNow && !isPlaying) {
+                        player.resumeAudio(currentAudio)
+                    } else if (!playNow && isPlaying) {
+                        player.pauseAudio(currentAudio)
+                    }
+                },
+                getLocalPositionMs = { player.getCurrentPosition().toLong() },
+                onDismiss = { overlays.showListenTogether = false },
+            )
+        }
+
+        // Re-openable Personalization Wizard from Settings
+        if (overlays.showSetupWizard) {
+            OnboardingScreen(
+                strings = strings,
+                currentLang = currentLang,
+                onLangChange = onLangChange,
+                themeConfig = themeConfig,
+                onThemeConfigChange = onThemeConfigChange,
+                prefs = prefs,
+                tempoViz = tempoViz,
+                onTempoVizChange = onTempoVizChange,
+                onFinish = { overlays.showSetupWizard = false },
+            )
         }
 
         // Create Playlist Dialog - Modern & Sweet Design

@@ -273,11 +273,6 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
         "de" to "120 Min.", "it" to "120 min", "pt" to "120 min", "ru" to "120 мин",
         "ja" to "120分", "zh" to "120 分钟", "ar" to "120 دقيقة", "ko" to "120분"
     ),
-    "hq_audio" to mapOf(
-        "en" to "HQ AUDIO", "tr" to "HQ SES", "es" to "AUDIO HQ", "fr" to "AUDIO HQ",
-        "de" to "HQ-AUDIO", "it" to "AUDIO HQ", "pt" to "ÁUDIO HQ", "ru" to "HQ-АУДИО",
-        "ja" to "HQオーディオ", "zh" to "高品质音频", "ar" to "صوت عالي الجودة", "ko" to "고음질 오디오"
-    ),
     "collapse" to mapOf(
         "en" to "Collapse", "tr" to "Daralt", "es" to "Contraer", "fr" to "Réduire",
         "de" to "Einklappen", "it" to "Riduci", "pt" to "Recolher", "ru" to "Свернуть",
@@ -292,11 +287,6 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
         "en" to "Queue", "tr" to "Sıra", "es" to "Cola", "fr" to "File d'attente",
         "de" to "Warteschlange", "it" to "Coda", "pt" to "Fila", "ru" to "Очередь",
         "ja" to "キュー", "zh" to "队列", "ar" to "قائمة الانتظار", "ko" to "대기열"
-    ),
-    "info" to mapOf(
-        "en" to "Info", "tr" to "Bilgi", "es" to "Información", "fr" to "Infos",
-        "de" to "Info", "it" to "Info", "pt" to "Informações", "ru" to "Информация",
-        "ja" to "情報", "zh" to "信息", "ar" to "معلومات", "ko" to "정보"
     ),
     "share" to mapOf(
         "en" to "Share", "tr" to "Paylaş", "es" to "Compartir", "fr" to "Partager",
@@ -1265,22 +1255,6 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
         "ja" to "キューから削除", "zh" to "从队列移除",
         "ar" to "إزالة من قائمة الانتظار", "ko" to "대기열에서 제거"
     ),
-    "queue_move_up" to mapOf(
-        "en" to "Move up", "tr" to "Yukarı taşı",
-        "es" to "Subir", "fr" to "Monter",
-        "de" to "Nach oben", "it" to "Sposta su",
-        "pt" to "Mover para cima", "ru" to "Вверх",
-        "ja" to "上へ移動", "zh" to "上移",
-        "ar" to "تحريك لأعلى", "ko" to "위로 이동"
-    ),
-    "queue_move_down" to mapOf(
-        "en" to "Move down", "tr" to "Aşağı taşı",
-        "es" to "Bajar", "fr" to "Descendre",
-        "de" to "Nach unten", "it" to "Sposta giù",
-        "pt" to "Mover para baixo", "ru" to "Вниз",
-        "ja" to "下へ移動", "zh" to "下移",
-        "ar" to "تحريك لأسفل", "ko" to "아래로 이동"
-    ),
     "queue_drag_handle" to mapOf(
         "en" to "Drag to reorder", "tr" to "Sıralamak için sürükle",
         "es" to "Arrastra para reordenar", "fr" to "Glisser pour réorganiser",
@@ -1336,14 +1310,6 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
         "pt" to "Tocar mais as menos ouvidas", "ru" to "Чаще включать редкие треки",
         "ja" to "再生の少ない曲を優先", "zh" to "优先播放较少听的歌曲",
         "ar" to "تشغيل الأقل استماعًا أكثر", "ko" to "적게 들은 곡 더 자주 재생"
-    ),
-    "shuffle_least_played_desc" to mapOf(
-        "en" to "In shuffle, songs you play less come up more.", "tr" to "Karışık çalmada az dinlediğin şarkılar öne çıkar.",
-        "es" to "En aleatorio, salen más las canciones que menos escuchas.", "fr" to "En aléatoire, les titres moins écoutés passent plus souvent.",
-        "de" to "Bei Zufallswiedergabe laufen seltener gehörte Titel häufiger.", "it" to "In riproduzione casuale escono più spesso i brani meno ascoltati.",
-        "pt" to "No aleatório, músicas menos ouvidas aparecem com mais frequência.", "ru" to "В случайном порядке реже слушаемые песни попадаются чаще.",
-        "ja" to "シャッフル時に再生回数の少ない曲が出やすくなります。", "zh" to "随机播放时，听得少的歌曲会更常出现。",
-        "ar" to "في الوضع العشوائي، تظهر الأغاني الأقل استماعًا أكثر.", "ko" to "셔플 재생 시 적게 들은 곡이 더 자주 나옵니다."
     ),
     "car_mode" to mapOf(
         "en" to "Car mode", "tr" to "Araba modu",
@@ -3093,5 +3059,37 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
         "pt" to "Brilho suave no ritmo nas bordas do player", "ru" to "Мягкое свечение по краям плеера в такт музыке",
         "ja" to "プレーヤー端がビートに合わせて柔らかく光ります", "zh" to "播放器边缘随节拍柔和发光",
         "ar" to "توهج خفيف متفاعل مع الإيقاع على حواف المشغل", "ko" to "플레이어 가장자리가 비트에 맞춰 부드럽게 빛납니다"
+    ),
+    "settings_search" to mapOf(
+        "en" to "Search settings…", "tr" to "Ayarlarda ara…",
+        "es" to "Buscar ajustes…", "fr" to "Rechercher un paramètre…",
+        "de" to "Einstellungen durchsuchen…", "it" to "Cerca nelle impostazioni…",
+        "pt" to "Pesquisar configurações…", "ru" to "Поиск в настройках…",
+        "ja" to "設定を検索…", "zh" to "搜索设置…",
+        "ar" to "ابحث في الإعدادات…", "ko" to "설정 검색…"
+    ),
+    "settings_no_results" to mapOf(
+        "en" to "No matching settings", "tr" to "Eşleşen ayar bulunamadı",
+        "es" to "Sin ajustes coincidentes", "fr" to "Aucun paramètre correspondant",
+        "de" to "Keine passenden Einstellungen", "it" to "Nessuna impostazione trovata",
+        "pt" to "Nenhuma configuração encontrada", "ru" to "Подходящих настроек нет",
+        "ja" to "一致する設定がありません", "zh" to "未找到匹配的设置",
+        "ar" to "لا توجد إعدادات مطابقة", "ko" to "일치하는 설정이 없습니다"
+    ),
+    "motion_haptics_section" to mapOf(
+        "en" to "Motion & haptics", "tr" to "Hareket ve titreşim",
+        "es" to "Movimiento y vibración", "fr" to "Mouvement et vibrations",
+        "de" to "Bewegung & Haptik", "it" to "Movimento e vibrazione",
+        "pt" to "Movimento e vibração", "ru" to "Анимация и отклик",
+        "ja" to "モーションと触覚", "zh" to "动效与触感",
+        "ar" to "الحركة والاهتزاز", "ko" to "모션 및 햅틱"
+    ),
+    "canvas_section" to mapOf(
+        "en" to "Background video clips", "tr" to "Arka plan video klipleri",
+        "es" to "Videoclips de fondo", "fr" to "Clips vidéo d'arrière-plan",
+        "de" to "Hintergrund-Videoclips", "it" to "Videoclip di sfondo",
+        "pt" to "Videoclipes de fundo", "ru" to "Фоновые видеоклипы",
+        "ja" to "背景ビデオクリップ", "zh" to "背景视频片段",
+        "ar" to "مقاطع فيديو الخلفية", "ko" to "배경 비디오 클립"
     )
 )

@@ -50,6 +50,8 @@ import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.library.hasAudioPermission
 import com.blackstack.beatbox.library.rememberLibraryState
 import com.blackstack.beatbox.library.requiredAudioPermissions
+import com.blackstack.beatbox.listentogether.ListenTogetherManager
+import com.blackstack.beatbox.listentogether.ListenTogetherRole
 import com.blackstack.beatbox.playback.restoreSession
 import com.blackstack.beatbox.ui.components.updateSongStats
 import com.blackstack.beatbox.performance.DevicePerformance
@@ -114,7 +116,16 @@ fun BeatBoxApp(
     }
 
     if (showOnboarding) {
-        OnboardingScreen(strings) {
+        OnboardingScreen(
+            strings = strings,
+            currentLang = currentLang,
+            onLangChange = onLangChange,
+            themeConfig = themeConfig,
+            onThemeConfigChange = onThemeConfigChange,
+            prefs = prefs,
+            tempoViz = tempoViz,
+            onTempoVizChange = { tempoViz = it },
+        ) {
             showOnboarding = false
             prefs.edit { putBoolean("first_launch", false) }
             if (!hasPermission) {
@@ -180,6 +191,8 @@ fun BeatBoxApp(
     var isShuffle by remember { mutableStateOf(false) }
     var repeatMode by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
+    var isHomeSearchActive by remember { mutableStateOf(false) }
+    val ltState by ListenTogetherManager.uiState.collectAsState()
     var currentEQPreset by remember { mutableStateOf(player.getCurrentEQPreset()) }
     var animationDirection by remember { mutableIntStateOf(1) }
     var sortOption by remember { mutableStateOf(SortOption.DATE) }
@@ -285,6 +298,44 @@ fun BeatBoxApp(
         player.syncPlaybackQueue(listToUse, isShuffle, repeatMode)
     }
 
+    // Birlikte Dinle: yayıncı cihaz değişiklikleri, anlık ileri/geri sarmaları (~1 sn) ve 4 sn kalp atışını tüm dünyaya aktarır.
+    LaunchedEffect(ltState.role, ltState.roomCode, currentAudio?.id, isPlaying) {
+        if (ltState.role != ListenTogetherRole.HOST || currentAudio == null) return@LaunchedEffect
+        var lastPublishedPosMs = player.getCurrentPosition().toLong()
+        var lastPublishedAtMs = System.currentTimeMillis()
+        ListenTogetherManager.publishHostPlayback(
+            context = ctx,
+            audio = currentAudio,
+            isPlaying = isPlaying,
+            positionMs = lastPublishedPosMs,
+            forceTrackMeta = false,
+        )
+        while (true) {
+            delay(1_000L)
+            val audioNow = currentAudio ?: break
+            val nowMs = System.currentTimeMillis()
+            val posNowMs = player.getCurrentPosition().toLong()
+            val elapsedMs = (nowMs - lastPublishedAtMs).coerceAtLeast(0L)
+            val expectedPosMs = if (isPlaying) lastPublishedPosMs + elapsedMs else lastPublishedPosMs
+            val jumped = kotlin.math.abs(posNowMs - expectedPosMs) > 1_500L
+            if (jumped || elapsedMs >= 4_000L) {
+                lastPublishedPosMs = posNowMs
+                lastPublishedAtMs = nowMs
+                ListenTogetherManager.publishHostPlayback(
+                    context = ctx,
+                    audio = audioNow,
+                    isPlaying = isPlaying,
+                    positionMs = posNowMs,
+                    forceTrackMeta = false,
+                )
+            }
+        }
+    }
+
+    BackHandler(isHomeSearchActive && selectedTab == 0 && !overlays.hasFullScreenOverlay) {
+        isHomeSearchActive = false
+        searchQuery = ""
+    }
     BackHandler(overlays.hasFullScreenOverlay) { overlays.closeTopmost() }
 
     // Menü ve ekran geçişlerinde kısa titreşim. Tek noktadan dinlenir:
@@ -322,6 +373,7 @@ fun BeatBoxApp(
                     onTabSelected = { tab ->
                         if (tab != selectedTab) {
                             navHaptic()
+                            isHomeSearchActive = false
                             selectedTab = tab
                         }
                     },
@@ -350,6 +402,18 @@ fun BeatBoxApp(
                     onOpenSleepTimer = { overlays.showSleepTimer = true },
                     onProfileClick = { if (userProfile.isLoggedIn) overlays.showProfile = true else overlays.showAuth = true },
                     onOpenSettings = { overlays.showSettings = true },
+                    isHomeSearchActive = isHomeSearchActive,
+                    onToggleHomeSearch = {
+                        if (isHomeSearchActive) {
+                            isHomeSearchActive = false
+                            searchQuery = ""
+                        } else {
+                            isHomeSearchActive = true
+                        }
+                    },
+                    onOpenListenTogether = { overlays.showListenTogether = true },
+                    listenTogetherActive = ltState.isActive,
+                    listenTogetherCount = ltState.participants.size,
                     transparentTopBar = selectedTab == 0,
                     showCompactTopBar = selectedTab == 0 && compactTopBarVisible,
                     onCompactProfileClick = { if (userProfile.isLoggedIn) overlays.showProfile = true else overlays.showAuth = true },
@@ -389,6 +453,7 @@ fun BeatBoxApp(
                                     player.savePlaylists(list)
                                 },
                                 onHomeCompactBarVisibleChange = { compactTopBarVisible = it },
+                                isHomeSearchActive = isHomeSearchActive,
                                 onRefresh = { library.refresh() },
                                 isRefreshing = isRefreshing
                             )
@@ -514,7 +579,7 @@ fun BeatBoxApp(
             state = overlays,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(horizontal = 24.dp, vertical = 104.dp)
+                .padding(horizontal = 24.dp, vertical = 118.dp)
         )
     }
 }

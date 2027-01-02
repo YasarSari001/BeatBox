@@ -1,27 +1,40 @@
 package com.blackstack.beatbox.ui.home
 
 import android.content.Context
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.blackstack.beatbox.AudioFile
 import com.blackstack.beatbox.Playlist
-import com.blackstack.beatbox.ui.components.VisualizerState
 import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.groupSongsByArtist
+import com.blackstack.beatbox.ui.components.BeatBoxSongRow
+import com.blackstack.beatbox.ui.components.EmptyArtKind
+import com.blackstack.beatbox.ui.components.EmptyStateArt
 import com.blackstack.beatbox.ui.components.PullToRefresh
+import com.blackstack.beatbox.ui.components.VisualizerState
 import com.blackstack.beatbox.ui.theme.entranceAnimation
 import com.blackstack.beatbox.ui.theme.scrollMotionBlur
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +69,11 @@ fun HomeScreen(
     visualizerState: VisualizerState,
     /** Compact top bar görünürlüğü değişikliklerinde çağrılır. */
     onCompactBarVisibleChange: ((Boolean) -> Unit)? = null,
+    /** Ana ekran araması etkin mi ve arama sorgusu nedir? */
+    searchQuery: String = "",
+    isSearchActive: Boolean = false,
+    onFavClick: (AudioFile) -> Unit = {},
+    onDeleteSong: (AudioFile) -> Unit = {},
     /** Aşağı çekerek kitaplığı yenile. */
     onRefresh: () -> Unit = {},
     isRefreshing: Boolean = false
@@ -178,6 +196,20 @@ fun HomeScreen(
         prefs.getLong("stats_total_minutes", 0L)
     }
 
+    val trimmedSearch = searchQuery.trim()
+    val searchResults = remember(allAudioList, trimmedSearch, isSearchActive) {
+        if (!isSearchActive || trimmedSearch.isBlank()) {
+            emptyList()
+        } else {
+            allAudioList.filter { song ->
+                song.title.contains(trimmedSearch, ignoreCase = true) ||
+                    song.artist.contains(trimmedSearch, ignoreCase = true) ||
+                    song.albumName.orEmpty().contains(trimmedSearch, ignoreCase = true) ||
+                    song.folderName.contains(trimmedSearch, ignoreCase = true)
+            }
+        }
+    }
+
     PullToRefresh(
         isRefreshing = isRefreshing,
         onRefresh = onRefresh
@@ -185,9 +217,63 @@ fun HomeScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().scrollMotionBlur(listState),
-            contentPadding = PaddingValues(top = 8.dp, bottom = 132.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
+            contentPadding = PaddingValues(top = 8.dp, bottom = 148.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isSearchActive && trimmedSearch.isNotBlank()) 8.dp else 24.dp)
         ) {
+            if (isSearchActive && trimmedSearch.isNotBlank()) {
+                item(key = "search_header") {
+                    Text(
+                        text = strings.get("search_results_count").replace("%d", searchResults.size.toString()),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                    )
+                }
+                if (searchResults.isEmpty()) {
+                    item(key = "search_empty") {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp, horizontal = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            EmptyStateArt(kind = EmptyArtKind.SEARCH)
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                text = strings.get("search_no_results"),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = trimmedSearch,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                } else {
+                    itemsIndexed(searchResults, key = { _, it -> "home_sr_${it.id}" }) { index, song ->
+                        BeatBoxSongRow(
+                            audio = song,
+                            strings = strings,
+                            isCurrent = song.id == currentAudioId,
+                            isPlaying = isPlaying && song.id == currentAudioId,
+                            isFavorite = favoriteIds.contains(song.id.toString()),
+                            isSelected = false,
+                            selectionMode = false,
+                            compact = false,
+                            index = index,
+                            onFavClick = { onFavClick(song) },
+                            onDelete = { onDeleteSong(song) },
+                            onRowClick = { onPlaySong(song) },
+                            onRowLongClick = {},
+                        )
+                    }
+                }
+                return@LazyColumn
+            }
+
             // Kart ile hero aynı şarkıyı anlatıyorsa hero çizilmez; şarkı iki
             // kez görünmez. Şarkı yüklü ve duraklatılmışken kart burada kalır.
             val resumeIsCurrent = resume != null && currentAudio?.id == resume.song.id

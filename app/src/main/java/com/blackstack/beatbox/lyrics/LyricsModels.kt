@@ -126,15 +126,6 @@ interface LyricsCacheDao {
      */
     @Query("DELETE FROM lyrics_cache WHERE songId = :songId")
     suspend fun deleteLyrics(songId: Long)
-    
-    /**
-     * Deletes cached lyrics older than the specified timestamp
-     * Useful for cache cleanup operations
-     * 
-     * @param timestamp The cutoff timestamp (lyrics fetched before this will be deleted)
-     */
-    @Query("DELETE FROM lyrics_cache WHERE fetchedAt < :timestamp")
-    suspend fun deleteOldLyrics(timestamp: Long)
 
     /** Tüm çevrimdışı söz önbelleğini temizler. */
     @Query("DELETE FROM lyrics_cache")

@@ -1,6 +1,9 @@
-Neuro 3.9.57
+Neuro 3.9.58
 
-- Yeni Marka ve Hizmet Şartları: Uygulama adı mobil, Windows masaüstü ve 12 dilli tüm ekranlarda Neuro olarak yenilendi; güncellenmiş Neuro Hizmet Şartları ekranı hem Android hem masaüstü Hakkında bölümüne eklendi.
-- Yeni Uygulama Simgesi: Hem mobil adaptif başlatıcı/widget/uygulama içi ekranlar hem de Windows kurulum/pencere/sistem tepsisi simgeleri yeni renkli halka ve play-nota logosuyla güncellendi.
-- Otomatik Video Klip ve Spotify Canvas Bulucu: Başlık + sanatçı eşleştirmeli anonim Spotify katalog araması + topluluk Canvas indeksleri (`canvaz.scdn.co`) ve Apple Music hareketli kapaklarıyla şarkılar için otomatik klip çözümleme.
-- Akıllı Ön-Önbellekleme ve Kitaplık Taraması: Çalma sırasında sonraki şarkıları arka planda önceden hazırlama, Wi-Fi üzerinde kitaplık açılışında otomatik klip tarama, ayarlardan canlı ilerlemeli toplu tarama ve oynatıcı araç menüsünden tek dokunuşla çevrim içi klip arama.
+- Canlı Arayüz ve Ayar Önizlemeleri: Görünüm ve Oynatıcı Stili ayarlarının en üstüne canlı mini arayüz ve mini oynatıcı önizleme kartları eklendi; oynatıcı türü, kapak modu, arka plan, ilerleme çubuğu, görselleştirici ve hareket bulanıklığı seçim pencerelerinde görsel önizlemeler gösterilir.
+- Şarkı Bilgilerini Otomatik Düzeltme İyileştirildi: Android klasör-adı albümleri (Download, Music, SnapTube Audio, WhatsApp Audio vb.) ve kirli başlıklar (Official Video, bitrate, dosya uzantısı) artık tespit edilip düzeltilir. Deezer ve iTunes paralel taranır, sanatçı etiketi hatalıysa başlık-only yedek arama yapılır, olumsuz önbellek süresi 2 saate indirildi ve LibraryCache yazma yarışı giderildi.
+- Dünya Çapında Şifreli Birlikte Dinle: AES-256-GCM uçtan uca şifrelemeyle dünyanın her yerinden oda koduyla canlı senkron dinleme, yerel kütüphane eşleştirme ve kademeli ses yayını eklendi.
+- İlk Giriş Kişiselleştirme Sihirbazı: 6 adımlı canlı kurulum sihirbazı (dil, tema/renk, oynatıcı/klipler, görselleştirici, animasyon/bulanıklık/titreşim testi, oynatma/jestler); Ayarlar → Görünüm üzerinden tekrar açılabilir.
+- Yatay Mod, Yeni Araba Modu ve Alt Menü: Yatay ekran desteği (sol cam Navigation Rail ve çift bölmeli oynatıcı/sözler), baştan tasarlanmış dikey+yatay Araba Modu, büyütülmüş alt menü/simgeler, ana ekranda sol üst Arama düğmesi ve kapak dokunuşunda plak modu geçişinin kapatılması.
+- Arka Plan Klipleri (Canvas) Düzeltildi: Apple Music 2 MB HTML kesilme hatası giderildi, Spotify (8 sürüm) ve Apple Music paralel taranıyor ve geçici ağ hataları artık olumsuz önbelleğe yazılmıyor.
+- Büyük Renk ve Ayarlar Yenilemesi: Daha canlı tema kontrastları, renkli/kategorili ayarlar ekranı ve kullanılmayan kod temizliği.

@@ -56,6 +56,7 @@ fun BeatBoxTabContent(
     onPlaylistsChange: (List<Playlist>) -> Unit,
     /** Ana sayfa compact top bar görünürlüğü değiştiğinde çağrılır. */
     onHomeCompactBarVisibleChange: ((Boolean) -> Unit)? = null,
+    isHomeSearchActive: Boolean = false,
     /** Kitaplık yenilendiğinde çağrılır (aşağı çekerek yenile). */
     onRefresh: () -> Unit = {},
     isRefreshing: Boolean = false
@@ -158,6 +159,19 @@ fun BeatBoxTabContent(
                     ctx = ctx,
                     visualizerState = visualizerState,
                     onCompactBarVisibleChange = onHomeCompactBarVisibleChange,
+                    searchQuery = searchQuery,
+                    isSearchActive = isHomeSearchActive,
+                    onFavClick = { a ->
+                        player.toggleFavorite(a.id)
+                        val favorites = player.getFavorites()
+                        onFavoriteIdsChange(favorites)
+                        val nowFavorite = favorites.contains(a.id.toString())
+                        overlays.showToast(
+                            strings.get(if (nowFavorite) "add_to_favorites" else "remove_from_favorites"),
+                            if (nowFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder
+                        )
+                    },
+                    onDeleteSong = { overlays.songToDelete = it; overlays.showDelete = true },
                     onRefresh = onRefresh,
                     isRefreshing = isRefreshing
                 )

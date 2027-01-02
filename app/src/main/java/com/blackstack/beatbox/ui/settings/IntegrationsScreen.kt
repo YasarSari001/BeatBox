@@ -20,12 +20,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -56,6 +65,7 @@ import com.blackstack.beatbox.integrations.ListenBrainzClient
 import com.blackstack.beatbox.integrations.ListenBrainzSettings
 import com.blackstack.beatbox.lyrics.LyricsPreferences
 import com.blackstack.beatbox.ui.components.iconButtonShadow
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /**
@@ -104,12 +114,17 @@ fun IntegrationsScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
         ) {
             item {
-                SettingsGroupCard(title = strings.get("listenbrainz")) {
+                SettingsGroupCard(
+                    title = strings.get("listenbrainz"),
+                    headerIcon = Icons.Rounded.Hub,
+                    accentColor = SettingsAccents.cobalt(),
+                ) {
                     SettingsToggleRow(
                         icon = Icons.Rounded.CloudUpload,
                         title = strings.get("listenbrainz_enabled"),
                         subtitle = strings.get("listenbrainz_desc"),
                         checked = enabled,
+                        iconTint = SettingsAccents.cobalt(),
                         onCheckedChange = { value ->
                             enabled = value
                             ListenBrainzSettings.saveEnabled(prefs, value)
@@ -127,6 +142,7 @@ fun IntegrationsScreen(
                         },
                         value = if (token.isBlank()) strings.get("set") else strings.get("edit"),
                         showChevron = true,
+                        iconTint = SettingsAccents.amber(),
                         onClick = { showTokenDialog = true },
                     )
                     SettingsDivider()
@@ -135,6 +151,7 @@ fun IntegrationsScreen(
                         title = strings.get("now_playing"),
                         checked = nowPlaying,
                         enabled = enabled,
+                        iconTint = SettingsAccents.emerald(),
                         onCheckedChange = { value ->
                             nowPlaying = value
                             ListenBrainzSettings.saveNowPlaying(prefs, value)
@@ -146,6 +163,7 @@ fun IntegrationsScreen(
                         title = strings.get("test_connection"),
                         subtitle = testResult,
                         enabled = !testing && token.isNotBlank(),
+                        iconTint = if (testSucceeded) SettingsAccents.emerald() else SettingsAccents.teal(),
                         onClick = {
                             testing = true
                             testResult = null
@@ -168,26 +186,38 @@ fun IntegrationsScreen(
                         Spacer(Modifier.height(8.dp))
                         CircularProgressIndicator(
                             modifier = Modifier
-                                .padding(start = 66.dp, bottom = 12.dp)
+                                .padding(start = 72.dp, bottom = 12.dp)
                                 .height(18.dp)
                         )
                     }
                 }
             }
             item {
-                SettingsGroupCard(title = strings.get("lyrics_providers")) {
+                SettingsGroupCard(
+                    title = strings.get("lyrics_providers"),
+                    headerIcon = Icons.Rounded.CloudQueue,
+                    accentColor = SettingsAccents.violet(),
+                ) {
                     Text(
                         text = strings.get("lyrics_providers_desc"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
                     )
+                    val providerIcons = listOf(
+                        Icons.Rounded.Public to SettingsAccents.cyan(),
+                        Icons.Rounded.MusicNote to SettingsAccents.violet(),
+                        Icons.AutoMirrored.Rounded.QueueMusic to SettingsAccents.magenta(),
+                        Icons.Rounded.LibraryMusic to SettingsAccents.amber(),
+                    )
                     LyricsPreferences.PROVIDERS.forEachIndexed { index, provider ->
-                        if (index > 0) SettingsDivider()
+                        val (providerIcon, providerTint) = providerIcons[index % providerIcons.size]
+                        SettingsDivider()
                         SettingsToggleRow(
-                            icon = Icons.Rounded.Lyrics,
+                            icon = providerIcon,
                             title = provider,
                             checked = provider in providers,
+                            iconTint = providerTint,
                             onCheckedChange = { checked ->
                                 val updated = if (checked) providers + provider else providers - provider
                                 // En az bir sağlayıcı açık kalmalı; aksi halde
@@ -202,33 +232,36 @@ fun IntegrationsScreen(
                 }
             }
             item {
-                SettingsGroupCard(title = strings.get("lyrics_settings")) {
+                SettingsGroupCard(
+                    title = strings.get("lyrics_settings"),
+                    headerIcon = Icons.Rounded.Lyrics,
+                    accentColor = SettingsAccents.magenta(),
+                ) {
                     var size by remember {
                         mutableStateOf(LyricsPreferences.load(prefs).textSizeSp)
                     }
-                    Text(
-                        text = strings.get("lyrics_size_hint")
-                            .replace("%s", size.toInt().toString()),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-                    )
-                    androidx.compose.material3.Slider(
+                    SettingsSliderRow(
+                        icon = Icons.Rounded.FormatSize,
+                        title = strings.get("lyrics_size_hint").replace("%s", size.toInt().toString()),
+                        valueLabel = "${size.roundToInt()} sp",
                         value = size,
-                        onValueChange = { size = it },
-                        onValueChangeFinished = {
-                            LyricsPreferences.saveTextSize(prefs, size)
-                        },
-                        valueRange = LyricsPreferences.MIN_TEXT_SIZE..LyricsPreferences.MAX_TEXT_SIZE,
+                        defaultValue = 24f,
+                        range = LyricsPreferences.MIN_TEXT_SIZE..LyricsPreferences.MAX_TEXT_SIZE,
                         steps = 8,
-                        modifier = Modifier.padding(horizontal = 18.dp),
+                        resetLabel = strings.get("reset_default"),
+                        iconTint = SettingsAccents.cyan(),
+                        onValueChange = { updated ->
+                            size = updated
+                            LyricsPreferences.saveTextSize(prefs, updated)
+                        },
                     )
                     SettingsDivider()
                     var glow by remember { mutableStateOf(LyricsPreferences.load(prefs).glowEnabled) }
                     SettingsToggleRow(
-                        icon = Icons.Rounded.Lyrics,
+                        icon = Icons.Rounded.AutoAwesome,
                         title = strings.get("lyrics_glow"),
                         checked = glow,
+                        iconTint = SettingsAccents.magenta(),
                         onCheckedChange = {
                             glow = it
                             LyricsPreferences.saveGlow(prefs, it)
@@ -237,9 +270,10 @@ fun IntegrationsScreen(
                     SettingsDivider()
                     var clickSeek by remember { mutableStateOf(LyricsPreferences.load(prefs).clickToSeek) }
                     SettingsToggleRow(
-                        icon = Icons.Rounded.Lyrics,
+                        icon = Icons.Rounded.TouchApp,
                         title = strings.get("lyrics_click_seek"),
                         checked = clickSeek,
+                        iconTint = SettingsAccents.emerald(),
                         onCheckedChange = {
                             clickSeek = it
                             LyricsPreferences.saveClickToSeek(prefs, it)

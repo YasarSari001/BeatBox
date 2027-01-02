@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
@@ -102,14 +101,8 @@ object BeatBoxMotion {
     /** Hızlı başlayıp yumuşak biten, "premium" hissi veren eğri. */
     val ExpressiveEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
-    fun <T> soft(durationMillis: Int = Standard): FiniteAnimationSpec<T> =
-        tween(durationMillis = durationMillis, easing = StandardEasing)
-
     fun <T> expressive(durationMillis: Int = Cinematic): FiniteAnimationSpec<T> =
         tween(durationMillis = durationMillis, easing = ExpressiveEasing)
-
-    fun slideSpec(durationMillis: Int = Standard): FiniteAnimationSpec<IntOffset> =
-        tween(durationMillis = durationMillis, easing = StandardEasing)
 }
 
 /**

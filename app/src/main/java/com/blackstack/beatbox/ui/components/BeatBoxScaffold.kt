@@ -9,12 +9,17 @@ import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,9 +28,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
@@ -35,21 +42,22 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LibraryMusic
-import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material.icons.rounded.Nightlight
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Podcasts
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -122,6 +130,11 @@ fun BeatBoxScaffold(
     onOpenSleepTimer: () -> Unit,
     onProfileClick: () -> Unit,
     onOpenSettings: () -> Unit,
+    isHomeSearchActive: Boolean = false,
+    onToggleHomeSearch: () -> Unit = {},
+    onOpenListenTogether: () -> Unit = {},
+    listenTogetherActive: Boolean = false,
+    listenTogetherCount: Int = 0,
     /** Ana sayfada (sekme 0) üst çubuk şeffaf/glass olsun; içerik altından kayar. */
     transparentTopBar: Boolean = false,
     /** Compact üst çubuk görünürlüğü (parallax sonrası). */
@@ -137,6 +150,32 @@ fun BeatBoxScaffold(
     val searchPrefs = remember(ctx) { ctx.getSharedPreferences("BeatBoxSettings", Context.MODE_PRIVATE) }
     var searchHistory by remember { mutableStateOf(SearchHistory.load(searchPrefs)) }
     var searchFocused by remember { mutableStateOf(false) }
+    val searchFocusRequester = remember { FocusRequester() }
+    val showSearchBar = selectedTab == 2 || (selectedTab == 0 && isHomeSearchActive)
+    val navItems = remember(strings.lang) {
+        listOf(
+            BeatBoxNavItem(
+                icon = Icons.Outlined.Home,
+                selectedIcon = Icons.Rounded.Home,
+                label = strings.get("home")
+            ),
+            BeatBoxNavItem(
+                icon = Icons.AutoMirrored.Outlined.QueueMusic,
+                selectedIcon = Icons.AutoMirrored.Rounded.QueueMusic,
+                label = strings.get("playlists_short")
+            ),
+            BeatBoxNavItem(
+                icon = Icons.Outlined.LibraryMusic,
+                selectedIcon = Icons.Rounded.LibraryMusic,
+                label = strings.get("library")
+            )
+        )
+    }
+    LaunchedEffect(isHomeSearchActive, selectedTab) {
+        if (selectedTab == 0 && isHomeSearchActive) {
+            runCatching { searchFocusRequester.requestFocus() }
+        }
+    }
     // Boş metinle odaktan çıkmak da tamamlanmış bir arama sayılır.
     val rememberSearch: (String) -> Unit = { query ->
         val clean = query.trim()
@@ -145,153 +184,217 @@ fun BeatBoxScaffold(
             searchHistory = SearchHistory.load(searchPrefs)
         }
     }
+    val onSearchIconClick: () -> Unit = {
+        when (selectedTab) {
+            0 -> onToggleHomeSearch()
+            1 -> onTabSelected(2)
+            else -> runCatching { searchFocusRequester.requestFocus() }
+        }
+    }
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        containerColor = Color.Transparent,
-        topBar = {
-            Column(Modifier.statusBarsPadding()) {
-                // Tek yuva: kaydırılmadığında oval çubuk, kaydırıldığında
-                // compact pill. Yükseklik sabit olduğu için içerik zıplamaz.
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(80.dp)
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = !showCompactTopBar,
-                        enter = fadeIn(animationSpec = BeatBoxMotion.expressive()),
-                        exit = fadeOut(animationSpec = BeatBoxMotion.Snappy),
-                        modifier = Modifier.align(Alignment.Center)
-                    ) {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(64.dp)
-                            .border(
-                                width = 1.dp,
-                                brush = Brush.linearGradient(
-                                    listOf(
-                                        MaterialTheme.colorScheme.primary.copy(alpha = if (transparentTopBar) 0.15f else 0.35f),
-                                        MaterialTheme.colorScheme.onSurface.copy(alpha = if (transparentTopBar) 0.06f else 0.12f)
-                                    )
-                                ),
-                                shape = RoundedCornerShape(32.dp)
-                            ),
-                        shape = RoundedCornerShape(32.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (transparentTopBar) 0.25f else 0.85f),
-                        shadowElevation = if (transparentTopBar) 4.dp else 12.dp,
-                        tonalElevation = if (transparentTopBar) 1.dp else 4.dp
-                    ) {
-                    Row(
-                        Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        // Left side - EQ and Sleep Timer
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            IconButton(
-                                onClick = onOpenEQ,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .background(
-                                        MaterialTheme.colorScheme.primary.copy(0.15f),
-                                        CircleShape
-                                    )
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Equalizer,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                            IconButton(
-                                onClick = onOpenSleepTimer,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .background(
-                                        MaterialTheme.colorScheme.primary.copy(0.15f),
-                                        CircleShape
-                                    )
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Nightlight,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                        }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isLandscape = maxWidth > maxHeight && maxWidth >= 540.dp
 
-                        // Center - Visualizer
-                        Box(
-                            Modifier.weight(1f),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (tempoViz) {
-                                MusicVisualizer(isPlaying, visualizerState, modifier = Modifier.height(30.dp))
-                            }
-                        }
-
-                        // Right side - Profile ve Settings
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            IconButton(
-                                onClick = onProfileClick,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .background(
-                                        if (userProfile.isLoggedIn) MaterialTheme.colorScheme.primary.copy(0.25f) else MaterialTheme.colorScheme.primary.copy(0.15f),
-                                        CircleShape
-                                    )
-                            ) {
-                                Icon(
-                                    avatarIcons.getOrElse(userProfile.avatarId) { Icons.Rounded.Person },
-                                    contentDescription = strings.get("user_profile"),
-                                    tint = if (userProfile.isLoggedIn) MaterialTheme.colorScheme.primary else Color.Gray,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                            IconButton(
-                                onClick = onOpenSettings,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .background(
-                                        MaterialTheme.colorScheme.primary.copy(0.15f),
-                                        CircleShape
-                                    )
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Settings,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                        }
-                    }
-                }
+        Row(modifier = Modifier.fillMaxSize()) {
+            if (isLandscape) {
+                BeatBoxNavigationRail(
+                    selectedTab = selectedTab,
+                    onTabSelected = onTabSelected,
+                    items = navItems,
+                )
             }
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = showCompactTopBar,
-                        // Geniş çubukla aynı yuvayı ve boyutu paylaşır; bu
-                        // yüzden yalnızca içerik sade bir şekilde değişir.
-                        enter = fadeIn(animationSpec = BeatBoxMotion.expressive()),
-                        exit = fadeOut(animationSpec = BeatBoxMotion.Snappy),
-                        modifier = Modifier.align(Alignment.Center)
+
+            Scaffold(
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                containerColor = Color.Transparent,
+                topBar = {
+                    Column(
+                        Modifier
+                            .statusBarsPadding()
+                            .then(if (isLandscape) Modifier.displayCutoutPadding() else Modifier)
                     ) {
-                        CompactTopBar(
-                            strings = strings,
-                            userProfile = userProfile,
-                            avatarIcons = avatarIcons,
-                            onProfileClick = onCompactProfileClick,
-                            onSettingsClick = onCompactSettingsClick
-                        )
+                        // Tek yuva: kaydırılmadığında oval çubuk, kaydırıldığında
+                        // compact pill. Yükseklik sabit olduğu için içerik zıplamaz.
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(if (isLandscape) 68.dp else 80.dp)
+                                .padding(horizontal = 16.dp, vertical = if (isLandscape) 4.dp else 8.dp)
+                        ) {
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = !showCompactTopBar,
+                                enter = fadeIn(animationSpec = BeatBoxMotion.expressive()),
+                                exit = fadeOut(animationSpec = BeatBoxMotion.Snappy),
+                                modifier = Modifier.align(Alignment.Center)
+                            ) {
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(if (isLandscape) 56.dp else 64.dp)
+                                    .border(
+                                        width = 1.dp,
+                                        brush = Brush.linearGradient(
+                                            listOf(
+                                                MaterialTheme.colorScheme.primary.copy(alpha = if (transparentTopBar) 0.15f else 0.35f),
+                                                MaterialTheme.colorScheme.onSurface.copy(alpha = if (transparentTopBar) 0.06f else 0.12f)
+                                            )
+                                        ),
+                                        shape = RoundedCornerShape(32.dp)
+                                    ),
+                                shape = RoundedCornerShape(32.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (transparentTopBar) 0.25f else 0.85f),
+                                shadowElevation = if (transparentTopBar) 4.dp else 12.dp,
+                                tonalElevation = if (transparentTopBar) 1.dp else 4.dp
+                            ) {
+                            Row(
+                                Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                // Left side - Search (replaces EQ on Home) and Sleep Timer
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    val searchActiveNow = selectedTab == 0 && isHomeSearchActive
+                                    IconButton(
+                                        onClick = onSearchIconClick,
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .background(
+                                                MaterialTheme.colorScheme.primary.copy(if (searchActiveNow) 0.28f else 0.15f),
+                                                CircleShape
+                                            )
+                                    ) {
+                                        Icon(
+                                            imageVector = if (searchActiveNow) Icons.Rounded.Close else Icons.Rounded.Search,
+                                            contentDescription = strings.get(if (searchActiveNow) "search_close" else "search_hint"),
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = onOpenSleepTimer,
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .background(
+                                                MaterialTheme.colorScheme.primary.copy(0.15f),
+                                                CircleShape
+                                            )
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Nightlight,
+                                            null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                }
+
+                                // Center - Visualizer
+                                Box(
+                                    Modifier.weight(1f),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (tempoViz) {
+                                        MusicVisualizer(isPlaying, visualizerState, modifier = Modifier.height(30.dp))
+                                    }
+                                }
+
+                                // Right side - Profile ve Settings
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    IconButton(
+                                        onClick = onProfileClick,
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .background(
+                                                if (userProfile.isLoggedIn) MaterialTheme.colorScheme.primary.copy(0.25f) else MaterialTheme.colorScheme.primary.copy(0.15f),
+                                                CircleShape
+                                            )
+                                    ) {
+                                        Icon(
+                                            avatarIcons.getOrElse(userProfile.avatarId) { Icons.Rounded.Person },
+                                            contentDescription = strings.get("user_profile"),
+                                            tint = if (userProfile.isLoggedIn) MaterialTheme.colorScheme.primary else Color.Gray,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = onOpenSettings,
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .background(
+                                                MaterialTheme.colorScheme.primary.copy(0.15f),
+                                                CircleShape
+                                            )
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Settings,
+                                            null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
-                }
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = showCompactTopBar,
+                                enter = fadeIn(animationSpec = BeatBoxMotion.expressive()),
+                                exit = fadeOut(animationSpec = BeatBoxMotion.Snappy),
+                                modifier = Modifier.align(Alignment.Center)
+                            ) {
+                                CompactTopBar(
+                                    strings = strings,
+                                    userProfile = userProfile,
+                                    avatarIcons = avatarIcons,
+                                    onSearchClick = onSearchIconClick,
+                                    onProfileClick = onCompactProfileClick,
+                                    onSettingsClick = onCompactSettingsClick
+                                )
+                            }
+                        }
+
+                        // Live Listen Together Banner
+                        if (listenTogetherActive) {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = Color(0xFF00E676).copy(alpha = 0.16f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .border(1.dp, Color(0xFF00E676).copy(alpha = 0.48f), RoundedCornerShape(16.dp))
+                                    .clickable(onClick = onOpenListenTogether),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFF00E676)),
+                                    )
+                                    Icon(Icons.Rounded.Podcasts, null, tint = Color(0xFF00E676), modifier = Modifier.size(16.dp))
+                                    Text(
+                                        text = "${strings.get("listen_together_live")} • ${strings.get("listen_together_title")}",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Text(
+                                        text = "$listenTogetherCount",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color(0xFF00E676),
+                                    )
+                                }
+                            }
+                        }
 
             // Sleep Timer Indicator - Below TopBar
             val countdownActive = player.isSleepTimerRunning &&
@@ -382,14 +485,15 @@ fun BeatBoxScaffold(
                 }
             }
 
-            // Search bar only for Library tab (tab 2)
-            if (selectedTab == 2) {
+            // Search bar for Library tab (tab 2) or Home when activated from top-left Search icon
+            if (showSearchBar) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = onSearchQueryChange,
                         modifier = Modifier
                             .weight(1f)
+                            .focusRequester(searchFocusRequester)
                             .onFocusChanged { state ->
                                 if (searchFocused && !state.isFocused) rememberSearch(searchQuery)
                                 searchFocused = state.isFocused
@@ -399,22 +503,33 @@ fun BeatBoxScaffold(
                         placeholder = { Text(strings.get("search_hint")) },
                         leadingIcon = { Icon(Icons.Default.Search, null) },
                         trailingIcon = {
-                            IconButton(onClick = {
-                                try {
-                                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                        putExtra(RecognizerIntent.EXTRA_PROMPT, strings.get("search_hint"))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (searchQuery.isNotEmpty()) {
+                                    IconButton(onClick = { onSearchQueryChange("") }) {
+                                        Icon(
+                                            Icons.Rounded.Close,
+                                            contentDescription = strings.get("close"),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
                                     }
-                                    speechLauncher.launch(intent)
-                                } catch (e: Exception) {
-                                    Toast.makeText(ctx, strings.get("voice_search_unsupported"), Toast.LENGTH_SHORT).show()
                                 }
-                            }) {
-                                Icon(
-                                    Icons.Rounded.Mic,
-                                    contentDescription = strings.get("voice_search"),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
+                                IconButton(onClick = {
+                                    try {
+                                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                            putExtra(RecognizerIntent.EXTRA_PROMPT, strings.get("search_hint"))
+                                        }
+                                        speechLauncher.launch(intent)
+                                    } catch (e: Exception) {
+                                        Toast.makeText(ctx, strings.get("voice_search_unsupported"), Toast.LENGTH_SHORT).show()
+                                    }
+                                }) {
+                                    Icon(
+                                        Icons.Rounded.Mic,
+                                        contentDescription = strings.get("voice_search"),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
                             }
                         },
                         shape = RoundedCornerShape(28.dp),
@@ -425,18 +540,30 @@ fun BeatBoxScaffold(
                         )
                     )
                     Spacer(Modifier.width(8.dp))
-                    Box {
-                        IconButton(onClick = { showSortMenu = true }, modifier = Modifier.iconButtonShadow()) { Icon(Icons.AutoMirrored.Rounded.Sort, null, tint = MaterialTheme.colorScheme.onSurface) }
-                        DropdownMenu(showSortMenu, { showSortMenu = false }) {
-                            DropdownMenuItem(text = { Text(strings.get("sort_date")) }, onClick = { onSortOptionChange(SortOption.DATE); showSortMenu = false })
-                            DropdownMenuItem(text = { Text(strings.get("sort_name")) }, onClick = { onSortOptionChange(SortOption.NAME); showSortMenu = false })
+                    if (selectedTab == 2) {
+                        Box {
+                            IconButton(onClick = { showSortMenu = true }, modifier = Modifier.iconButtonShadow()) { Icon(Icons.AutoMirrored.Rounded.Sort, null, tint = MaterialTheme.colorScheme.onSurface) }
+                            DropdownMenu(showSortMenu, { showSortMenu = false }) {
+                                DropdownMenuItem(text = { Text(strings.get("sort_date")) }, onClick = { onSortOptionChange(SortOption.DATE); showSortMenu = false })
+                                DropdownMenuItem(text = { Text(strings.get("sort_name")) }, onClick = { onSortOptionChange(SortOption.NAME); showSortMenu = false })
+                            }
+                        }
+                    } else {
+                        IconButton(
+                            onClick = {
+                                onSearchQueryChange("")
+                                onToggleHomeSearch()
+                            },
+                            modifier = Modifier.iconButtonShadow()
+                        ) {
+                            Icon(Icons.Rounded.Close, contentDescription = strings.get("search_close"), tint = MaterialTheme.colorScheme.onSurface)
                         }
                     }
                 }
             }
 
             // Son aramalar: yalnız arama alanı odaktayken ve metin boşken görünür.
-            if (selectedTab == 2 && searchFocused && searchQuery.isBlank() && searchHistory.isNotEmpty()) {
+            if (showSearchBar && searchFocused && searchQuery.isBlank() && searchHistory.isNotEmpty()) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -523,30 +650,14 @@ fun BeatBoxScaffold(
                     onArtBoundsChange = onMiniArtBoundsChange
                 )
             }
-            // Bottom Navigation Bar - Aurora Glass
-            BeatBoxBottomBar(
-                selectedTab = selectedTab,
-                onTabSelected = onTabSelected,
-                items = remember(strings.lang) {
-                    listOf(
-                        BeatBoxNavItem(
-                            icon = Icons.Outlined.Home,
-                            selectedIcon = Icons.Rounded.Home,
-                            label = strings.get("home")
-                        ),
-                        BeatBoxNavItem(
-                            icon = Icons.AutoMirrored.Outlined.QueueMusic,
-                            selectedIcon = Icons.AutoMirrored.Rounded.QueueMusic,
-                            label = strings.get("playlists_short")
-                        ),
-                        BeatBoxNavItem(
-                            icon = Icons.Outlined.LibraryMusic,
-                            selectedIcon = Icons.Rounded.LibraryMusic,
-                            label = strings.get("library")
-                        )
-                    )
-                }
-            )
+            // Bottom Navigation Bar - Aurora Glass (portrait only; landscape uses left Navigation Rail)
+            if (!isLandscape) {
+                BeatBoxBottomBar(
+                    selectedTab = selectedTab,
+                    onTabSelected = onTabSelected,
+                    items = navItems,
+                )
+            }
         }
     },
         floatingActionButton = {
@@ -569,6 +680,75 @@ fun BeatBoxScaffold(
         },
         content = content
     )
+        }
+    }
+}
+
+@Composable
+private fun BeatBoxNavigationRail(
+    selectedTab: Int,
+    onTabSelected: (Int) -> Unit,
+    items: List<BeatBoxNavItem>,
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val idle = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+    Surface(
+        modifier = Modifier
+            .fillMaxHeight()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .displayCutoutPadding()
+            .padding(start = 10.dp, top = 8.dp, bottom = 8.dp)
+            .width(96.dp)
+            .border(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    listOf(
+                        primary.copy(alpha = 0.40f),
+                        Color.White.copy(alpha = 0.12f),
+                    ),
+                ),
+                shape = RoundedCornerShape(28.dp),
+            ),
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.80f),
+        shadowElevation = 12.dp,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(vertical = 12.dp, horizontal = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            items.forEachIndexed { index, item ->
+                val selected = selectedTab == index
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(if (selected) primary.copy(alpha = 0.22f) else Color.Transparent)
+                        .clickable { onTabSelected(index) }
+                        .padding(vertical = 10.dp, horizontal = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = if (selected) item.selectedIcon else item.icon,
+                        contentDescription = item.label,
+                        tint = if (selected) primary else idle,
+                        modifier = Modifier.size(26.dp),
+                    )
+                    Text(
+                        text = item.label,
+                        fontSize = 11.5.sp,
+                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        color = if (selected) primary else idle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
 }
 
 // Hero yukarı kaydığında görünen kompakt çubuk. Geniş çubukla aynı
@@ -579,6 +759,7 @@ private fun CompactTopBar(
     strings: Strings,
     userProfile: UserProfile,
     avatarIcons: List<ImageVector>,
+    onSearchClick: () -> Unit,
     onProfileClick: () -> Unit,
     onSettingsClick: () -> Unit
 ) {
@@ -611,14 +792,28 @@ private fun CompactTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                text = strings.get("app_name"),
-                fontSize = 18.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.5.sp,
-                color = onSurface,
-                modifier = Modifier.padding(start = 12.dp)
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                IconButton(
+                    onClick = onSearchClick,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(primary.copy(0.15f), CircleShape)
+                ) {
+                    Icon(
+                        Icons.Rounded.Search,
+                        contentDescription = strings.get("search_hint"),
+                        tint = primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Text(
+                    text = strings.get("app_name"),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.5.sp,
+                    color = onSurface,
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 IconButton(

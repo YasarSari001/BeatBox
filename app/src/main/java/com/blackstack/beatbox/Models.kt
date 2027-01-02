@@ -1,7 +1,6 @@
 package com.blackstack.beatbox
 
 import android.net.Uri
-import androidx.compose.ui.graphics.Color
 import java.util.UUID
 
 enum class AuthProvider(val label: String) {
@@ -52,15 +51,6 @@ data class AudioFile(
     val albumArtist: String? = null,
     val albumName: String? = null
 )
-
-fun String.parseTimeMs(): Long {
-    val parts = this.split(":").mapNotNull { it.trim().toLongOrNull() }
-    return when (parts.size) {
-        2 -> (parts[0] * 60 + parts[1]) * 1000L
-        3 -> (parts[0] * 3600 + parts[1] * 60 + parts[2]) * 1000L
-        else -> this.toLongOrNull() ?: 0L
-    }
-}
 
 data class Playlist(
     val name: String,

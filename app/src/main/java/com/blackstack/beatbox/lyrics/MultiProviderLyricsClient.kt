@@ -20,7 +20,6 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
 import retrofit2.http.Query
 import retrofit2.http.Path
-import retrofit2.http.Url
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 

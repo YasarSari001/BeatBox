@@ -88,4 +88,44 @@ class DesktopUpdateTest {
             file.delete()
         }
     }
+
+    @Test
+    fun `windows guncelleyici betigi eski kurulumu kapatip kurulum sonrasi Neuro yu baslatir`() {
+        val script = DesktopUpdateChecker.buildWindowsUpdaterScript(
+            pid = 4242L,
+            installerPath = "C:\\Users\\Test's\\AppData\\Local\\Temp\\Neuro-update-1.exe",
+            localAppDataDir = "C:\\Users\\Test's\\AppData\\Local",
+            errorLogPath = "C:\\Users\\Test's\\AppData\\Local\\Temp\\neuro-update-error.log",
+        )
+
+        assertTrue("4242" in script)
+        assertTrue("C:\\Users\\Test''s\\AppData\\Local\\Temp\\Neuro-update-1.exe" in script)
+        assertTrue("-Wait -PassThru" in script)
+        assertTrue("Neuro\\Neuro.exe" in script)
+        assertTrue("BeatBox\\" in script)
+        assertTrue("neuro-update-error.log" in script)
+    }
+
+    @Test
+    fun `cleanupTempInstallers yalnizca esik sureyi gecen gecici dosyalari siler`() {
+        val tmp = File(System.getProperty("java.io.tmpdir"))
+        val oldExe = File.createTempFile("Neuro-update-test-", ".exe", tmp)
+        val freshExe = File.createTempFile("Neuro-update-test-fresh-", ".exe", tmp)
+        val oldPs1 = File.createTempFile("Neuro-updater-test-", ".ps1", tmp)
+        try {
+            oldExe.setLastModified(System.currentTimeMillis() - 600_000L)
+            oldPs1.setLastModified(System.currentTimeMillis() - 600_000L)
+            freshExe.setLastModified(System.currentTimeMillis())
+
+            val removed = DesktopUpdateChecker.cleanupTempInstallers(minAgeMs = 120_000L)
+            assertTrue(removed >= 2)
+            assertFalse(oldExe.exists())
+            assertFalse(oldPs1.exists())
+            assertTrue(freshExe.exists())
+        } finally {
+            oldExe.delete()
+            freshExe.delete()
+            oldPs1.delete()
+        }
+    }
 }

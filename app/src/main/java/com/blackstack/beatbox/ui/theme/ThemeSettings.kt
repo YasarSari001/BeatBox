@@ -60,17 +60,19 @@ val LocalHapticEnabled = staticCompositionLocalOf { true }
 /** Aktif titreşim gücü; [BeatBoxTheme] tarafından sağlanır. */
 val LocalHapticLevel = staticCompositionLocalOf { HapticLevel.LIGHT }
 
-/** Material Color Utilities'in varsayılan mor tohumu. */
-val DefaultThemeSeedColor = Color(0xFF6750A4)
+/** Neuro varsayılan canlı siber camgöbeği tohumu. */
+val DefaultThemeSeedColor = Color(0xFF00E5FF)
 
-/** Metrolist ile aynı hazır renk paleti. */
+/** Canlı, doygun hazır renk paleti. */
 val ThemeSeedPresets: List<Color> = listOf(
-    Color(0xFF6750A4),
-    Color(0xFF006A6A),
-    Color(0xFF386A20),
-    Color(0xFF8C4A60),
-    Color(0xFF9C4146),
-    Color(0xFF765A00),
+    Color(0xFF00E5FF), // Siber Camgöbeği
+    Color(0xFF7C3AED), // Elektrik Mor
+    Color(0xFFFF2E93), // Neon Pembe
+    Color(0xFFFF3D5A), // Kızıl Nabız
+    Color(0xFFFF9E00), // Güneş Kehribarı
+    Color(0xFF00E676), // Zümrüt Yeşil
+    Color(0xFF2979FF), // Kobalt Mavi
+    Color(0xFFFF6E40), // Mercan Turuncu
 )
 
 /**
@@ -84,7 +86,7 @@ data class ThemeConfig(
     val materialYou: Boolean = true,
     val dynamicTheme: Boolean = true,
     val selectedThemeColor: Color = DefaultThemeSeedColor,
-    val paletteStyle: ThemePaletteStyle = ThemePaletteStyle.TONAL_SPOT,
+    val paletteStyle: ThemePaletteStyle = ThemePaletteStyle.VIBRANT,
     val uiEnhancements: Boolean = true,
     /** Kaydırma sırasındaki hareket bulanıklılığı açık mı. */
     val motionBlurEnabled: Boolean = true,

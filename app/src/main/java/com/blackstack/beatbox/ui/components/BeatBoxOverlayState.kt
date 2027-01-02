@@ -32,6 +32,8 @@ class BeatBoxOverlayState {
     var showHistory by mutableStateOf(false)
     var showAuth by mutableStateOf(false)
     var showProfile by mutableStateOf(false)
+    var showListenTogether by mutableStateOf(false)
+    var showSetupWizard by mutableStateOf(false)
 
     /** Alt tarafta kısa süre görünen mikro bildirim. */
     var toastMessage by mutableStateOf<String?>(null)
@@ -66,14 +68,17 @@ class BeatBoxOverlayState {
         if (showHistory) append("history;")
         if (showAuth) append("auth;")
         if (showProfile) append("profile;")
+        if (showListenTogether) append("listen_together;")
+        if (showSetupWizard) append("setup_wizard;")
     }
 
     /** Tam ekran katmanlardan biri açık mı? Geri tuşu ve erişilebilirlik için. */
     val hasFullScreenOverlay: Boolean
-        get() = showPlayer || playlistDetail != null || showSettings
+        get() = showPlayer || playlistDetail != null || showSettings || showSetupWizard
 
     /** Açık bir katman varsa geri tuşu önce onu kapatır. */
     fun closeTopmost(): Boolean = when {
+        showSetupWizard -> { showSetupWizard = false; true }
         showPlayer -> { showPlayer = false; true }
         playlistDetail != null -> { playlistDetail = null; true }
         showSettings -> { showSettings = false; true }

@@ -69,7 +69,11 @@ object DesktopUpdateChecker {
 
     /** Geçici kurulum dosyalarının ad kalıbı (temizlik için ortak tutulur). */
     private const val INSTALLER_PREFIX = "Neuro-update-"
+    private const val LEGACY_INSTALLER_PREFIX = "BeatBox-update-"
     private const val INSTALLER_SUFFIX = ".exe"
+    private const val UPDATER_SCRIPT_PREFIX = "Neuro-updater-"
+    private const val UPDATER_SCRIPT_SUFFIX = ".ps1"
+    private const val UPDATE_ERROR_LOG = "neuro-update-error.log"
 
     /** Denetimin sonucu; Hakkında ekranında gösterilir. */
     sealed interface Result {
@@ -193,25 +197,37 @@ object DesktopUpdateChecker {
     /**
      * İndirilen kurulum paketini uygulama kapandıktan sonra başlatır.
      *
-     * Kurulum dosyaları çalışan uygulama tarafından kilitli olduğu için
-     * sabit bir gecikme yerine bu sürecin gerçekten bitmesi beklenir: Windows'ta
-     * `Wait-Process`, diğer platformlarda `kill -0` yoklaması. Bekleme ayrı bir
-     * yardımcı süreçte yapıldığı için çağıran taraf hemen uygulamayı kapatabilir.
+     * Kurulum dosyaları çalışan uygulama tarafından kilitli olduğu için önce
+     * bu sürecin ve varsa tepside bekleyen diğer Neuro/BeatBox örneklerinin
+     * bitmesi beklenir; ardından kurulum bitene dek beklenip başarılı olursa
+     * yeni Neuro sürümü otomatik yeniden başlatılır.
      */
     fun installAfterExit(installer: File): Boolean = runCatching {
         val pid = ProcessHandle.current().pid()
         val path = installer.absolutePath
         val helper = if (isWindows()) {
-            val quoted = path.replace("'", "''")
+            val localAppData = System.getenv("LOCALAPPDATA")
+                ?: File(System.getProperty("user.home"), "AppData\\Local").absolutePath
+            val errorLog = File(System.getProperty("java.io.tmpdir"), UPDATE_ERROR_LOG).absolutePath
+            val script = buildWindowsUpdaterScript(
+                pid = pid,
+                installerPath = path,
+                localAppDataDir = localAppData,
+                errorLogPath = errorLog,
+            )
+            val scriptFile = File.createTempFile(UPDATER_SCRIPT_PREFIX, UPDATER_SCRIPT_SUFFIX)
+            val bom = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
+            scriptFile.writeBytes(bom + script.toByteArray(Charsets.UTF_8))
             listOf(
                 "powershell.exe",
                 "-NoProfile",
                 "-NonInteractive",
                 "-WindowStyle",
                 "Hidden",
-                "-Command",
-                "Wait-Process -Id $pid -ErrorAction SilentlyContinue; " +
-                    "Start-Process -FilePath '$quoted'",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                scriptFile.absolutePath,
             )
         } else {
             listOf(
@@ -228,15 +244,86 @@ object DesktopUpdateChecker {
     }.getOrDefault(false)
 
     /**
-     * Önceki oturumlardan kalan geçici kurulum dosyalarını siler.
-     *
-     * Kurulum başlatıldıktan sonra dosya yerinde kalır (kurulum sihirbazı
-     * onu çalıştırır), bu yüzden gerçek temizlik bir sonraki açılışta yapılır.
+     * Windows'ta güncelleme kurulumunu uygulama kapandıktan sonra güvenli ve
+     * senkron biçimde çalıştırıp bitince Neuro'yu yeniden başlatan PowerShell betiği.
      */
-    fun cleanupTempInstallers(): Int {
-        val dir = File(System.getProperty("java.io.tmpdir")) ?: return 0
+    internal fun buildWindowsUpdaterScript(
+        pid: Long,
+        installerPath: String,
+        localAppDataDir: String,
+        errorLogPath: String,
+    ): String {
+        fun psQuote(raw: String): String = "'${raw.replace("'", "''")}'"
+        val qInstaller = psQuote(installerPath)
+        val qLocalAppData = psQuote(localAppDataDir)
+        val qErrorLog = psQuote(errorLogPath)
+        return """
+            ${'$'}ErrorActionPreference = 'Continue'
+            ${'$'}installer = $qInstaller
+            ${'$'}localAppData = $qLocalAppData
+            ${'$'}errorLog = $qErrorLog
+            try {
+                ${'$'}deadline = (Get-Date).AddSeconds(15)
+                while ((Get-Date) -lt ${'$'}deadline) {
+                    ${'$'}proc = Get-Process -Id $pid -ErrorAction SilentlyContinue
+                    if (${'$'}null -eq ${'$'}proc) { break }
+                    Start-Sleep -Milliseconds 200
+                }
+                if (Get-Process -Id $pid -ErrorAction SilentlyContinue) {
+                    Stop-Process -Id $pid -Force -ErrorAction SilentlyContinue
+                }
+                ${'$'}neuroDir = Join-Path ${'$'}localAppData 'Neuro\'
+                ${'$'}beatBoxDir = Join-Path ${'$'}localAppData 'BeatBox\'
+                Get-Process -ErrorAction SilentlyContinue | Where-Object {
+                    ${'$'}_.Id -ne $pid -and ${'$'}_.Path -and (
+                        ${'$'}_.Path.StartsWith(${'$'}neuroDir, [System.StringComparison]::OrdinalIgnoreCase) -or
+                        ${'$'}_.Path.StartsWith(${'$'}beatBoxDir, [System.StringComparison]::OrdinalIgnoreCase)
+                    )
+                } | Stop-Process -Force -ErrorAction SilentlyContinue
+                Start-Sleep -Milliseconds 600
+
+                ${'$'}installProc = Start-Process -FilePath ${'$'}installer -Wait -PassThru
+                ${'$'}code = if (${'$'}null -ne ${'$'}installProc) { ${'$'}installProc.ExitCode } else { -1 }
+                if (${'$'}code -eq 0 -or ${'$'}code -eq 3010) {
+                    Remove-Item -LiteralPath ${'$'}installer -Force -ErrorAction SilentlyContinue
+                    ${'$'}neuroExe = Join-Path ${'$'}localAppData 'Neuro\Neuro.exe'
+                    ${'$'}legacyExe = Join-Path ${'$'}localAppData 'BeatBox\BeatBox.exe'
+                    if (Test-Path -LiteralPath ${'$'}neuroExe) {
+                        Start-Process -FilePath ${'$'}neuroExe
+                    } elseif (Test-Path -LiteralPath ${'$'}legacyExe) {
+                        Start-Process -FilePath ${'$'}legacyExe
+                    }
+                } else {
+                    "Update installer exited with code ${'$'}code (${'$'}installer)" | Out-File -LiteralPath ${'$'}errorLog -Encoding UTF8
+                }
+            } catch {
+                ${'$'}_.Exception.ToString() | Out-File -LiteralPath ${'$'}errorLog -Encoding UTF8
+            } finally {
+                if (${'$'}PSCommandPath) {
+                    Remove-Item -LiteralPath ${'$'}PSCommandPath -Force -ErrorAction SilentlyContinue
+                }
+            }
+        """.trimIndent()
+    }
+
+    /**
+     * Önceki oturumlardan kalan geçici kurulum ve betik dosyalarını siler.
+     *
+     * Aktif çalışan bir güncelleme betiğiyle çakışmamak için varsayılan olarak
+     * yalnızca [minAgeMs] süreden eski artıklar silinir.
+     */
+    fun cleanupTempInstallers(minAgeMs: Long = 120_000L): Int {
+        val dirPath = System.getProperty("java.io.tmpdir") ?: return 0
+        val dir = File(dirPath)
+        val cutoff = System.currentTimeMillis() - minAgeMs
         val stale = dir.listFiles { file ->
-            file.isFile && file.name.startsWith(INSTALLER_PREFIX) && file.name.endsWith(INSTALLER_SUFFIX)
+            if (!file.isFile) return@listFiles false
+            val matchesInstaller = (file.name.startsWith(INSTALLER_PREFIX) ||
+                file.name.startsWith(LEGACY_INSTALLER_PREFIX)) &&
+                file.name.endsWith(INSTALLER_SUFFIX)
+            val matchesScript = file.name.startsWith(UPDATER_SCRIPT_PREFIX) &&
+                file.name.endsWith(UPDATER_SCRIPT_SUFFIX)
+            (matchesInstaller || matchesScript) && file.lastModified() <= cutoff
         } ?: return 0
         return stale.count { it.delete() }
     }

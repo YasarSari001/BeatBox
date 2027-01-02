@@ -8,8 +8,11 @@ object SongMetadataMatcher {
     fun isUnknownArtist(artist: String?): Boolean =
         SongMetadataCoreMatcher.isUnknownArtist(artist)
 
-    fun isMissingAlbum(album: String?): Boolean =
-        SongMetadataCoreMatcher.isMissingAlbum(album)
+    fun isMissingAlbum(album: String?, folderName: String? = null): Boolean =
+        SongMetadataCoreMatcher.isMissingAlbum(album, folderName)
+
+    fun needsTitleCleanup(rawTitle: String, rawArtist: String? = null): Boolean =
+        SongMetadataCoreMatcher.needsTitleCleanup(rawTitle, rawArtist)
 
     fun normalize(text: String): String =
         SongMetadataCoreMatcher.normalize(text)

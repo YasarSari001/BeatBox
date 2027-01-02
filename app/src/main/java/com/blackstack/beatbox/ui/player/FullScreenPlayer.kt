@@ -35,7 +35,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -87,6 +86,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Nightlight
+import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Share
@@ -179,8 +179,10 @@ import com.blackstack.beatbox.ui.lyrics.LyricsShareCardSheet
 import com.blackstack.beatbox.ui.lyrics.ShareCardLine
 import com.blackstack.beatbox.ui.lyrics.findLyricsLineIndex
 import com.blackstack.beatbox.ui.lyrics.shiftLyrics
+import com.blackstack.beatbox.listentogether.ListenTogetherManager
 import com.blackstack.beatbox.metadata.CanvasSourceKind
 import com.blackstack.beatbox.metadata.SongCanvasRepository
+import androidx.compose.foundation.layout.displayCutoutPadding
 import com.blackstack.beatbox.ui.settings.PlayerStyleSettingsScreen
 import com.blackstack.beatbox.ui.settings.playerBackgroundLabel
 import com.blackstack.beatbox.ui.settings.playerTypeLabel
@@ -225,6 +227,7 @@ fun FullScreenPlayer(
     onQueueChange: ((List<AudioFile>) -> Unit)? = null,
     onOpenEQ: (() -> Unit)? = null,
     onOpenSleepTimer: (() -> Unit)? = null,
+    onOpenListenTogether: (() -> Unit)? = null,
     visualizerState: VisualizerState,
     heroSourceBounds: Rect? = null,
 ) {
@@ -752,9 +755,6 @@ fun FullScreenPlayer(
                     onNext = onNext,
                     onCollapse = closePlayer,
                     onSeekBy = onSeekBy,
-                    onToggleVinylMode = {
-                        PlayerStylePreferences.update(player.prefs) { it.copy(vinylMode = !it.vinylMode) }
-                    },
                     onOpenLyrics = { inlineLyricsVisible = true },
                     onArtBoundsChange = { rect -> artBounds = rect },
                 )
@@ -956,10 +956,12 @@ fun FullScreenPlayer(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .navigationBarsPadding(),
+                .navigationBarsPadding()
+                .displayCutoutPadding(),
         ) {
-            val isLandscapeTwoPane = maxWidth >= 600.dp && maxWidth > maxHeight
+            val isLandscapeTwoPane = maxWidth >= 500.dp && maxWidth > maxHeight
             val compactHeight = maxHeight < 660.dp
+            val shortLandscape = maxHeight < 440.dp
 
             if (isLandscapeTwoPane) {
                 Row(
@@ -984,9 +986,6 @@ fun FullScreenPlayer(
                             onNext = onNext,
                             onCollapse = closePlayer,
                             onSeekBy = onSeekBy,
-                            onToggleVinylMode = {
-                                PlayerStylePreferences.update(player.prefs) { it.copy(vinylMode = !it.vinylMode) }
-                            },
                             onOpenLyrics = { inlineLyricsVisible = true },
                             onArtBoundsChange = { artBounds = it },
                         )
@@ -1015,9 +1014,9 @@ fun FullScreenPlayer(
                         }
                         Column(modifier = Modifier.fillMaxWidth()) {
                             titleAndActionRow()
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(if (shortLandscape) 4.dp else 8.dp))
                             seekAndBadgesSection()
-                            Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(if (shortLandscape) 4.dp else 10.dp))
                             MetrolistPrimaryControls(
                                 playerType = styleConfig.playerType,
                                 isPlaying = isPlaying,
@@ -1035,7 +1034,7 @@ fun FullScreenPlayer(
                                 compactHeight = true,
                                 modifier = Modifier.chromeEntrance(4),
                             )
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(if (shortLandscape) 2.dp else 6.dp))
                             MetrolistBottomControls(
                                 playerType = styleConfig.playerType,
                                 isShuffle = isShuffle,
@@ -1347,6 +1346,7 @@ fun FullScreenPlayer(
                 onSearchCanvasOnline = {
                     scope.launch {
                         SongCanvasRepository.setHidden(context, a, false)
+                        Toast.makeText(context, strings.get("canvas_searching_online"), Toast.LENGTH_SHORT).show()
                         val found = SongCanvasRepository.resolveForTrack(
                             context = context,
                             audio = a,
@@ -1356,9 +1356,14 @@ fun FullScreenPlayer(
                         )
                         if (found != null) {
                             fetchedCanvas = found
-                            Toast.makeText(context, strings.get("canvas_clip_saved"), Toast.LENGTH_SHORT).show()
+                            val msgKey = when (found.source) {
+                                CanvasSourceKind.SPOTIFY_CANVAS -> "canvas_found_spotify"
+                                CanvasSourceKind.APPLE_MUSIC_MOTION -> "canvas_found_apple"
+                                CanvasSourceKind.LOCAL_FILE -> "canvas_clip_saved"
+                            }
+                            Toast.makeText(context, strings.get(msgKey), Toast.LENGTH_SHORT).show()
                         } else {
-                            Toast.makeText(context, strings.get("canvas_online_not_found"), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, strings.get("canvas_not_found_online"), Toast.LENGTH_SHORT).show()
                         }
                     }
                 },
@@ -1381,6 +1386,7 @@ fun FullScreenPlayer(
                 onSongInfo = { showSongInfoDialog = true },
                 onSpeed = { showSpeedDialog = true },
                 onCarMode = { showCarMode = true },
+                onOpenListenTogether = onOpenListenTogether,
                 abLoopLabel = when {
                     loopStartMs == null -> strings.get("ab_loop_set_a")
                     loopEndMs == null -> strings.get("ab_loop_set_b")
@@ -1671,13 +1677,24 @@ fun FullScreenPlayer(
         if (showCarMode) {
             CarModeOverlay(
                 audio = a,
+                nextAudio = nextNeighbor,
                 isPlaying = isPlaying,
+                isFav = isFav,
+                isShuffle = isShuffle,
+                repeatMode = repeatMode,
                 strings = strings,
                 positionProvider = { player.getCurrentPosition() },
                 durationMs = a.duration,
+                onSeekTo = { targetMs ->
+                    pos = targetMs.toFloat()
+                    player.seekTo(targetMs.toInt())
+                },
                 onPlayPause = onPlayPause,
                 onNext = onNext,
                 onPrev = onPrev,
+                onToggleFav = onToggleFav,
+                onShuffle = onShuffle,
+                onRepeat = onRepeat,
                 onDismiss = { showCarMode = false },
             )
         }
@@ -1795,6 +1812,7 @@ private fun PlayerToolsSheet(
     onSongInfo: () -> Unit,
     onSpeed: () -> Unit,
     onCarMode: () -> Unit,
+    onOpenListenTogether: (() -> Unit)? = null,
     abLoopLabel: String,
     abLoopDetail: String?,
     onAbLoopAction: () -> Unit,
@@ -1983,6 +2001,18 @@ private fun PlayerToolsSheet(
                     onCarMode()
                 },
             )
+            if (onOpenListenTogether != null) {
+                val ltActive = ListenTogetherManager.uiState.collectAsState().value.isActive
+                ToolActionRow(
+                    icon = Icons.Rounded.Podcasts,
+                    title = strings.get("listen_together_title"),
+                    trailing = if (ltActive) strings.get("listen_together_live") else null,
+                    onClick = {
+                        onDismiss()
+                        onOpenListenTogether()
+                    },
+                )
+            }
         }
     }
 }

@@ -36,9 +36,6 @@ object DeviceProfile {
         return overrideState ?: DevicePerformance.autoReduce(context)
     }
 
-    /** Cihazın kendi sınıfından dolayı kısılmış olup olmadığı. */
-    fun isAutoReduced(context: Context): Boolean = DevicePerformance.autoReduce(context)
-
     /**
      * Kullanıcının açık seçimi; `null` otomatik moda döner.
      * Değişiklik, [rememberPerformanceMode] okuyan tüm bileşenleri anında

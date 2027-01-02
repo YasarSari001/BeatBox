@@ -1,6 +1,7 @@
 package com.blackstack.beatbox
 
 import com.blackstack.beatbox.i18n.extraTranslations
+import com.blackstack.beatbox.i18n.featureTranslations
 import com.blackstack.beatbox.i18n.playerStyleTranslations
 
 class Strings(val lang: AppLanguage) {
@@ -127,11 +128,6 @@ class Strings(val lang: AppLanguage) {
             "de" to "Equalizer", "it" to "Equalizzatore", "pt" to "Equalizador", "ru" to "Эквалайзер",
             "ja" to "イコライザー", "zh" to "均衡器", "ar" to "المعادل", "ko" to "이퀄라이저"
         ),
-        "theme" to mapOf(
-            "en" to "Theme", "tr" to "Tema", "es" to "Tema", "fr" to "Thème",
-            "de" to "Design", "it" to "Tema", "pt" to "Tema", "ru" to "Тема",
-            "ja" to "テーマ", "zh" to "主题", "ar" to "المظهر", "ko" to "테마"
-        ),
         "language" to mapOf(
             "en" to "Language", "tr" to "Dil", "es" to "Idioma", "fr" to "Langue",
             "de" to "Sprache", "it" to "Lingua", "pt" to "Idioma", "ru" to "Язык",
@@ -203,11 +199,6 @@ class Strings(val lang: AppLanguage) {
             "en" to "Audio", "tr" to "Ses", "es" to "Audio", "fr" to "Audio",
             "de" to "Audio", "it" to "Audio", "pt" to "Áudio", "ru" to "Аудио",
             "ja" to "オーディオ", "zh" to "音频", "ar" to "الصوت", "ko" to "오디오"
-        ),
-        "general" to mapOf(
-            "en" to "General", "tr" to "Genel", "es" to "General", "fr" to "Général",
-            "de" to "Allgemein", "it" to "Generale", "pt" to "Geral", "ru" to "Общие",
-            "ja" to "一般", "zh" to "常规", "ar" to "عام", "ko" to "일반"
         ),
         "personalization" to mapOf(
             "en" to "Personalization & Summary", "tr" to "Kişiselleştirme & Özet", "es" to "Personalización y resumen",
@@ -405,21 +396,11 @@ class Strings(val lang: AppLanguage) {
             "de" to "Löschen", "it" to "Elimina", "pt" to "Excluir", "ru" to "Удалить",
             "ja" to "削除", "zh" to "删除", "ar" to "حذف", "ko" to "삭제"
         ),
-        "same_artist_songs" to mapOf(
-            "en" to "Same Artist Songs", "tr" to "Aynı Sanatçının Şarkıları", "es" to "Canciones del mismo artista", "fr" to "Chansons du même artiste",
-            "de" to "Songs desselben Künstlers", "it" to "Canzoni dello stesso artista", "pt" to "Músicas do mesmo artista", "ru" to "Песни того же исполнителя",
-            "ja" to "同じアーティストの曲", "zh" to "同一艺术家的歌曲", "ar" to "أغاني نفس الفنان", "ko" to "같은 아티스트의 노래"
-        ),
         "welcome" to mapOf(
             "en" to "Welcome to Neuro", "tr" to "Neuro'ya Hoş Geldiniz", "es" to "Bienvenido a Neuro",
             "fr" to "Bienvenue sur Neuro", "de" to "Willkommen bei Neuro", "it" to "Benvenuto su Neuro",
             "pt" to "Bem-vindo ao Neuro", "ru" to "Добро пожаловать в Neuro", "ja" to "Neuroへようこそ",
             "zh" to "欢迎使用Neuro", "ar" to "مرحبا بك في Neuro", "ko" to "Neuro에 오신 것을 환영합니다"
-        ),
-        "ready" to mapOf(
-            "en" to "Let's Go!", "tr" to "Başlayalım!", "es" to "¡Vamos!", "fr" to "Allons-y!",
-            "de" to "Los geht's!", "it" to "Andiamo!", "pt" to "Vamos lá!", "ru" to "Поехали!",
-            "ja" to "始めましょう！", "zh" to "开始吧！", "ar" to "هيا بنا!", "ko" to "시작합시다!"
         ),
         "min_short" to mapOf(
             "en" to "min", "tr" to "dk", "es" to "min", "fr" to "min",
@@ -614,11 +595,6 @@ class Strings(val lang: AppLanguage) {
             "ar" to "Neuro\nتم التطوير بواسطة BlackStack Labs\n\nالملاحظات: dev.blackstackslabs@gmail.com",
             "ko" to "Neuro\nBlackStack Labs에서 개발\n\n피드백: dev.blackstackslabs@gmail.com"
         ),
-        "gradient" to mapOf(
-            "en" to "Gradient", "tr" to "Geçişli", "es" to "Degradado", "fr" to "Dégradé",
-            "de" to "Verlauf", "it" to "Sfumatura", "pt" to "Gradiente", "ru" to "Градиент",
-            "ja" to "グラデーション", "zh" to "渐变", "ar" to "تدرج", "ko" to "그라데이션"
-        ),
         "skip" to mapOf(
             "en" to "Skip", "tr" to "Atla", "es" to "Saltar", "fr" to "Passer",
             "de" to "Überspringen", "it" to "Salta", "pt" to "Pular", "ru" to "Пропустить",
@@ -633,11 +609,6 @@ class Strings(val lang: AppLanguage) {
             "en" to "Previous", "tr" to "Önceki", "es" to "Anterior", "fr" to "Précédent",
             "de" to "Zurück", "it" to "Precedente", "pt" to "Anterior", "ru" to "Назад",
             "ja" to "前へ", "zh" to "上一步", "ar" to "السابق", "ko" to "이전"
-        ),
-        "default" to mapOf(
-            "en" to "Default", "tr" to "Varsayılan", "es" to "Predeterminado", "fr" to "Par défaut",
-            "de" to "Standard", "it" to "Predefinito", "pt" to "Padrão", "ru" to "По умолчанию",
-            "ja" to "デフォルト", "zh" to "默认", "ar" to "افتراضي", "ko" to "기본값"
         ),
         "system_default" to mapOf(
             "en" to "System Default", "tr" to "Sistem Varsayılanı", "es" to "Predeterminado del sistema", "fr" to "Par défaut du système",
@@ -661,37 +632,10 @@ class Strings(val lang: AppLanguage) {
             "pt" to "Carregando letras...", "ru" to "Загрузка текста...", "ja" to "歌詞を読み込んでいます...",
             "zh" to "加载歌词中...", "ar" to "تحميل الكلمات...", "ko" to "가사 로딩 중..."
         ),
-        "lyrics_intro" to mapOf(
-            "en" to "Instrumental intro", "tr" to "Müzik girişi", "es" to "Introducción instrumental",
-            "fr" to "Introduction instrumentale", "de" to "Instrumentales Intro", "it" to "Introduzione strumentale",
-            "pt" to "Introdução instrumental", "ru" to "Инструментальное вступление", "ja" to "インスト前奏",
-            "zh" to "器乐前奏", "ar" to "مقدمة موسيقية", "ko" to "연주 인트로"
-        ),
-        "lyrics_error" to mapOf(
-            "en" to "Lyrics error", "tr" to "Şarkı sözü hatası", "es" to "Error de letras",
-            "fr" to "Erreur de paroles", "de" to "Textfehler", "it" to "Errore testi",
-            "pt" to "Erro de letras", "ru" to "Ошибка текста", "ja" to "歌詞エラー",
-            "zh" to "歌词错误", "ar" to "خطأ في الكلمات", "ko" to "가사 오류"
-        ),
         "retry" to mapOf(
             "en" to "Retry", "tr" to "Tekrar Dene", "es" to "Reintentar", "fr" to "Réessayer",
             "de" to "Wiederholen", "it" to "Riprova", "pt" to "Tentar novamente", "ru" to "Повторить",
             "ja" to "再試行", "zh" to "重试", "ar" to "إعادة المحاولة", "ko" to "재시도"
-        ),
-        "bluetooth" to mapOf(
-            "en" to "Bluetooth", "tr" to "Bluetooth", "es" to "Bluetooth", "fr" to "Bluetooth",
-            "de" to "Bluetooth", "it" to "Bluetooth", "pt" to "Bluetooth", "ru" to "Bluetooth",
-            "ja" to "Bluetooth", "zh" to "蓝牙", "ar" to "بلوتوث", "ko" to "블루투스"
-        ),
-        "headphones" to mapOf(
-            "en" to "Headphones", "tr" to "Kulaklık", "es" to "Auriculares", "fr" to "Écouteurs",
-            "de" to "Kopfhörer", "it" to "Cuffie", "pt" to "Fones de ouvido", "ru" to "Наушники",
-            "ja" to "ヘッドフォン", "zh" to "耳机", "ar" to "سماعات الرأس", "ko" to "헤드폰"
-        ),
-        "phone_speaker" to mapOf(
-            "en" to "Phone Speaker", "tr" to "Telefon Hoparlörü", "es" to "Altavoz del teléfono", "fr" to "Haut-parleur du téléphone",
-            "de" to "Telefon-Lautsprecher", "it" to "Altoparlante del telefono", "pt" to "Alto-falante do telefone", "ru" to "Динамик телефона",
-            "ja" to "電話スピーカー", "zh" to "手机扬声器", "ar" to "مكبر صوت الهاتف", "ko" to "휴대폰 스피커"
         ),
         "onboarding_title_1" to mapOf(
             "en" to "Welcome to Neuro", "tr" to "Neuro'ya Hoş Geldiniz", "es" to "Bienvenido a Neuro",
@@ -890,42 +834,6 @@ class Strings(val lang: AppLanguage) {
             "pt" to "Música mais tocada", "ru" to "Самый популярный трек", "ja" to "最も再生された曲",
             "zh" to "播放最多的歌曲", "ar" to "الأغنية الأكثر تشغيلاً", "ko" to "가장 많이 재생된 곡"
         ),
-        "top_5_songs" to mapOf(
-            "en" to "Your Top 5 Songs", "tr" to "Top 5 Şarkınız", "es" to "Tus 5 mejores canciones",
-            "fr" to "Votre Top 5 de morceaux", "de" to "Deine Top 5 Titel", "it" to "I tuoi migliori 5 brani",
-            "pt" to "Suas 5 melhores músicas", "ru" to "Топ-5 ваших песен", "ja" to "トップ5の曲",
-            "zh" to "您的前5首歌曲", "ar" to "أفضل 5 أغاني لديك", "ko" to "내 Top 5 노래"
-        ),
-        "theme_dynamic" to mapOf(
-            "en" to "Dynamic Art", "tr" to "Dinamik Albüm", "es" to "Arte dinámico",
-            "fr" to "Pochette dynamique", "de" to "Dynamisches Cover", "it" to "Copertina dinamica",
-            "pt" to "Capa dinâmica", "ru" to "Динамическая обложка", "ja" to "ダイナミックアート",
-            "zh" to "动态封面", "ar" to "غلاف ديناميكي", "ko" to "다이내믹 아트"
-        ),
-        "theme_amoled" to mapOf(
-            "en" to "OLED Black", "tr" to "Zifiri Siyah", "es" to "Negro OLED",
-            "fr" to "Noir OLED", "de" to "OLED-Schwarz", "it" to "Nero OLED",
-            "pt" to "Preto OLED", "ru" to "Черный OLED", "ja" to "OLEDブラック",
-            "zh" to "纯黑 OLED", "ar" to "أسود داكن", "ko" to "OLED 블랙"
-        ),
-        "theme_dark" to mapOf(
-            "en" to "Midnight", "tr" to "Gece Yarısı", "es" to "Medianoche",
-            "fr" to "Minuit", "de" to "Mitternacht", "it" to "Mezzanotte",
-            "pt" to "Meia-noite", "ru" to "Полночь", "ja" to "ミッドナイト",
-            "zh" to "午夜", "ar" to "منتصف الليل", "ko" to "미드나잇"
-        ),
-        "theme_cyberpunk" to mapOf(
-            "en" to "Cyberpunk", "tr" to "Siberpunk", "es" to "Cyberpunk",
-            "fr" to "Cyberpunk", "de" to "Cyberpunk", "it" to "Cyberpunk",
-            "pt" to "Cyberpunk", "ru" to "Киберпанк", "ja" to "サイバーパンク",
-            "zh" to "赛博朋克", "ar" to "سايبربانك", "ko" to "사이버펑크"
-        ),
-        "theme_rose_gold" to mapOf(
-            "en" to "Rose Gold", "tr" to "Roz Altın", "es" to "Oro Rosa",
-            "fr" to "Or Rose", "de" to "Roségold", "it" to "Oro Rosa",
-            "pt" to "Ouro Rosa", "ru" to "Розовое золото", "ja" to "ローズゴールド",
-            "zh" to "玫瑰金", "ar" to "ذهب وردي", "ko" to "로즈 골드"
-        ),
         "eq_normal" to mapOf(
             "en" to "Normal", "tr" to "Normal", "es" to "Normal", "fr" to "Normal",
             "de" to "Normal", "it" to "Normale", "pt" to "Normal", "ru" to "Обычный",
@@ -992,7 +900,7 @@ class Strings(val lang: AppLanguage) {
             "ja" to "最大化された音量と豊かな響き", "zh" to "最大音量与饱满丰沛音质",
             "ar" to "أقصى مستوى صوت وامتلاء غني", "ko" to "최대화된 음량과 풍부한 공간감"
         ),
-    ) + extraTranslations + playerStyleTranslations
+    ) + extraTranslations + playerStyleTranslations + featureTranslations
 
     fun get(key: String): String {
         val keyMap = translations[key] ?: return key

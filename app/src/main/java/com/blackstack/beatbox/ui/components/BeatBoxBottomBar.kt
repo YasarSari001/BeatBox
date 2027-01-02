@@ -1,7 +1,6 @@
 package com.blackstack.beatbox.ui.components
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -9,19 +8,17 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -54,10 +51,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -65,6 +60,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.blackstack.beatbox.ui.theme.BeatBoxMotion
@@ -135,28 +131,28 @@ fun BeatBoxBottomBar(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 6.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
             .border(
                 width = 1.dp,
                 brush = Brush.linearGradient(
                     listOf(
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.40f),
-                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f),
-                        Color.White.copy(alpha = 0.10f)
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.42f),
+                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.24f),
+                        Color.White.copy(alpha = 0.12f)
                     )
                 ),
-                shape = RoundedCornerShape(30.dp)
+                shape = RoundedCornerShape(32.dp)
             ),
-        shape = RoundedCornerShape(30.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.76f),
+        shape = RoundedCornerShape(32.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.80f),
         shadowElevation = 18.dp,
         tonalElevation = 2.dp
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(62.dp)
-                .padding(5.dp)
+                .height(76.dp)
+                .padding(6.dp)
                 // Tek bir pill tüm sekmeler arasında kayar; her sekmede ayrı
                 // beliren soluk bir arka plan yerine tek sürekli gösterge.
                 // Çizim aşamasında çizildiği için kare başına recomposition yok.
@@ -164,7 +160,7 @@ fun BeatBoxBottomBar(
                     val alpha = pillAlpha.value
                     if (alpha <= 0.01f) return@drawBehind
                     val insetX = 2.dp.toPx()
-                    val insetY = 5.dp.toPx()
+                    val insetY = 2.dp.toPx()
                     val width = (pillWidth.value - insetX * 2f).coerceAtLeast(0f)
                     val height = (pillHeight.value - insetY * 2f).coerceAtLeast(0f)
                     if (width <= 0f || height <= 0f) return@drawBehind
@@ -172,9 +168,9 @@ fun BeatBoxBottomBar(
                     val top = pillTop.value + insetY
                     // Yumuşak dış parıltı: blur maliyeti olmadan iki katman.
                     val glow = 5.dp.toPx()
-                    val radius = CornerRadius(21.dp.toPx())
+                    val radius = CornerRadius(24.dp.toPx())
                     drawRoundRect(
-                        color = primary.copy(alpha = 0.08f * alpha),
+                        color = primary.copy(alpha = 0.10f * alpha),
                         topLeft = Offset(left - glow, top - glow),
                         size = Size(width + glow * 2f, height + glow * 2f),
                         cornerRadius = CornerRadius(radius.x + glow)
@@ -185,7 +181,7 @@ fun BeatBoxBottomBar(
                         brush = Brush.linearGradient(
                             colors = listOf(
                                 primary.copy(alpha = 0.30f * alpha),
-                                secondary.copy(alpha = 0.16f * alpha)
+                                secondary.copy(alpha = 0.18f * alpha)
                             ),
                             start = Offset(left, top),
                             end = Offset(left + width, top + height)
@@ -196,7 +192,7 @@ fun BeatBoxBottomBar(
                     )
                     // Üst kenardaki ince ışık çizgisi cam hissini tamamlar.
                     drawRoundRect(
-                        color = Color.White.copy(alpha = 0.18f * alpha),
+                        color = Color.White.copy(alpha = 0.20f * alpha),
                         topLeft = Offset(left, top),
                         size = Size(width, height),
                         cornerRadius = radius,
@@ -207,8 +203,8 @@ fun BeatBoxBottomBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    .height(64.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 items.forEachIndexed { index, item ->
@@ -311,50 +307,45 @@ private fun BeatBoxNavItemView(
             ),
         contentAlignment = Alignment.Center
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 4.dp)
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
         ) {
-            // İkon rozeti: hale, renk geçişli daire ve ince halka. Hepsi
-            // drawBehind içinde çizilir; animasyon sırasında yalnızca yeniden
-            // çizim olur, alt navigasyon yeniden compose edilmez.
+            // İkon rozeti: hale, renk geçişli kapsül ve ince halka.
             Box(
                 modifier = Modifier
-                    .size(32.dp)
+                    .width(52.dp)
+                    .height(36.dp)
                     .drawBehind {
                         val progress = badgeProgress
                         if (progress <= 0.01f) return@drawBehind
-                        val center = Offset(size.width / 2f, size.height / 2f)
-                        val radius = size.minDimension / 2f
-                        drawCircle(
+                        val r = size.height / 2f
+                        drawRoundRect(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    primary.copy(alpha = 0.22f * progress),
+                                    primary.copy(alpha = 0.24f * progress),
                                     Color.Transparent
                                 ),
-                                center = center,
-                                radius = radius
+                                center = Offset(size.width / 2f, size.height / 2f),
+                                radius = size.width * 0.62f
                             ),
-                            radius = radius,
-                            center = center
+                            cornerRadius = CornerRadius(r)
                         )
-                        drawCircle(
+                        drawRoundRect(
                             brush = Brush.linearGradient(
                                 colors = listOf(
                                     primary.copy(alpha = 0.34f * progress),
-                                    secondary.copy(alpha = 0.16f * progress)
+                                    secondary.copy(alpha = 0.18f * progress)
                                 ),
                                 start = Offset(0f, 0f),
                                 end = Offset(size.width, size.height)
                             ),
-                            radius = radius * 0.82f,
-                            center = center
+                            cornerRadius = CornerRadius(r)
                         )
-                        drawCircle(
-                            color = Color.White.copy(alpha = 0.20f * progress),
-                            radius = radius * 0.82f,
-                            center = center,
+                        drawRoundRect(
+                            color = Color.White.copy(alpha = 0.22f * progress),
+                            cornerRadius = CornerRadius(r),
                             style = Stroke(width = 1.dp.toPx())
                         )
                     },
@@ -377,7 +368,7 @@ private fun BeatBoxNavItemView(
                         contentDescription = null,
                         tint = if (isSelected) primary else idle,
                         modifier = Modifier
-                            .size(22.dp)
+                            .size(26.dp)
                             .graphicsLayer {
                                 scaleX = iconScale
                                 scaleY = iconScale
@@ -386,36 +377,17 @@ private fun BeatBoxNavItemView(
                 }
             }
 
-            AnimatedVisibility(
-                visible = selected,
-                enter = if (reducedMotion) {
-                    EnterTransition.None
-                } else {
-                    fadeIn(tween(180)) + expandHorizontally(
-                        animationSpec = tween(240, easing = BeatBoxMotion.ExpressiveEasing)
-                    )
-                },
-                exit = if (reducedMotion) {
-                    ExitTransition.None
-                } else {
-                    fadeOut(tween(120)) + shrinkHorizontally(
-                        animationSpec = tween(170, easing = BeatBoxMotion.StandardEasing)
-                    )
-                }
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(Modifier.width(5.dp))
-                    Text(
-                        text = item.label,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.3.sp,
-                        color = primary,
-                        maxLines = 1,
-                        modifier = Modifier.clearAndSetSemantics { }
-                    )
-                }
-            }
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = item.label,
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                letterSpacing = 0.2.sp,
+                color = if (selected) primary else idle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clearAndSetSemantics { }
+            )
         }
     }
 }

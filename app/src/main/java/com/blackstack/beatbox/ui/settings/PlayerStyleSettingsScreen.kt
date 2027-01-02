@@ -20,27 +20,32 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ManageSearch
 import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.BlurOn
-import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.CloudDownload
-import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.CropSquare
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.Flare
+import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.Gradient
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LinearScale
 import androidx.compose.material.icons.rounded.LineWeight
-import androidx.compose.material.icons.rounded.ManageSearch
 import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PhotoSizeSelectLarge
+import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.SwipeRight
-import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VerticalAlignBottom
+import androidx.compose.material.icons.rounded.VerticalAlignTop
+import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -155,20 +160,35 @@ fun PlayerStyleSettingsScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
             ) {
                 item {
-                    SettingsGroupCard(title = strings.get("layout_section")) {
+                    LivePlayerStylePreviewCard(
+                        strings = strings,
+                        config = config,
+                        visualizerStyle = visualizerStyle,
+                        tempoViz = tempoViz,
+                    )
+                }
+
+                item {
+                    SettingsGroupCard(
+                        title = strings.get("layout_section"),
+                        headerIcon = Icons.Rounded.ViewCarousel,
+                        accentColor = SettingsAccents.cyan(),
+                    ) {
                         SettingsActionRow(
-                            icon = Icons.Rounded.Tune,
+                            icon = Icons.Rounded.Style,
                             title = strings.get("player_type"),
                             value = playerTypeLabel(strings, config.playerType),
                             showChevron = true,
+                            iconTint = SettingsAccents.cyan(),
                             onClick = { showTypeDialog = true },
                         )
                         SettingsDivider()
                         SettingsActionRow(
-                            icon = Icons.Rounded.Image,
+                            icon = Icons.Rounded.PhotoSizeSelectLarge,
                             title = strings.get("player_thumbnail_style"),
                             value = playerThumbnailLabel(strings, config.thumbnailStyle),
                             showChevron = true,
+                            iconTint = SettingsAccents.violet(),
                             onClick = { showThumbnailDialog = true },
                         )
                         SettingsDivider()
@@ -176,6 +196,7 @@ fun PlayerStyleSettingsScreen(
                             icon = Icons.Rounded.KeyboardArrowDown,
                             title = strings.get("show_player_collapse_button"),
                             checked = config.showCollapseButton,
+                            iconTint = SettingsAccents.cobalt(),
                             onCheckedChange = { enabled ->
                                 updateConfig { it.copy(showCollapseButton = enabled) }
                             },
@@ -187,6 +208,7 @@ fun PlayerStyleSettingsScreen(
                             subtitle = strings.get("player_actions_at_bottom_desc"),
                             checked = config.actionsAtBottom,
                             enabled = config.playerType != PlayerType.CLASSIC,
+                            iconTint = SettingsAccents.teal(),
                             onCheckedChange = { enabled ->
                                 updateConfig { it.copy(actionsAtBottom = enabled) }
                             },
@@ -197,6 +219,7 @@ fun PlayerStyleSettingsScreen(
                             title = strings.get("immersive_player"),
                             subtitle = strings.get("immersive_player_desc"),
                             checked = config.immersivePlayer,
+                            iconTint = SettingsAccents.cyan(),
                             onCheckedChange = { enabled ->
                                 updateConfig { it.copy(immersivePlayer = enabled) }
                             },
@@ -207,6 +230,7 @@ fun PlayerStyleSettingsScreen(
                                 icon = Icons.Rounded.CropSquare,
                                 title = strings.get("use_rounded_rect_play_button"),
                                 checked = config.useRoundedRectPlayButton,
+                                iconTint = SettingsAccents.emerald(),
                                 onCheckedChange = { enabled ->
                                     updateConfig { it.copy(useRoundedRectPlayButton = enabled) }
                                 },
@@ -214,10 +238,11 @@ fun PlayerStyleSettingsScreen(
                         }
                         SettingsDivider()
                         SettingsToggleRow(
-                            icon = Icons.Rounded.ColorLens,
+                            icon = Icons.Rounded.Contrast,
                             title = strings.get("monochrome_player_controls"),
                             subtitle = strings.get("monochrome_player_controls_desc"),
                             checked = config.monochromeControls,
+                            iconTint = SettingsAccents.amber(),
                             onCheckedChange = { enabled ->
                                 updateConfig { it.copy(monochromeControls = enabled) }
                             },
@@ -228,6 +253,7 @@ fun PlayerStyleSettingsScreen(
                                 icon = Icons.Rounded.Album,
                                 title = strings.get("vinyl_mode"),
                                 checked = config.vinylMode,
+                                iconTint = SettingsAccents.magenta(),
                                 onCheckedChange = { enabled ->
                                     updateConfig { it.copy(vinylMode = enabled) }
                                 },
@@ -237,20 +263,26 @@ fun PlayerStyleSettingsScreen(
                 }
 
                 item {
-                    SettingsGroupCard(title = strings.get("background_section")) {
+                    SettingsGroupCard(
+                        title = strings.get("background_section"),
+                        headerIcon = Icons.Rounded.Gradient,
+                        accentColor = SettingsAccents.violet(),
+                    ) {
                         SettingsActionRow(
-                            icon = Icons.Rounded.BlurOn,
+                            icon = Icons.Rounded.Gradient,
                             title = strings.get("player_background_style"),
                             value = playerBackgroundLabel(strings, config.backgroundStyle),
                             showChevron = true,
+                            iconTint = SettingsAccents.violet(),
                             onClick = { showBackgroundDialog = true },
                         )
                         SettingsDivider()
                         SettingsToggleRow(
-                            icon = Icons.Rounded.AutoAwesome,
+                            icon = Icons.Rounded.Flare,
                             title = strings.get("ambient_edge_aura"),
                             subtitle = strings.get("ambient_edge_aura_desc"),
                             checked = config.ambientEdgeAura,
+                            iconTint = SettingsAccents.magenta(),
                             onCheckedChange = { enabled ->
                                 updateConfig { it.copy(ambientEdgeAura = enabled) }
                             },
@@ -260,6 +292,7 @@ fun PlayerStyleSettingsScreen(
                             icon = Icons.Rounded.GraphicEq,
                             title = strings.get("tempo_visualization"),
                             checked = tempoViz,
+                            iconTint = SettingsAccents.cyan(),
                             onCheckedChange = { enabled ->
                                 if (enabled) {
                                     val needsMic = ContextCompat.checkSelfPermission(
@@ -280,18 +313,28 @@ fun PlayerStyleSettingsScreen(
                         )
                         SettingsDivider()
                         SettingsActionRow(
-                            icon = Icons.Rounded.Palette,
+                            icon = Icons.Rounded.Equalizer,
                             title = strings.get("visualizer_style"),
                             value = styleVisualizerLabel(strings, visualizerStyle),
                             showChevron = true,
+                            iconTint = SettingsAccents.emerald(),
                             onClick = { showVizDialog = true },
                         )
-                        SettingsDivider()
+                    }
+                }
+
+                item {
+                    SettingsGroupCard(
+                        title = strings.get("canvas_section"),
+                        headerIcon = Icons.Rounded.Movie,
+                        accentColor = SettingsAccents.magenta(),
+                    ) {
                         SettingsToggleRow(
                             icon = Icons.Rounded.Movie,
                             title = strings.get("canvas_enabled"),
                             subtitle = strings.get("canvas_enabled_desc"),
                             checked = config.canvasEnabled,
+                            iconTint = SettingsAccents.magenta(),
                             onCheckedChange = { enabled ->
                                 updateConfig { it.copy(canvasEnabled = enabled) }
                             },
@@ -303,6 +346,7 @@ fun PlayerStyleSettingsScreen(
                                 title = strings.get("canvas_online_enabled"),
                                 subtitle = strings.get("canvas_online_enabled_desc"),
                                 checked = config.canvasOnlineEnabled,
+                                iconTint = SettingsAccents.cobalt(),
                                 onCheckedChange = { enabled ->
                                     updateConfig { it.copy(canvasOnlineEnabled = enabled) }
                                 },
@@ -310,10 +354,11 @@ fun PlayerStyleSettingsScreen(
                             if (config.canvasOnlineEnabled) {
                                 SettingsDivider()
                                 SettingsToggleRow(
-                                    icon = Icons.Rounded.AutoAwesome,
+                                    icon = Icons.Rounded.AutoFixHigh,
                                     title = strings.get("canvas_auto_scan"),
                                     subtitle = strings.get("canvas_auto_scan_desc"),
                                     checked = config.canvasAutoScan,
+                                    iconTint = SettingsAccents.amber(),
                                     onCheckedChange = { enabled ->
                                         updateConfig { it.copy(canvasAutoScan = enabled) }
                                     },
@@ -324,6 +369,7 @@ fun PlayerStyleSettingsScreen(
                                     title = strings.get("canvas_disable_mobile_data"),
                                     subtitle = strings.get("canvas_disable_mobile_data_desc"),
                                     checked = config.canvasDisableOnMobileData,
+                                    iconTint = SettingsAccents.emerald(),
                                     onCheckedChange = { enabled ->
                                         updateConfig { it.copy(canvasDisableOnMobileData = enabled) }
                                     },
@@ -334,7 +380,7 @@ fun PlayerStyleSettingsScreen(
                                     SongCanvasRepository.cachedClipCount(ctx, librarySongs)
                                 }
                                 SettingsActionRow(
-                                    icon = Icons.Rounded.ManageSearch,
+                                    icon = Icons.AutoMirrored.Rounded.ManageSearch,
                                     title = if (scanning) {
                                         strings.get("canvas_scan_stop")
                                     } else {
@@ -353,6 +399,7 @@ fun PlayerStyleSettingsScreen(
                                         null
                                     },
                                     showChevron = !scanning,
+                                    iconTint = SettingsAccents.cyan(),
                                     onClick = {
                                         if (scanning) {
                                             SongCanvasRepository.cancelLibraryScan()
@@ -374,10 +421,11 @@ fun PlayerStyleSettingsScreen(
                             }
                             SettingsDivider()
                             SettingsActionRow(
-                                icon = Icons.Rounded.CleaningServices,
+                                icon = Icons.Rounded.DeleteSweep,
                                 title = strings.get("canvas_clear_cache"),
                                 subtitle = strings.get("canvas_clear_cache_desc"),
                                 showChevron = false,
+                                iconTint = SettingsAccents.coral(),
                                 onClick = {
                                     SongCanvasRepository.clearOnlineCache(ctx)
                                     CanvasVideoCache.clear(ctx)
@@ -393,12 +441,17 @@ fun PlayerStyleSettingsScreen(
                 }
 
                 item {
-                    SettingsGroupCard(title = strings.get("progress_bar")) {
+                    SettingsGroupCard(
+                        title = strings.get("progress_bar"),
+                        headerIcon = Icons.Rounded.LinearScale,
+                        accentColor = SettingsAccents.emerald(),
+                    ) {
                         SettingsActionRow(
                             icon = Icons.Rounded.LinearScale,
                             title = strings.get("slider_style"),
                             value = playerSliderLabel(strings, config.sliderStyle),
                             showChevron = true,
+                            iconTint = SettingsAccents.emerald(),
                             onClick = { showSliderDialog = true },
                         )
                         val thicknessAdjustable = config.sliderStyle == PlayerSliderStyle.WAVY ||
@@ -415,6 +468,7 @@ fun PlayerStyleSettingsScreen(
                             steps = 7,
                             resetLabel = strings.get("reset_default"),
                             enabled = thicknessAdjustable,
+                            iconTint = SettingsAccents.teal(),
                             onValueChange = { thickness ->
                                 updateConfig { it.copy(sliderThicknessDp = thickness.roundToInt().toFloat()) }
                             },
@@ -423,18 +477,23 @@ fun PlayerStyleSettingsScreen(
                 }
 
                 item {
-                    SettingsGroupCard(title = strings.get("song_gestures")) {
+                    SettingsGroupCard(
+                        title = strings.get("song_gestures"),
+                        headerIcon = Icons.Rounded.SwipeRight,
+                        accentColor = SettingsAccents.amber(),
+                    ) {
                         SettingsToggleRow(
                             icon = Icons.Rounded.SwipeRight,
                             title = strings.get("enable_swipe_to_change_track"),
                             checked = config.swipeThumbnail,
+                            iconTint = SettingsAccents.amber(),
                             onCheckedChange = { enabled ->
                                 updateConfig { it.copy(swipeThumbnail = enabled) }
                             },
                         )
                         SettingsDivider()
                         SettingsSliderRow(
-                            icon = Icons.Rounded.SwipeRight,
+                            icon = Icons.Rounded.Tune,
                             title = strings.get("swipe_sensitivity"),
                             valueLabel = "${config.swipeSensitivity.roundToInt()}%",
                             value = config.swipeSensitivity,
@@ -443,13 +502,14 @@ fun PlayerStyleSettingsScreen(
                             steps = 19,
                             resetLabel = strings.get("reset_default"),
                             enabled = config.swipeThumbnail,
+                            iconTint = SettingsAccents.amber(),
                             onValueChange = { value ->
                                 updateConfig { it.copy(swipeSensitivity = value.roundToInt().toFloat()) }
                             },
                         )
                         SettingsDivider()
                         SettingsSliderRow(
-                            icon = Icons.Rounded.TouchApp,
+                            icon = Icons.Rounded.Forward10,
                             title = strings.get("seek_duration"),
                             valueLabel = strings.get("seconds_short").replace("%d", config.seekDurationSeconds.toString()),
                             value = config.seekDurationSeconds.toFloat(),
@@ -457,16 +517,18 @@ fun PlayerStyleSettingsScreen(
                             range = 5f..30f,
                             steps = 4,
                             resetLabel = strings.get("reset_default"),
+                            iconTint = SettingsAccents.cyan(),
                             onValueChange = { seconds ->
                                 updateConfig { it.copy(seekDurationSeconds = seconds.roundToInt()) }
                             },
                         )
                         SettingsDivider()
                         SettingsToggleRow(
-                            icon = Icons.Rounded.TouchApp,
+                            icon = Icons.Rounded.FastForward,
                             title = strings.get("seek_seconds_addup"),
                             subtitle = strings.get("seek_seconds_addup_desc"),
                             checked = config.seekExtraSeconds,
+                            iconTint = SettingsAccents.cobalt(),
                             onCheckedChange = { enabled ->
                                 updateConfig { it.copy(seekExtraSeconds = enabled) }
                             },
@@ -476,16 +538,18 @@ fun PlayerStyleSettingsScreen(
                             icon = Icons.Rounded.Subtitles,
                             title = strings.get("lyrics_show_on_player"),
                             checked = config.showLyricsOnPlayer,
+                            iconTint = SettingsAccents.violet(),
                             onCheckedChange = { enabled ->
                                 updateConfig { it.copy(showLyricsOnPlayer = enabled) }
                             },
                         )
                         SettingsDivider()
                         SettingsToggleRow(
-                            icon = Icons.Rounded.Subtitles,
+                            icon = Icons.Rounded.VerticalAlignTop,
                             title = strings.get("lyrics_active_above_artwork"),
                             checked = config.activeLyricsAboveArtwork,
                             enabled = config.showLyricsOnPlayer,
+                            iconTint = SettingsAccents.magenta(),
                             onCheckedChange = { enabled ->
                                 updateConfig { it.copy(activeLyricsAboveArtwork = enabled) }
                             },
@@ -500,7 +564,11 @@ fun PlayerStyleSettingsScreen(
         SettingsChoiceDialog(
             title = strings.get("player_type"),
             choices = PlayerType.entries.map { type ->
-                SettingsChoice(type.name, playerTypeLabel(strings, type))
+                SettingsChoice(
+                    id = type.name,
+                    label = playerTypeLabel(strings, type),
+                    preview = { PlayerTypePreview(type) },
+                )
             },
             selectedId = config.playerType.name,
             strings = strings,
@@ -522,7 +590,11 @@ fun PlayerStyleSettingsScreen(
         SettingsChoiceDialog(
             title = strings.get("player_thumbnail_style"),
             choices = PlayerThumbnailStyle.entries.map { style ->
-                SettingsChoice(style.name, playerThumbnailLabel(strings, style))
+                SettingsChoice(
+                    id = style.name,
+                    label = playerThumbnailLabel(strings, style),
+                    preview = { PlayerThumbnailPreview(style) },
+                )
             },
             selectedId = config.thumbnailStyle.name,
             strings = strings,
@@ -538,7 +610,11 @@ fun PlayerStyleSettingsScreen(
         SettingsChoiceDialog(
             title = strings.get("player_background_style"),
             choices = PlayerBackgroundStyle.entries.map { style ->
-                SettingsChoice(style.name, playerBackgroundLabel(strings, style))
+                SettingsChoice(
+                    id = style.name,
+                    label = playerBackgroundLabel(strings, style),
+                    preview = { PlayerBackgroundPreview(style) },
+                )
             },
             selectedId = config.backgroundStyle.name,
             strings = strings,
@@ -554,7 +630,11 @@ fun PlayerStyleSettingsScreen(
         SettingsChoiceDialog(
             title = strings.get("slider_style"),
             choices = PlayerSliderStyle.entries.map { style ->
-                SettingsChoice(style.name, playerSliderLabel(strings, style))
+                SettingsChoice(
+                    id = style.name,
+                    label = playerSliderLabel(strings, style),
+                    preview = { PlayerSliderPreview(style, config.sliderThicknessDp) },
+                )
             },
             selectedId = config.sliderStyle.name,
             strings = strings,
@@ -570,7 +650,11 @@ fun PlayerStyleSettingsScreen(
         SettingsChoiceDialog(
             title = strings.get("visualizer_style"),
             choices = VisualizerStyle.entries.map { style ->
-                SettingsChoice(style.name, styleVisualizerLabel(strings, style))
+                SettingsChoice(
+                    id = style.name,
+                    label = styleVisualizerLabel(strings, style),
+                    preview = { VisualizerStylePreview(style) },
+                )
             },
             selectedId = visualizerStyle.name,
             strings = strings,

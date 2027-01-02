@@ -14,11 +14,9 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.SystemClock
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -27,7 +25,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -40,7 +37,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -147,7 +143,6 @@ internal fun MetrolistArtworkStage(
     onNext: () -> Unit,
     onCollapse: () -> Unit,
     onSeekBy: (Long) -> Unit,
-    onToggleVinylMode: () -> Unit,
     onOpenLyrics: () -> Unit,
     onArtBoundsChange: (Rect) -> Unit,
     modifier: Modifier = Modifier,
@@ -217,12 +212,6 @@ internal fun MetrolistArtworkStage(
             .fillMaxSize()
             .pointerInput(audio.id, styleConfig.seekDurationSeconds, styleConfig.seekExtraSeconds, styleConfig.thumbnailStyle) {
                 detectTapGestures(
-                    onTap = {
-                        haptic()
-                        if (styleConfig.thumbnailStyle == PlayerThumbnailStyle.COMPACT) {
-                            onToggleVinylMode()
-                        }
-                    },
                     onDoubleTap = { offset ->
                         val now = SystemClock.uptimeMillis()
                         seekMultiplier = if (styleConfig.seekExtraSeconds && (now - lastDoubleTapMs) in 0..1000) {
