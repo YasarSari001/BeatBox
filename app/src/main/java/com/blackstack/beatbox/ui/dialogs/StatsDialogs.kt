@@ -24,7 +24,15 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.WorkspacePremium
+import androidx.compose.material3.LinearProgressIndicator
+import com.blackstack.beatbox.library.AchievementBadgeId
+import com.blackstack.beatbox.library.ListeningAchievements
+import com.blackstack.beatbox.library.MasteryTier
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Analytics
@@ -94,8 +102,10 @@ fun WrappedDialog(
     var showResetConfirm by remember { mutableStateOf(false) }
     var showShareCard by remember { mutableStateOf(false) }
     val stats = remember(prefs, allAudioList, version) { ListeningStats.from(prefs, allAudioList) }
-    // Günlük çalma hedefi; 0 ise kapalı. Varsayılan günde 10 çalma.
+    // Günlük, haftalık ve aylık çalma hedefleri.
     val dailyGoal = remember(prefs) { prefs.getInt("daily_goal_plays", 10) }
+    val weeklyGoal = remember(prefs) { prefs.getInt("weekly_goal_plays", 50) }
+    val monthlyGoal = remember(prefs) { prefs.getInt("monthly_goal_plays", 200) }
 
     BackHandler(onBack = onDismiss)
 
@@ -206,6 +216,8 @@ fun WrappedDialog(
                     stats = stats,
                     locale = locale,
                     dailyGoal = dailyGoal,
+                    weeklyGoal = weeklyGoal,
+                    monthlyGoal = monthlyGoal,
                     onPlaySong = onPlaySong
                 )
                 1 -> StatsTopTab(
@@ -261,13 +273,112 @@ fun WrappedDialog(
 
 /** Genel sekmesi: 1 numara, seri, son 7 gün grafiği, yeniden keşfet. */
 @Composable
+private fun GoalsAndBadgesCard(
+    strings: Strings,
+    report: com.blackstack.beatbox.library.ListeningAchievementsReport,
+) {
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.EmojiEvents, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(strings.get("goals_and_badges"), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
+            val weeklyFrac = (report.goals.weeklyPlays.toFloat() / report.goals.weeklyGoal.coerceAtLeast(1)).coerceIn(0f, 1f)
+            val monthlyFrac = (report.goals.monthlyPlays.toFloat() / report.goals.monthlyGoal.coerceAtLeast(1)).coerceIn(0f, 1f)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(strings.get("weekly_goal"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${report.goals.weeklyPlays} / ${report.goals.weeklyGoal}", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                }
+                LinearProgressIndicator(
+                    progress = { weeklyFrac },
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(strings.get("monthly_goal"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${report.goals.monthlyPlays} / ${report.goals.monthlyGoal}", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                }
+                LinearProgressIndicator(
+                    progress = { monthlyFrac },
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                )
+            }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(report.badges, key = { it.id.name }) { badge ->
+                    val labelKey = when (badge.id) {
+                        AchievementBadgeId.FIRST_STEPS -> "badge_first_steps"
+                        AchievementBadgeId.STREAK_7 -> "badge_streak_7"
+                        AchievementBadgeId.STREAK_30 -> "badge_streak_30"
+                        AchievementBadgeId.EXPLORER_50 -> "badge_explorer_50"
+                        AchievementBadgeId.MARATHON_10H -> "badge_marathon_10h"
+                        AchievementBadgeId.AUDIOPHILE_100H -> "badge_audiophile_100h"
+                        AchievementBadgeId.SUPERFAN -> "badge_superfan"
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (badge.unlocked) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                Icons.Rounded.Flag,
+                                null,
+                                tint = if (badge.unlocked) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = strings.get(labelKey),
+                                fontSize = 11.sp,
+                                fontWeight = if (badge.unlocked) FontWeight.Bold else FontWeight.Normal,
+                                color = if (badge.unlocked) MaterialTheme.colorScheme.onSurface
+                                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun StatsOverviewTab(
     strings: Strings,
     stats: ListeningStats,
     locale: Locale,
     dailyGoal: Int,
+    weeklyGoal: Int = 50,
+    monthlyGoal: Int = 200,
     onPlaySong: (AudioFile, List<AudioFile>) -> Unit
 ) {
+    val report = remember(stats, weeklyGoal, monthlyGoal) {
+        ListeningAchievements.evaluate(
+            totalSeconds = stats.totalSeconds,
+            totalPlays = stats.totalPlays,
+            distinctSongs = stats.distinctSongs,
+            currentStreak = stats.currentStreak,
+            longestStreak = stats.longestStreak,
+            weekPlays = stats.weekTotal,
+            monthPlays = stats.monthTotal,
+            artistPlayCounts = stats.artistPlayCounts,
+            weeklyGoal = weeklyGoal,
+            monthlyGoal = monthlyGoal,
+        )
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp),
@@ -280,6 +391,57 @@ private fun StatsOverviewTab(
                     todayPlays = stats.weekDays.lastOrNull()?.second ?: 0,
                     goal = dailyGoal
                 )
+            }
+        }
+        item {
+            GoalsAndBadgesCard(strings = strings, report = report)
+        }
+        if (report.artistMasteries.isNotEmpty()) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = strings.get("artist_mastery"),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(report.artistMasteries, key = { "mastery_${it.artist}" }) { badge ->
+                            val (tierColor, tierKey) = when (badge.tier) {
+                                MasteryTier.BRONZE -> Color(0xFFCD7F32) to "tier_bronze"
+                                MasteryTier.SILVER -> Color(0xFFC0C0C0) to "tier_silver"
+                                MasteryTier.GOLD -> Color(0xFFFFD700) to "tier_gold"
+                                MasteryTier.PLATINUM -> Color(0xFF7DD3FC) to "tier_platinum"
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = tierColor.copy(alpha = 0.14f),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.Rounded.WorkspacePremium, null, tint = tierColor, modifier = Modifier.size(22.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Column {
+                                        Text(
+                                            text = badge.artist,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = "${strings.get(tierKey)} · ${badge.plays} ${strings.get("stats_plays_word")}",
+                                            fontSize = 10.5.sp,
+                                            color = tierColor,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
         if (stats.totalPlays == 0) {

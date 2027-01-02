@@ -26,6 +26,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import java.io.File
 import java.util.*
 import com.blackstack.beatbox.metadata.ArtworkDecoder
@@ -55,10 +57,13 @@ private object ArtworkMissCache {
     }
 }
 
+/** Limits concurrent native MediaMetadataRetriever / thumbnail decodes during fast flings. */
+private val artworkDecodeSemaphore = Semaphore(4)
+
 @Composable fun AlbumArtImage(a: AudioFile, modifier: Modifier = Modifier, isHQ: Boolean = false) {
     val ctx = LocalContext.current
     val resolvedPath = SongMetadataRepository.resolvedArtwork[a.id]
-    val targetSize = if (isHQ) 256 else 96
+    val targetSize = if (isHQ) 256 else 128
     var bmp by remember(a.id, a.artworkPath, resolvedPath) {
         mutableStateOf<Bitmap?>(AlbumArtCache.bitmapCache.get(a.id))
     }
@@ -76,59 +81,62 @@ private object ArtworkMissCache {
 
             isLoading = true
             withContext(Dispatchers.IO) {
-                var bitmap: Bitmap? = null
-
-                // 1. Fast system MediaStore album art URI FIRST (2ms execution!)
-                if (a.albumId > 0) {
-                    try {
-                        val uri = ContentUris.withAppendedId(
-                            "content://media/external/audio/albumart".toUri(), 
-                            a.albumId
-                        )
-                        bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                            ctx.contentResolver.loadThumbnail(
-                                uri,
-                                android.util.Size(targetSize, targetSize),
-                                null
+                var bitmap: Bitmap? = artworkDecodeSemaphore.withPermit {
+                    var localBmp: Bitmap? = null
+                    // 1. Fast system MediaStore album art URI FIRST (2ms execution!)
+                    if (a.albumId > 0) {
+                        try {
+                            val uri = ContentUris.withAppendedId(
+                                "content://media/external/audio/albumart".toUri(), 
+                                a.albumId
                             )
-                        } else {
-                            ArtworkDecoder.decode(ctx, uri, targetSize)
-                        }
-                    } catch (_: Exception) {}
-                }
+                            localBmp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                ctx.contentResolver.loadThumbnail(
+                                    uri,
+                                    android.util.Size(targetSize, targetSize),
+                                    null
+                                )
+                            } else {
+                                ArtworkDecoder.decode(ctx, uri, targetSize)
+                            }
+                        } catch (_: Exception) {}
+                    }
 
-                // 2. Secondary Fallback: Embedded album art via file descriptor (only if MediaStore URI is missing)
-                if (bitmap == null) {
-                    try {
-                        ctx.contentResolver.openFileDescriptor(a.uri, "r")?.use { pfd ->
-                            val retriever = MediaMetadataRetriever()
-                            try {
-                                retriever.setDataSource(pfd.fileDescriptor)
-                                val art = retriever.embeddedPicture
-                                if (art != null) {
-                                    bitmap = ArtworkDecoder.decode(art, targetSize)
-                                }
-                            } finally {
+                    // 2. Secondary Fallback: Embedded album art via file descriptor
+                    if (localBmp == null) {
+                        try {
+                            ctx.contentResolver.openFileDescriptor(a.uri, "r")?.use { pfd ->
+                                val retriever = MediaMetadataRetriever()
                                 try {
-                                    retriever.release()
-                                } catch (_: Exception) {
+                                    retriever.setDataSource(pfd.fileDescriptor)
+                                    val art = retriever.embeddedPicture
+                                    if (art != null) {
+                                        localBmp = ArtworkDecoder.decode(art, targetSize)
+                                    }
+                                } finally {
+                                    try {
+                                        retriever.release()
+                                    } catch (_: Exception) {
+                                    }
                                 }
                             }
-                        }
-                    } catch (_: Exception) {}
-                }
-
-                // 3. Önceden indirilmiş çevrim içi kapak.
-                if (bitmap == null) {
-                    val cachedPath = a.artworkPath ?: resolvedPath
-                    if (!cachedPath.isNullOrBlank()) {
-                        bitmap = decodeCachedArtwork(cachedPath, isHQ)
+                        } catch (_: Exception) {}
                     }
+
+                    // 3. Önceden indirilmiş çevrim içi kapak.
+                    if (localBmp == null) {
+                        val cachedPath = a.artworkPath ?: resolvedPath
+                        if (!cachedPath.isNullOrBlank()) {
+                            localBmp = decodeCachedArtwork(cachedPath, isHQ)
+                        }
+                    }
+                    localBmp
                 }
 
-                // 4. Yerel kapak yoksa çevrim içi kaynaklardan tamamla.
-                //    Eşleşme bulunamazsa mevcut gradyan yer tutucu kalır.
+                // 4. Yerel kapak yoksa kısa bir gecikmeden sonra çevrim içi kaynaklardan tamamla;
+                //    hızlı kaydırmada görünürlükten çıkan satırlar ağ isteği başlatmadan iptal olur.
                 if (bitmap == null) {
+                    delay(120L)
                     val fetchedPath = SongMetadataRepository.ensureArtwork(ctx, a)
                     if (fetchedPath != null) {
                         bitmap = decodeCachedArtwork(fetchedPath, isHQ)
@@ -151,8 +159,9 @@ private object ArtworkMissCache {
     
     Box(modifier) {
         bmp?.let { validBitmap ->
+            val imageBitmap = remember(validBitmap) { validBitmap.asImageBitmap() }
             Image(
-                bitmap = validBitmap.asImageBitmap(),
+                bitmap = imageBitmap,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
@@ -230,7 +239,7 @@ private fun PlaybackFailureOverlay(audioId: Long) {
 
 /** Disk önbelleğindeki kapağı liste boyutuna uygun şekilde çözer. */
 private fun decodeCachedArtwork(path: String, isHQ: Boolean): Bitmap? =
-    ArtworkDecoder.decode(File(path), if (isHQ) 256 else 96)
+    ArtworkDecoder.decode(File(path), if (isHQ) 256 else 128)
 
 // Generates a pleasant gradient based on song title/artist to use when album art is missing
 private fun colorFromString(seed: String): Color {
@@ -242,30 +251,15 @@ private fun colorFromString(seed: String): Color {
     return Color((a shl 24) or (r shl 16) or (g shl 8) or b)
 }
 
-// LRU Cache for gradient calculations to improve performance and prevent memory issues
-private val gradientCache = object : LinkedHashMap<String, Brush>(
-    100, // Initial capacity
-    0.75f, // Load factor
-    true // Access order (LRU)
-) {
-    override fun removeEldestEntry(eldest: Map.Entry<String, Brush>): Boolean {
-        return size > 100 // Remove oldest entry when size exceeds 100
-    }
-}
+// Thread-safe LRU cache for fallback gradients
+private val gradientCache = android.util.LruCache<String, Brush>(128)
 
 private fun gradientForSong(a: AudioFile, ctx: Context): Brush {
     val cacheKey = "${a.id}_${a.title}_${a.artist}"
-    
-    // Return cached gradient if available
-    gradientCache[cacheKey]?.let { return it }
-    
-    // Simple gradient based on song info (no user preference)
+    gradientCache.get(cacheKey)?.let { return it }
     val c1 = colorFromString(a.title + a.artist)
     val c2 = colorFromString(a.title + a.artist + "grad2")
     val gradient = Brush.linearGradient(listOf(c1, c2))
-    
-    // Cache the gradient (LRU will automatically remove oldest entry if needed)
-    gradientCache[cacheKey] = gradient
-    
+    gradientCache.put(cacheKey, gradient)
     return gradient
 }

@@ -17,12 +17,16 @@ import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.media.AudioAttributes
 import android.media.MediaMetadataRetriever
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
+import android.media.audiofx.PresetReverb
+import android.media.audiofx.Virtualizer
 import android.media.audiofx.Visualizer
 import android.os.Binder
 import android.os.Build
@@ -49,10 +53,19 @@ import com.blackstack.beatbox.AudioFile
 import com.blackstack.beatbox.EQPreset
 import com.blackstack.beatbox.MainActivity
 import com.blackstack.beatbox.Strings
+import com.blackstack.beatbox.audio.AudioDspConfig
 import com.blackstack.beatbox.audio.BeatSpectrumAnalyzer
+import com.blackstack.beatbox.audio.CrossfadeCurve
+import com.blackstack.beatbox.audio.EqualizerMath
 import com.blackstack.beatbox.audio.ReplayGain
+import com.blackstack.beatbox.audio.ReverbEnvironment
+import com.blackstack.beatbox.audio.SilenceTrimmer
+import com.blackstack.beatbox.audio.SpatialAudioConfig
+import com.blackstack.beatbox.audio.defaultTenBandGainsDb
 import com.blackstack.beatbox.i18n.appLanguageOf
 import com.blackstack.beatbox.library.LibraryCache
+import com.blackstack.beatbox.library.SongAudioFeaturesStore
+import kotlin.math.pow
 import com.blackstack.beatbox.metadata.calculateInSampleSize
 import com.blackstack.beatbox.integrations.ListenBrainzClient
 import com.blackstack.beatbox.integrations.ListenBrainzSettings
@@ -130,13 +143,26 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
     private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
     private var loudnessEnhancer: LoudnessEnhancer? = null
+    @Suppress("DEPRECATION")
+    private var virtualizer: Virtualizer? = null
+    private var presetReverb: PresetReverb? = null
     private var visualizer: Visualizer? = null
+    private var audioDeviceCallback: AudioDeviceCallback? = null
+    private var lastSavedBpmSongId: Long = -1L
+    private var lastAutoEqDeviceKey: String? = null
+    @Volatile var dspConfig: AudioDspConfig = AudioDspConfig()
+    @Volatile var spatialConfig: SpatialAudioConfig = SpatialAudioConfig()
+    @Volatile var activeOutputDevice: OutputDeviceDescriptor? = null
+    var onAutoEqApplied: ((String, AudioDspConfig) -> Unit)? = null
     
     // Real-time audio visualization data (FFT + AGC + peak-hold + beat pulse)
     private val spectrumAnalyzer = BeatSpectrumAnalyzer(bandCount = 15)
     @Volatile private var currentLevel: Float = 0f
     @Volatile private var currentBeatPulse: Float = 0f
     @Volatile private var currentEstimatedBpm: Int = 0
+    @Volatile private var visualizerFrameSeq: Long = 0L
+
+    fun getVisualizerFrameSeq(): Long = visualizerFrameSeq
     @Volatile private var lastFftTimestampMs: Long = 0L
     private val waveformBuffers = arrayOf(FloatArray(15), FloatArray(15))
     private val peakBuffers = arrayOf(FloatArray(15), FloatArray(15))
@@ -306,6 +332,22 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
                 e.printStackTrace()
             }
         }
+
+        // Watch audio output changes for automatic per-device EQ (AutoEQ)
+        val deviceCallback = object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
+                handleOutputDeviceChanged()
+            }
+
+            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
+                handleOutputDeviceChanged()
+            }
+        }
+        audioDeviceCallback = deviceCallback
+        runCatching {
+            audioManager.registerAudioDeviceCallback(deviceCallback, Handler(Looper.getMainLooper()))
+        }
+        handleOutputDeviceChanged(notifySwitch = false)
 
         // İstatistik sayacı yalnızca çalma başladığında çalışır (boşta uyanma yok).
     }
@@ -597,18 +639,21 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
                 
                 if (crossfade && mediaPlayer?.isPlaying == true) {
                     val old = mediaPlayer
+                    val cfPrefs = getSharedPreferences("BeatBoxSettings", Context.MODE_PRIVATE)
+                    val fadeDurationMs = cfPrefs.getInt("crossfade_duration_sec", SilenceTrimmer.DEFAULT_CROSSFADE_SEC)
+                        .coerceIn(SilenceTrimmer.MIN_CROSSFADE_SEC, SilenceTrimmer.MAX_CROSSFADE_SEC) * 1000L
+                    val curve = CrossfadeCurve.fromName(cfPrefs.getString("crossfade_curve", null))
                     serviceScope.launch(Dispatchers.IO) {
-                        var v = 1f
-                        while (v > 0 && isActive) { 
-                            v -= 0.05f
-                            try { 
-                                old?.setVolume(v.coerceAtLeast(0f), v.coerceAtLeast(0f)) 
-                            } catch (e: Exception) {
-                                android.util.Log.w("BeatBox", "Crossfade volume error: ${e.message}")
-                            }
-                            delay(100) 
+                        val stepMs = 50L
+                        val steps = (fadeDurationMs / stepMs).coerceAtLeast(1L)
+                        for (i in 1..steps) {
+                            if (!isActive) break
+                            val progress = i.toFloat() / steps.toFloat()
+                            val outGain = curve.gainsAt(progress).first
+                            applyEffectiveVolume(old, outGain)
+                            delay(stepMs)
                         }
-                        try { 
+                        try {
                             old?.release()
                             android.util.Log.d("BeatBox", "Old player released after crossfade")
                         } catch (e: Exception) {
@@ -643,39 +688,53 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
                             e.printStackTrace()
                         }
 
-                        // "Kaldığın yerden devam": dinleyici kartından gelen
-                        // konum, hazırlık biter bitmez atlanır.
-                        if (startPositionMs > 0) {
+                        val cfPrefs = getSharedPreferences("BeatBoxSettings", Context.MODE_PRIVATE)
+                        val silenceTrimEnabled = cfPrefs.getBoolean("silence_trimmer_enabled", false)
+                        val effectiveStartMs = if (startPositionMs > 0) {
+                            startPositionMs
+                        } else if (silenceTrimEnabled) {
+                            val cachedWf = WaveformExtractor.getCached(applicationContext, audio.id, audio.duration)
+                            if (cachedWf != null) {
+                                SilenceTrimmer.findTrimBoundsMs(cachedWf, audio.duration).first.toInt()
+                            } else 0
+                        } else 0
+
+                        // "Kaldığın yerden devam" veya sessizlik atlama.
+                        if (effectiveStartMs > 0) {
                             try {
-                                mp.seekTo(startPositionMs)
+                                mp.seekTo(effectiveStartMs)
                             } catch (e: Exception) {
                                 android.util.Log.w("BeatBox", "Start seek failed: ${e.message}")
                             }
                         }
-                        
+
                         if (crossfade) {
-                            mp.setVolume(0f, 0f)
+                            val fadeDurationMs = cfPrefs.getInt("crossfade_duration_sec", SilenceTrimmer.DEFAULT_CROSSFADE_SEC)
+                                .coerceIn(SilenceTrimmer.MIN_CROSSFADE_SEC, SilenceTrimmer.MAX_CROSSFADE_SEC) * 1000L
+                            val curve = CrossfadeCurve.fromName(cfPrefs.getString("crossfade_curve", null))
+                            applyEffectiveVolume(mp, 0f)
                             mp.start()
                             serviceScope.launch(Dispatchers.IO) {
-                                var v = 0f
-                                while (v < 1f && isActive) { 
-                                    v += 0.04f
-                                    try { 
-                                        val scaled = (v.coerceAtMost(1f) * replayGainVolume).coerceIn(0f, 1f)
-                                        mp.setVolume(scaled, scaled)
-                                    } catch (e: Exception) {
-                                        e.printStackTrace()
-                                    }
-                                    delay(100) 
+                                val stepMs = 50L
+                                val steps = (fadeDurationMs / stepMs).coerceAtLeast(1L)
+                                for (i in 1..steps) {
+                                    if (!isActive || mediaPlayer !== mp) break
+                                    val progress = i.toFloat() / steps.toFloat()
+                                    val inGain = curve.gainsAt(progress).second
+                                    applyEffectiveVolume(mp, inGain)
+                                    delay(stepMs)
                                 }
+                                if (mediaPlayer === mp) applyEffectiveVolume(mp, 1f)
                             }
                         } else {
+                            applyEffectiveVolume(mp, 1f)
                             mp.start()
                         }
 
                         // Setup after preparation
                         setupEQ()
-                        applyPreset(currentPreset)
+                        applyDspConfig(dspConfig)
+                        applySpatialConfig(spatialConfig)
                         applyReplayGainAsync(audio, mp)
                         updateMediaSession(audio, true)
                         updateNotification(audio, true)
@@ -841,8 +900,11 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
             // aksi halde her çağrıda yeni Equalizer/Visualizer örneği sızar.
             releaseEQ()
             equalizer = Equalizer(0, s).apply { enabled = true }
-            bassBoost = BassBoost(0, s).apply { enabled = false }
-            loudnessEnhancer = LoudnessEnhancer(s).apply { enabled = false }
+            bassBoost = runCatching { BassBoost(0, s).apply { enabled = false } }.getOrNull()
+            loudnessEnhancer = runCatching { LoudnessEnhancer(s).apply { enabled = false } }.getOrNull()
+            @Suppress("DEPRECATION")
+            virtualizer = runCatching { Virtualizer(0, s).apply { enabled = false } }.getOrNull()
+            presetReverb = runCatching { PresetReverb(0, s).apply { enabled = false } }.getOrNull()
             // Setup visualizer on background thread to prevent ANR
             serviceScope.launch(Dispatchers.IO) {
                 setupVisualizer(s)
@@ -922,6 +984,7 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
                             waveformWriteIndex = nextIndex
                             currentWaveform = newWaveform
                             currentPeaks = newPeaks
+                            visualizerFrameSeq++
                         }
 
                         override fun onFftDataCapture(
@@ -944,6 +1007,12 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
                             currentLevel = frame.level
                             currentBeatPulse = frame.beatPulse
                             currentEstimatedBpm = frame.estimatedBpm
+                            visualizerFrameSeq++
+                            val song = currentAudio
+                            if (song != null && frame.estimatedBpm in 55..210 && lastSavedBpmSongId != song.id) {
+                                lastSavedBpmSongId = song.id
+                                SongAudioFeaturesStore.saveBpm(applicationContext, song.id, frame.estimatedBpm)
+                            }
                         }
                     },
                     desiredRate,
@@ -974,6 +1043,15 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
                 try { le.enabled = false } catch (_: Exception) {}
                 try { le.release() } catch (_: Exception) {}
             }
+            @Suppress("DEPRECATION")
+            virtualizer?.let { vt ->
+                try { vt.enabled = false } catch (_: Exception) {}
+                try { vt.release() } catch (_: Exception) {}
+            }
+            presetReverb?.let { rv ->
+                try { rv.enabled = false } catch (_: Exception) {}
+                try { rv.release() } catch (_: Exception) {}
+            }
             visualizer?.let { v ->
                 try { v.enabled = false } catch (_: Exception) {}
                 try { v.release() } catch (_: Exception) {}
@@ -984,6 +1062,8 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
             equalizer = null
             bassBoost = null
             loudnessEnhancer = null
+            virtualizer = null
+            presetReverb = null
             visualizer = null
             currentLevel = 0f
             currentWaveform = FloatArray(15) { 0f }
@@ -996,12 +1076,70 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
         if (!enabled) {
             currentReplayGainDb = 0f
             replayGainVolume = 1f
-            runCatching { mp?.setVolume(1f, 1f) }
-            if (currentPreset != EQPreset.LOUDNESS) {
-                runCatching { loudnessEnhancer?.enabled = false }
-            }
+            applyEffectiveVolume(mp, 1f)
+            updateLoudnessEnhancer()
         } else if (audio != null && mp != null) {
             applyReplayGainAsync(audio, mp)
+        }
+    }
+
+    private fun applyEffectiveVolume(player: MediaPlayer?, fadeGain: Float) {
+        if (player == null) return
+        val preampLinear = if (dspConfig.preampDb < 0f) {
+            10.0.pow((dspConfig.preampDb / 20f).toDouble()).toFloat()
+        } else 1f
+        val drcCeiling = if (spatialConfig.nightModeDrc) 0.72f else 1f
+        val master = (fadeGain * replayGainVolume * preampLinear * drcCeiling).coerceIn(0f, 1f)
+        val effectiveBalance = if (spatialConfig.monoAudio) 0f else dspConfig.channelBalance
+        val (left, right) = EqualizerMath.channelVolumes(effectiveBalance, master)
+        runCatching { player.setVolume(left, right) }
+    }
+
+    private fun updateLoudnessEnhancer() {
+        val presetBoost = if (dspConfig.preset == EQPreset.LOUDNESS) 600 else 0
+        val preampBoost = if (dspConfig.preampDb > 0f) (dspConfig.preampDb * 100f).toInt() else 0
+        val rgBoost = if (currentReplayGainDb > 0f) (currentReplayGainDb * 100f).toInt() else 0
+        val nightLift = if (spatialConfig.nightModeDrc) 350 else 0
+        val targetGainMb = (presetBoost + preampBoost + rgBoost + nightLift).coerceIn(0, 1500)
+        runCatching {
+            loudnessEnhancer?.enabled = targetGainMb > 0
+            if (targetGainMb > 0) loudnessEnhancer?.setTargetGain(targetGainMb)
+        }
+    }
+
+    fun applySpatialConfig(config: SpatialAudioConfig) {
+        spatialConfig = config
+        runCatching {
+            val presetCode = when (config.reverb) {
+                ReverbEnvironment.NONE -> PresetReverb.PRESET_NONE
+                ReverbEnvironment.SMALL_ROOM -> PresetReverb.PRESET_SMALLROOM
+                ReverbEnvironment.STUDIO -> PresetReverb.PRESET_MEDIUMROOM
+                ReverbEnvironment.CONCERT_HALL -> PresetReverb.PRESET_LARGEHALL
+                ReverbEnvironment.LARGE_ARENA -> PresetReverb.PRESET_LARGEROOM
+            }
+            presetReverb?.enabled = config.reverb != ReverbEnvironment.NONE
+            if (config.reverb != ReverbEnvironment.NONE) {
+                presetReverb?.preset = presetCode
+            }
+        }
+        updateLoudnessEnhancer()
+        applyEffectiveVolume(mediaPlayer, 1f)
+    }
+
+    private fun handleOutputDeviceChanged(notifySwitch: Boolean = true) {
+        val strings = Strings(appLanguageOf(this))
+        val detected = AudioDeviceProfileStore.detectActiveOutputDevice(this, strings)
+        activeOutputDevice = detected
+        val previousKey = lastAutoEqDeviceKey
+        lastAutoEqDeviceKey = detected.key
+        if (previousKey != detected.key && AudioDeviceProfileStore.isAutoEqEnabled(this)) {
+            val saved = AudioDeviceProfileStore.loadProfile(this, detected.key)
+            if (saved != null) {
+                applyDspConfig(saved)
+                if (notifySwitch) {
+                    onAutoEqApplied?.invoke(detected.displayName, saved)
+                }
+            }
         }
     }
 
@@ -1039,15 +1177,8 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
                 if (mediaPlayer !== mp || currentAudio?.id != audio.id) return@withContext
                 currentReplayGainDb = db
                 replayGainVolume = targetVol
-                runCatching { mp.setVolume(targetVol, targetVol) }
-                if (db > 0f && currentPreset != EQPreset.LOUDNESS) {
-                    runCatching {
-                        loudnessEnhancer?.enabled = true
-                        loudnessEnhancer?.setTargetGain((db * 100f).toInt().coerceIn(0, 1200))
-                    }
-                } else if (currentPreset != EQPreset.LOUDNESS) {
-                    runCatching { loudnessEnhancer?.enabled = false }
-                }
+                applyEffectiveVolume(mp, 1f)
+                updateLoudnessEnhancer()
             }
         }
     }
@@ -1056,103 +1187,112 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
         customEqLowDb = lowDb.coerceIn(-10f, 10f)
         customEqMidDb = midDb.coerceIn(-10f, 10f)
         customEqHighDb = highDb.coerceIn(-10f, 10f)
-        if (currentPreset == EQPreset.CUSTOM) applyPreset(EQPreset.CUSTOM)
+        val upgraded = EqualizerMath.upgradeLegacyThreeBandToTen(customEqLowDb, customEqMidDb, customEqHighDb)
+        dspConfig = dspConfig.copy(bandsDb = upgraded.toList())
+        if (currentPreset == EQPreset.CUSTOM) applyDspConfig(dspConfig.copy(preset = EQPreset.CUSTOM))
     }
 
     fun applyPreset(p: EQPreset) {
-        currentPreset = p
-        currentEQIndex = p.ordinal
+        applyDspConfig(dspConfig.copy(preset = p))
+    }
+
+    fun applyDspConfig(config: AudioDspConfig) {
+        val safe = config.sanitized()
+        dspConfig = safe
+        currentPreset = safe.preset
+        currentEQIndex = safe.preset.ordinal
         try {
-            bassBoost?.enabled = false; loudnessEnhancer?.enabled = false
+            val effectiveTen = safe.effectiveTenBandsDb()
             equalizer?.let { eq ->
+                val count = eq.numberOfBands.toInt()
                 val minL = eq.bandLevelRange[0].toInt()
                 val maxL = eq.bandLevelRange[1].toInt()
-                val mid = ((minL + maxL) / 2).toShort()
-                for (i in 0 until eq.numberOfBands) eq.setBandLevel(i.toShort(), mid)
-            }
-            when (p) {
-                EQPreset.BASS_BOOST -> {
-                    bassBoost?.enabled = true; bassBoost?.setStrength(800.toShort())
-                    equalizer?.let { if (it.numberOfBands >= 2) { it.setBandLevel(0, it.bandLevelRange[1]); it.setBandLevel(1, (it.bandLevelRange[1] * 0.7).toInt().toShort()) } }
+                val center = (minL + maxL) / 2f
+                val halfSpan = (maxL - minL) / 2f
+                val hwFreqs = IntArray(count) { i ->
+                    runCatching { (eq.getCenterFreq(i.toShort()) / 1000).coerceAtLeast(20) }
+                        .getOrDefault(1000)
                 }
-                EQPreset.VOCAL -> equalizer?.let { if (it.numberOfBands >= 5) { it.setBandLevel(2, it.bandLevelRange[1]); it.setBandLevel(3, (it.bandLevelRange[1] * 0.8).toInt().toShort()) } }
-                EQPreset.TREBLE -> equalizer?.let { val n = it.numberOfBands; if (n >= 5) { it.setBandLevel((n - 1).toShort(), it.bandLevelRange[1]); it.setBandLevel((n - 2).toShort(), (it.bandLevelRange[1] * 0.7).toInt().toShort()) } }
-                EQPreset.LOUDNESS -> { loudnessEnhancer?.enabled = true; loudnessEnhancer?.setTargetGain(800) }
-                EQPreset.CUSTOM -> equalizer?.let { eq ->
-                    val count = eq.numberOfBands.toInt()
-                    val minL = eq.bandLevelRange[0].toInt()
-                    val maxL = eq.bandLevelRange[1].toInt()
-                    val center = (minL + maxL) / 2f
-                    val halfSpan = (maxL - minL) / 2f
-                    for (i in 0 until count) {
-                        val pos = if (count <= 1) 0.5f else i.toFloat() / (count - 1).toFloat()
-                        val gainDb = if (pos <= 0.5f) {
-                            val t = pos * 2f
-                            customEqLowDb + (customEqMidDb - customEqLowDb) * t
-                        } else {
-                            val t = (pos - 0.5f) * 2f
-                            customEqMidDb + (customEqHighDb - customEqMidDb) * t
-                        }
-                        val level = (center + (gainDb / 10f).coerceIn(-1f, 1f) * halfSpan)
-                            .toInt().coerceIn(minL, maxL).toShort()
-                        eq.setBandLevel(i.toShort(), level)
-                    }
+                val mappedDb = EqualizerMath.mapTenBandsToHardwareBands(effectiveTen, hwFreqs)
+                for (i in 0 until count) {
+                    val norm = (mappedDb[i] / 12f).coerceIn(-1f, 1f)
+                    val level = (center + norm * halfSpan).toInt().coerceIn(minL, maxL).toShort()
+                    eq.setBandLevel(i.toShort(), level)
                 }
-                else -> {}
             }
+
+            val bassStrength = if (safe.bassBoostStrength > 0) {
+                safe.bassBoostStrength
+            } else if (safe.preset == EQPreset.BASS_BOOST) {
+                750
+            } else 0
+            runCatching {
+                bassBoost?.enabled = bassStrength > 0
+                if (bassStrength > 0) bassBoost?.setStrength(bassStrength.coerceIn(0, 1000).toShort())
+            }
+
+            @Suppress("DEPRECATION")
+            runCatching {
+                virtualizer?.enabled = safe.virtualizerStrength > 0
+                if (safe.virtualizerStrength > 0) {
+                    virtualizer?.setStrength(safe.virtualizerStrength.coerceIn(0, 1000).toShort())
+                }
+            }
+
+            updateLoudnessEnhancer()
+            applyEffectiveVolume(mediaPlayer, 1f)
         } catch (_: Exception) {}
     }
 
     private fun startCrossfadeMonitoring(player: MediaPlayer) {
-        // Cancel any existing monitoring job
         monitoringJob?.cancel()
-        
-        // Run on background thread to prevent ANR
+
         monitoringJob = serviceScope.launch(Dispatchers.IO) {
-            // ✅ Wait for MediaPlayer to be fully ready before starting monitoring
-            // This prevents Error -38 on some devices
             delay(500)
-            
+
             var crossfadeTriggered = false
-            
-            // Get crossfade setting
+
             val prefs = getSharedPreferences("BeatBoxSettings", Context.MODE_PRIVATE)
             val crossfadeEnabled = prefs.getBoolean("crossfade_enabled", true)
-            if (!crossfadeEnabled || skipCrossfadeOnCurrentEnd) {
+            val silenceTrimEnabled = prefs.getBoolean("silence_trimmer_enabled", false)
+            if ((!crossfadeEnabled && !silenceTrimEnabled) || skipCrossfadeOnCurrentEnd) {
                 return@launch
             }
-            
-            // Get duration once at start using metadata fallback
+
+            val fadeDurationMs = if (crossfadeEnabled) {
+                prefs.getInt("crossfade_duration_sec", SilenceTrimmer.DEFAULT_CROSSFADE_SEC)
+                    .coerceIn(SilenceTrimmer.MIN_CROSSFADE_SEC, SilenceTrimmer.MAX_CROSSFADE_SEC) * 1000L
+            } else 0L
+
             val duration = try {
                 player.duration
             } catch (e: IllegalStateException) {
-                android.util.Log.v("BeatBox", "Using metadata duration for crossfade monitoring")
                 currentAudio?.duration?.toInt() ?: 0
             }
-            
-            // If no valid duration, exit monitoring
-            if (duration <= 3000) {
-                android.util.Log.v("BeatBox", "Song too short or no duration, skipping crossfade")
-                return@launch
-            }
-            
+
+            if (duration <= 3000) return@launch
+
+            val activeAudio = currentAudio
+            val trailingTrimMs = if (silenceTrimEnabled && activeAudio != null) {
+                val wf = WaveformExtractor.load(applicationContext, activeAudio.id, activeAudio.uri, duration.toLong())
+                if (wf != null) SilenceTrimmer.findTrimBoundsMs(wf, duration.toLong()).second else 0L
+            } else 0L
+
+            val triggerLeadMs = (fadeDurationMs + trailingTrimMs).coerceIn(100L, (duration / 2).toLong())
+
             while (isActive) {
                 var nextDelayMs = 1_500L
                 try {
-                    // Check if player is still playing
                     if (!player.isPlaying || crossfadeTriggered) break
-                    
-                    // State-safe getCurrentPosition (safer than getDuration)
+
                     val currentPos = try {
                         player.currentPosition
                     } catch (e: IllegalStateException) {
-                        android.util.Log.v("BeatBox", "Player not ready for currentPosition in crossfade")
                         break
                     }
-                    
+
                     val remaining = duration - currentPos
-                    // Start crossfade 3 seconds before song ends
-                    if (currentPos > 0 && remaining in 1..3100) {
+                    if (currentPos > 0 && remaining in 1..triggerLeadMs.toInt() + 100) {
                         if (!crossfadeTriggered && !skipCrossfadeOnCurrentEnd) {
                             crossfadeTriggered = true
                             withContext(Dispatchers.Main) {
@@ -1164,12 +1304,11 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
                         break
                     }
                     nextDelayMs = when {
-                        remaining > 6_000 -> 1_500L
-                        remaining > 3_800 -> 400L
-                        else -> 200L
+                        remaining > triggerLeadMs + 3_000L -> 1_500L
+                        remaining > triggerLeadMs + 800L -> 400L
+                        else -> 150L
                     }
                 } catch (e: Exception) {
-                    // Player might be released or in invalid state, exit loop
                     android.util.Log.e("BeatBox", "Crossfade monitoring error: ${e.message}", e)
                     break
                 }
@@ -1643,6 +1782,11 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
             } catch (e: Exception) {
                 e.printStackTrace()
             }
+        }
+
+        audioDeviceCallback?.let { cb ->
+            runCatching { audioManager.unregisterAudioDeviceCallback(cb) }
+            audioDeviceCallback = null
         }
         
         // Release media player

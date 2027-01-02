@@ -17,7 +17,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -32,7 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,12 +83,11 @@ private fun isComplexScript(text: String): Boolean = text.any { ch ->
 }
 
 /**
- * Renders Metrolist's word-by-word karaoke sweep animations:
- * - `APPLE`: soft horizontal gradient sweep + gentle upward float + held-word emphasis bloom
- * - `BRACCATO`: cubic-bezier horizontal swipe + micro-wobble + soft glow halo
- * - `EXPRESSIVE`: impact-scaled bounce + vibrant accent halo + crisp gradient sweep
- * - `SIMPLE`: clean horizontal gradient sweep with no lift/scale/glow (also used in reduced motion)
- * - `NONE`: plain active line highlight
+ * Zero-recomposition Metrolist word-by-word karaoke sweep renderer:
+ *
+ * Each word is measured ONCE per style/text change. [positionProvider] is read
+ * exclusively inside `graphicsLayer` (layout/transform phase) and `Canvas` (draw phase),
+ * delivering 0 recompositions/sec and 0 `TextMeasurer` calls/sec at 90/120/144/165 FPS.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -124,10 +122,13 @@ internal fun MetrolistWordLyrics(
         return
     }
 
+    val latestPosition by rememberUpdatedState(positionProvider)
     val ranges = remember(words, lineEndMs) { resolveWordRanges(words, lineEndMs) }
     val textMeasurer = rememberTextMeasurer(cacheSize = 256)
     val density = LocalDensity.current
-    val positionMs = positionProvider()
+    val baseStyle = remember(textStyle) { textStyle.copy(shadow = null) }
+    val litBrush = remember(litColor) { SolidColor(litColor) }
+    val unlitBrush = remember(unlitColor) { SolidColor(unlitColor) }
     val horizontalArrangement = when (textAlign) {
         TextAlign.Left, TextAlign.Start -> Arrangement.Start
         TextAlign.Right, TextAlign.End -> Arrangement.End
@@ -142,75 +143,51 @@ internal fun MetrolistWordLyrics(
         words.forEachIndexed { index, word ->
             val (startMs, endMs) = ranges[index]
             val durationMs = (endMs - startMs).coerceAtLeast(1L).toFloat()
-            val rawProgress = ((positionMs - startMs).toFloat() / durationMs).coerceIn(0f, 1f)
-            val easedProgress = when (effectiveStyle) {
-                LyricsAnimationStyle.BRACCATO -> BraccatoEase.transform(rawProgress)
-                else -> rawProgress
-            }
-
-            // Compute Metrolist word transform metrics
-            val isSinging = positionMs in startMs..endMs
             val isHeldWord = durationMs >= 900f
-            val liftDp: Float
-            val scaleVal: Float
-            val glowAlpha: Float
+            val impact = ((durationMs - 250f) / 1100f).coerceIn(0f, 1f)
 
-            when (effectiveStyle) {
-                LyricsAnimationStyle.APPLE -> {
-                    val wave = if (isSinging) sin(rawProgress * PI.toFloat()) else 0f
-                    liftDp = -2.2f * rawProgress + (-0.8f * wave)
-                    scaleVal = if (isHeldWord && isSinging) 1f + 0.065f * wave else 1f + 0.025f * wave
-                    glowAlpha = if (glowEnabled && isSinging) (0.35f + 0.35f * wave) else if (glowEnabled && rawProgress >= 1f) 0.14f else 0f
-                }
-
-                LyricsAnimationStyle.BRACCATO -> {
-                    val wave = if (isSinging) sin(easedProgress * PI.toFloat()) else 0f
-                    liftDp = -1.8f * wave
-                    scaleVal = 1f + (if (isHeldWord) 0.07f else 0.03f) * wave
-                    glowAlpha = if (glowEnabled && isSinging) 0.55f * wave else 0f
-                }
-
-                LyricsAnimationStyle.EXPRESSIVE -> {
-                    val impact = ((durationMs - 250f) / 1100f).coerceIn(0f, 1f)
-                    val wave = if (isSinging) sin(rawProgress * PI.toFloat()) else 0f
-                    liftDp = (-3.2f - 2.0f * impact) * wave
-                    scaleVal = 1f + (0.055f + 0.045f * impact) * wave
-                    glowAlpha = if (glowEnabled && isSinging) (0.50f + 0.35f * impact) * wave else 0f
-                }
-
-                else -> {
-                    liftDp = 0f
-                    scaleVal = 1f
-                    glowAlpha = 0f
-                }
+            val measured = remember(word.text, baseStyle) {
+                textMeasurer.measure(text = word.text, style = baseStyle)
             }
-
-            val wordStyle = remember(textStyle, glowAlpha, accentColor) {
-                textStyle.copy(
-                    shadow = if (glowAlpha > 0.02f) {
-                        Shadow(
-                            color = accentColor.copy(alpha = glowAlpha),
-                            offset = Offset.Zero,
-                            blurRadius = 22f,
-                        )
-                    } else {
-                        null
-                    },
-                )
-            }
-
-            val measured = remember(word.text, wordStyle) {
-                textMeasurer.measure(text = word.text, style = wordStyle)
-            }
-            val wordWidthDp = with(density) { measured.size.width.toDp() }
-            val wordHeightDp = with(density) { measured.size.height.toDp() }
-            val liftPx = with(density) { liftDp.dp.toPx() }
+            val wordWidthDp = remember(measured, density) { with(density) { measured.size.width.toDp() } }
+            val wordHeightDp = remember(measured, density) { with(density) { measured.size.height.toDp() } }
 
             Box(
                 modifier = Modifier
                     .height(wordHeightDp)
                     .graphicsLayer {
-                        translationY = liftPx
+                        val posMs = latestPosition()
+                        val rawProgress = ((posMs - startMs).toFloat() / durationMs).coerceIn(0f, 1f)
+                        val isSinging = posMs in startMs..endMs
+                        val liftDp: Float
+                        val scaleVal: Float
+
+                        when (effectiveStyle) {
+                            LyricsAnimationStyle.APPLE -> {
+                                val wave = if (isSinging) sin(rawProgress * PI.toFloat()) else 0f
+                                liftDp = -2.2f * rawProgress + (-0.8f * wave)
+                                scaleVal = if (isHeldWord && isSinging) 1f + 0.065f * wave else 1f + 0.025f * wave
+                            }
+
+                            LyricsAnimationStyle.BRACCATO -> {
+                                val eased = BraccatoEase.transform(rawProgress)
+                                val wave = if (isSinging) sin(eased * PI.toFloat()) else 0f
+                                liftDp = -1.8f * wave
+                                scaleVal = 1f + (if (isHeldWord) 0.07f else 0.03f) * wave
+                            }
+
+                            LyricsAnimationStyle.EXPRESSIVE -> {
+                                val wave = if (isSinging) sin(rawProgress * PI.toFloat()) else 0f
+                                liftDp = (-3.2f - 2.0f * impact) * wave
+                                scaleVal = 1f + (0.055f + 0.045f * impact) * wave
+                            }
+
+                            else -> {
+                                liftDp = 0f
+                                scaleVal = 1f
+                            }
+                        }
+                        translationY = liftDp * density.density
                         scaleX = scaleVal
                         scaleY = scaleVal
                         clip = false
@@ -219,17 +196,44 @@ internal fun MetrolistWordLyrics(
                 Canvas(
                     modifier = Modifier
                         .height(wordHeightDp)
-                        .width(wordWidthDp)
+                        .width(wordWidthDp),
                 ) {
+                    val posMs = latestPosition()
+                    val rawProgress = ((posMs - startMs).toFloat() / durationMs).coerceIn(0f, 1f)
+                    val easedProgress = if (effectiveStyle == LyricsAnimationStyle.BRACCATO) {
+                        BraccatoEase.transform(rawProgress)
+                    } else {
+                        rawProgress
+                    }
+                    val isSinging = posMs in startMs..endMs
+
+                    val glowAlpha = if (!glowEnabled) {
+                        0f
+                    } else when (effectiveStyle) {
+                        LyricsAnimationStyle.APPLE -> {
+                            val wave = if (isSinging) sin(rawProgress * PI.toFloat()) else 0f
+                            if (isSinging) 0.35f + 0.35f * wave else if (rawProgress >= 1f) 0.14f else 0f
+                        }
+
+                        LyricsAnimationStyle.BRACCATO -> {
+                            if (isSinging) 0.55f * sin(easedProgress * PI.toFloat()) else 0f
+                        }
+
+                        LyricsAnimationStyle.EXPRESSIVE -> {
+                            if (isSinging) (0.50f + 0.35f * impact) * sin(rawProgress * PI.toFloat()) else 0f
+                        }
+
+                        else -> 0f
+                    }
+
                     val w = size.width.coerceAtLeast(1f)
                     val brush = when {
-                        rawProgress <= 0f -> SolidColor(unlitColor)
-                        rawProgress >= 1f -> SolidColor(litColor)
+                        rawProgress <= 0f -> unlitBrush
+                        rawProgress >= 1f -> litBrush
                         else -> {
                             val feather = (0.28f * size.height / w).coerceIn(0.06f, 0.35f)
-                            val edge = easedProgress
-                            val startStop = (edge - feather).coerceIn(0f, 1f)
-                            val endStop = (edge + feather).coerceIn(startStop + 0.001f, 1f)
+                            val startStop = (easedProgress - feather).coerceIn(0f, 1f)
+                            val endStop = (easedProgress + feather).coerceIn(startStop + 0.001f, 1f)
                             Brush.horizontalGradient(
                                 0f to litColor,
                                 startStop to litColor,
@@ -240,9 +244,21 @@ internal fun MetrolistWordLyrics(
                             )
                         }
                     }
+
+                    val shadow = if (glowAlpha > 0.02f) {
+                        Shadow(
+                            color = accentColor.copy(alpha = glowAlpha),
+                            offset = Offset.Zero,
+                            blurRadius = 22f,
+                        )
+                    } else {
+                        null
+                    }
+
                     drawText(
                         textLayoutResult = measured,
                         brush = brush,
+                        shadow = shadow,
                     )
                 }
             }
@@ -252,7 +268,7 @@ internal fun MetrolistWordLyrics(
 
 /**
  * Live looping preview card for choosing a Metrolist lyrics animation style
- * inside Settings and Lyrics Options.
+ * inside Settings and Lyrics Options (zero recompositions while animating).
  */
 @Composable
 internal fun LyricsAnimationPreviewCard(
@@ -269,19 +285,19 @@ internal fun LyricsAnimationPreviewCard(
             LyricsWord("beat", 1_750L, 2_800L),
         )
     }
-    var demoPos by remember { mutableLongStateOf(0L) }
+    val demoPos = remember { mutableLongStateOf(0L) }
+    val posProvider = remember(demoPos) { { demoPos.longValue } }
     val reducedMotion = LocalReducedMotion.current
 
     LaunchedEffect(style, reducedMotion) {
         if (reducedMotion) {
-            demoPos = 1_450L
+            demoPos.longValue = 1_450L
             return@LaunchedEffect
         }
         val startNanos = System.nanoTime()
         while (true) {
             withFrameNanos { now ->
-                val elapsed = ((now - startNanos) / 1_000_000L) % 3_300L
-                demoPos = elapsed
+                demoPos.longValue = ((now - startNanos) / 1_000_000L) % 3_300L
             }
         }
     }
@@ -300,7 +316,7 @@ internal fun LyricsAnimationPreviewCard(
                 lineText = "Feel every single beat",
                 words = demoWords,
                 lineEndMs = 2_800L,
-                positionProvider = { demoPos },
+                positionProvider = posProvider,
                 textStyle = TextStyle(
                     fontSize = 21.sp,
                     fontWeight = FontWeight.Bold,

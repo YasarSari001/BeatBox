@@ -31,6 +31,11 @@ import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Translate
+import com.blackstack.beatbox.lyrics.LyricsTranslationHelper
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -124,6 +129,9 @@ fun LyricsPage(
     var searchOpen by remember(track?.file) { mutableStateOf(false) }
     var searchQuery by remember(track?.file) { mutableStateOf("") }
     var statusNotice by remember(track?.file) { mutableStateOf<String?>(null) }
+    var translating by remember(track?.file) { mutableStateOf(false) }
+    var showTranslations by remember(track?.file) { mutableStateOf(false) }
+    var translationsMap by remember(track?.file) { mutableStateOf<Map<Int, String>>(emptyMap()) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(statusNotice) {
@@ -275,6 +283,39 @@ fun LyricsPage(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                IconButton(
+                    enabled = !translating,
+                    onClick = {
+                        if (translationsMap.isNotEmpty()) {
+                            showTranslations = !showTranslations
+                            return@IconButton
+                        }
+                        translating = true
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                translateDesktopLyrics(lyrics.lines.map { it.text }, strings.lang)
+                            }
+                            translating = false
+                            if (result != null && result.isNotEmpty()) {
+                                translationsMap = result
+                                showTranslations = true
+                                statusNotice = strings.get("lyrics_translated_saved")
+                            } else {
+                                statusNotice = strings.get("lyrics_translate_failed")
+                            }
+                        }
+                    },
+                ) {
+                    if (translating) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(
+                            Icons.Rounded.Translate,
+                            contentDescription = strings.get("lyrics_translate"),
+                            tint = if (showTranslations) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
 
             IconButton(onClick = { refreshToken++ }, enabled = track != null) {
@@ -339,6 +380,7 @@ fun LyricsPage(
                 lyrics = snapshot.lyrics,
                 positionMs = (positionSeconds * 1000).toLong() + offsetMs,
                 searchQuery = searchQuery,
+                translations = if (showTranslations) translationsMap else emptyMap(),
                 autoScrollLabel = strings.get("lyrics_auto_scroll"),
                 onSeek = onSeek,
                 unsyncedLabel = strings.dt("lyrics_unsynced"),
@@ -448,6 +490,7 @@ private fun LyricsBody(
     lyrics: SyncedLyrics,
     positionMs: Long,
     searchQuery: String,
+    translations: Map<Int, String> = emptyMap(),
     autoScrollLabel: String,
     onSeek: (Double) -> Unit,
     unsyncedLabel: String,
@@ -515,12 +558,7 @@ private fun LyricsBody(
                         AnnotatedString(line.text)
                     }
 
-                    Text(
-                        text = content,
-                        fontSize = if (isCurrent) 21.sp else 17.sp,
-                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
-                        color = baseColor,
-                        textAlign = TextAlign.Start,
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable(enabled = lyrics.synced) {
@@ -528,7 +566,25 @@ private fun LyricsBody(
                                 onSeek(line.timestampMs / 1000.0)
                             }
                             .padding(vertical = 7.dp, horizontal = 4.dp),
-                    )
+                    ) {
+                        Text(
+                            text = content,
+                            fontSize = if (isCurrent) 21.sp else 17.sp,
+                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                            color = baseColor,
+                            textAlign = TextAlign.Start,
+                        )
+                        val translatedLine = translations[origIndex]
+                        if (!translatedLine.isNullOrBlank()) {
+                            Text(
+                                text = translatedLine,
+                                fontSize = if (isCurrent) 14.sp else 12.sp,
+                                color = if (isCurrent) accent.copy(alpha = 0.85f) else normal.copy(alpha = 0.65f),
+                                textAlign = TextAlign.Start,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                    }
                 }
                 item { Spacer(Modifier.height(120.dp)) }
             }
@@ -598,6 +654,57 @@ private fun OffsetButton(label: String, onClick: () -> Unit) {
         )
     }
 }
+
+private fun translateDesktopLyrics(
+    lines: List<String>,
+    targetLang: com.blackstack.beatbox.AppLanguage,
+): Map<Int, String>? = runCatching {
+    val targetCode = LyricsTranslationHelper.targetLanguageCode(targetLang)
+    val batches = LyricsTranslationHelper.buildBatches(lines, maxChars = 1_200)
+    if (batches.isEmpty()) return@runCatching emptyMap()
+    val result = HashMap<Int, String>(lines.size)
+
+    fun translateRecursive(indices: List<Int>) {
+        if (indices.isEmpty()) return
+        val payload = LyricsTranslationHelper.joinBatch(indices.map { lines[it] })
+        val encoded = URLEncoder.encode(payload, "UTF-8")
+        val url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=$targetCode&dt=t&q=$encoded"
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 6_000
+            readTimeout = 10_000
+            setRequestProperty("User-Agent", "Mozilla/5.0 NeuroDesktop/1.0")
+        }
+        val body = try {
+            if (conn.responseCode !in 200..299) error("HTTP ${conn.responseCode}")
+            conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } finally {
+            runCatching { conn.disconnect() }
+        }
+        val parsed = LyricsTranslationHelper.parseGtxResponse(body) ?: error("Empty response")
+        val split = LyricsTranslationHelper.splitBatchTranslation(parsed, indices.size)
+        if (split != null) {
+            indices.forEachIndexed { pos, idx ->
+                val tr = split[pos]
+                if (!tr.equals(lines[idx].trim(), ignoreCase = true)) {
+                    result[idx] = tr
+                }
+            }
+        } else if (indices.size > 1) {
+            val mid = indices.size / 2
+            translateRecursive(indices.subList(0, mid))
+            translateRecursive(indices.subList(mid, indices.size))
+        } else {
+            val tr = parsed.trim()
+            if (!tr.equals(lines[indices.first()].trim(), ignoreCase = true)) {
+                result[indices.first()] = tr
+            }
+        }
+    }
+
+    batches.forEach { translateRecursive(it) }
+    result
+}.getOrNull()
 
 @Composable
 private fun SourceChip(source: String) {

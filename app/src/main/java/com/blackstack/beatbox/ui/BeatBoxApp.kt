@@ -138,7 +138,12 @@ fun BeatBoxApp(
     // Kütüphane açılışta önbellekten anında gelir; MediaStore yalnızca
     // kullanıcı yenilediğinde veya filtre ayarları değiştiğinde taranır.
     val library = rememberLibraryState(ctx)
-    val allAudioList = library.songs
+    val trashedIds = remember(player.libraryRefreshTick, library.songs.size) {
+        com.blackstack.beatbox.library.TrashManager.getTrashedIds(ctx)
+    }
+    val allAudioList = remember(library.songs, trashedIds) {
+        if (trashedIds.isEmpty()) library.songs else library.songs.filterNot { it.id in trashedIds }
+    }
     val availableFolders = library.folders
     val isLoading = library.isLoading
     val isRefreshing = library.isRefreshing

@@ -32,8 +32,14 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.blackstack.beatbox.audio.MoodMixEngine
+import com.blackstack.beatbox.audio.MoodMixInput
+import com.blackstack.beatbox.audio.TrackAudioFeatures
 import com.blackstack.beatbox.library.LibraryInsights
 import com.blackstack.beatbox.library.SmartPlaylistRulesStore
+import com.blackstack.beatbox.library.SongAudioFeaturesStore
+import com.blackstack.beatbox.ui.home.moodTitleKey
+import java.util.Calendar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -91,6 +97,24 @@ fun PlaylistsScreen(
     val prefs = remember(ctx) { ctx.getSharedPreferences("BeatBoxSettings", Context.MODE_PRIVATE) }
     var smartRules by remember(prefs) { mutableStateOf(SmartPlaylistRulesStore.load(prefs)) }
     var showSmartRuleDialog by remember { mutableStateOf(false) }
+    val moodMixes = remember(allAudioList, favoriteIds, prefs) {
+        val features = SongAudioFeaturesStore.loadAll(ctx)
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val inputs = allAudioList.map { song ->
+            MoodMixInput(
+                item = song,
+                title = song.title,
+                artist = song.artist,
+                album = song.albumName.orEmpty(),
+                folderName = song.folderName,
+                durationMs = song.duration,
+                playCount = prefs.getInt("stats_count_${song.id}", 0),
+                isFavorite = favoriteIds.contains(song.id.toString()),
+                features = features[song.id] ?: TrackAudioFeatures(),
+            )
+        }
+        MoodMixEngine.buildMixes(inputs, hourOfDay = hour)
+    }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val importM3uLauncher = rememberLauncherForActivityResult(
@@ -211,6 +235,56 @@ fun PlaylistsScreen(
                         }
                     }
                 )
+            }
+
+            if (moodMixes.isNotEmpty()) {
+                item(key = "ai_dj_smart_row") {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(moodMixes, key = { "pl_mood_${it.type.name}" }) { mix ->
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
+                                modifier = Modifier.clickable {
+                                    onPlaylistOpen(
+                                        Playlist(
+                                            name = "${strings.get("ai_dj_mixes")}: ${strings.get(moodTitleKey(mix.type))}",
+                                            isSmart = true,
+                                            songIds = mix.tracks.map { it.id }.toMutableList(),
+                                        )
+                                    )
+                                },
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Column {
+                                        Text(
+                                            text = strings.get(moodTitleKey(mix.type)),
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Text(
+                                            text = strings.get("mood_mix_tracks_bpm").format(mix.tracks.size, mix.averageBpm),
+                                            fontSize = 10.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             items(smartRules, key = { "smart-rule-${it.id}" }) { rule ->

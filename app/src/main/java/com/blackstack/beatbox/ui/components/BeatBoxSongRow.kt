@@ -96,7 +96,44 @@ fun BeatBoxSongRow(
     val artistLabel = audio.artist.takeIf {
         it.isNotBlank() && !it.equals("<unknown>", ignoreCase = true)
     } ?: strings.get("unknown_artist")
-    val shape = RoundedCornerShape(if (compact) 16.dp else 20.dp)
+    val shape = remember(compact) { RoundedCornerShape(if (compact) 16.dp else 20.dp) }
+    val artShape = remember(compact) { RoundedCornerShape(if (compact) 11.dp else 14.dp) }
+    val formattedDuration = remember(audio.duration) { formatTime(audio.duration) }
+    val bgBrush = remember(isCurrent, primary, secondary) {
+        if (isCurrent) {
+            Brush.linearGradient(
+                listOf(
+                    primary.copy(alpha = 0.16f),
+                    secondary.copy(alpha = 0.07f),
+                    Color.White.copy(alpha = 0.035f),
+                )
+            )
+        } else {
+            Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.055f),
+                    Color.White.copy(alpha = 0.028f),
+                )
+            )
+        }
+    }
+    val borderBrush = remember(isCurrent, isSelected, primary, secondary) {
+        if (isCurrent || isSelected) {
+            Brush.linearGradient(
+                listOf(
+                    primary.copy(alpha = 0.85f),
+                    secondary.copy(alpha = 0.45f),
+                )
+            )
+        } else {
+            Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.09f),
+                    Color.White.copy(alpha = 0.03f),
+                )
+            )
+        }
+    }
     val interaction = remember { MutableInteractionSource() }
     val tapHaptic = rememberNavigationHaptic()
     val pressed by interaction.collectIsPressedAsState()
@@ -128,38 +165,42 @@ fun BeatBoxSongRow(
         enableDismissFromStartToEnd = !selectionMode,
         enableDismissFromEndToStart = !selectionMode,
         backgroundContent = {
-            val deleting = dismissState.targetValue == SwipeToDismissBoxValue.StartToEnd
-            val tint = if (deleting) MaterialTheme.colorScheme.error else secondary
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp, vertical = 3.dp)
-                    .clip(shape)
-                    .background(tint.copy(alpha = 0.18f))
-                    .clearRowSemantics(),
-                contentAlignment = if (deleting) Alignment.CenterStart else Alignment.CenterEnd
+            if (dismissState.targetValue != SwipeToDismissBoxValue.Settled ||
+                dismissState.dismissDirection != SwipeToDismissBoxValue.Settled
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                val deleting = dismissState.targetValue == SwipeToDismissBoxValue.StartToEnd
+                val tint = if (deleting) MaterialTheme.colorScheme.error else secondary
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp, vertical = 3.dp)
+                        .clip(shape)
+                        .background(tint.copy(alpha = 0.18f))
+                        .clearRowSemantics(),
+                    contentAlignment = if (deleting) Alignment.CenterStart else Alignment.CenterEnd
                 ) {
-                    Icon(
-                        imageVector = if (deleting) Icons.Rounded.Delete else {
-                            if (isFavorite) Icons.Rounded.FavoriteBorder else Icons.Rounded.Favorite
-                        },
-                        contentDescription = null,
-                        tint = tint,
-                        modifier = Modifier.size(19.dp)
-                    )
-                    Text(
-                        text = if (deleting) strings.get("delete") else {
-                            if (isFavorite) strings.get("remove_from_favorites") else strings.get("add_to_favorites")
-                        },
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = tint
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (deleting) Icons.Rounded.Delete else {
+                                if (isFavorite) Icons.Rounded.FavoriteBorder else Icons.Rounded.Favorite
+                            },
+                            contentDescription = null,
+                            tint = tint,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Text(
+                            text = if (deleting) strings.get("delete") else {
+                                if (isFavorite) strings.get("remove_from_favorites") else strings.get("add_to_favorites")
+                            },
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = tint
+                        )
+                    }
                 }
             }
         }
@@ -176,41 +217,10 @@ fun BeatBoxSongRow(
                 // Opak taban, arkadaki kaydırma etiketinin cam yüzeyden
                 // sızmasını engeller; üstteki beyaz gradyan cam etkisini verir.
                 .background(MaterialTheme.colorScheme.surface)
-                .background(
-                    if (isCurrent) {
-                        Brush.linearGradient(
-                            listOf(
-                                primary.copy(alpha = 0.16f),
-                                secondary.copy(alpha = 0.07f),
-                                Color.White.copy(alpha = 0.035f)
-                            )
-                        )
-                    } else {
-                        Brush.linearGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.055f),
-                                Color.White.copy(alpha = 0.028f)
-                            )
-                        )
-                    }
-                )
+                .background(bgBrush)
                 .border(
                     width = if (isCurrent || isSelected) 1.2.dp else 1.dp,
-                    brush = if (isCurrent || isSelected) {
-                        Brush.linearGradient(
-                            listOf(
-                                primary.copy(alpha = 0.85f),
-                                secondary.copy(alpha = 0.45f)
-                            )
-                        )
-                    } else {
-                        Brush.linearGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.09f),
-                                Color.White.copy(alpha = 0.03f)
-                            )
-                        )
-                    },
+                    brush = borderBrush,
                     shape = shape
                 )
                 .clearAndSetSemantics {
@@ -219,7 +229,7 @@ fun BeatBoxSongRow(
                         append(", ")
                         append(artistLabel)
                         append(", ")
-                        append(formatTime(audio.duration))
+                        append(formattedDuration)
                         if (isFavorite) {
                             append(", ")
                             append(strings.get("favorites"))
@@ -259,9 +269,9 @@ fun BeatBoxSongRow(
             Box(
                 modifier = Modifier
                     .size(artSize)
-                    .clip(RoundedCornerShape(if (compact) 11.dp else 14.dp))
+                    .clip(artShape)
             ) {
-                AlbumArtImage(audio, Modifier.fillMaxSize(), isHQ = !compact)
+                AlbumArtImage(audio, Modifier.fillMaxSize(), isHQ = false)
                 if (isCurrent && isPlaying) {
                     Box(
                         modifier = Modifier
@@ -334,7 +344,7 @@ fun BeatBoxSongRow(
 
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = formatTime(audio.duration),
+                    text = formattedDuration,
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Medium,
                     color = onSurface.copy(alpha = 0.45f)

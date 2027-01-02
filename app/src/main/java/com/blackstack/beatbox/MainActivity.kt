@@ -9,9 +9,12 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.StrictMode
 import android.provider.MediaStore
 import android.view.View
@@ -45,6 +48,8 @@ import com.blackstack.beatbox.ui.components.VISUALIZER_BUCKETS
 import com.blackstack.beatbox.ui.components.VisualizerState
 import com.blackstack.beatbox.ui.BeatBoxApp
 import com.blackstack.beatbox.metadata.SongCanvasRepository
+import com.blackstack.beatbox.performance.DevicePerformance
+import com.blackstack.beatbox.performance.DisplayRefreshRateController
 import com.blackstack.beatbox.playback.MediaPlaybackService
 import com.blackstack.beatbox.playback.PlaybackErrorState
 import com.blackstack.beatbox.i18n.appLanguageOf
@@ -77,6 +82,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         private const val FADE_DELAY_MS = 1500L
         private const val DELETE_REQUEST_CODE = 1001
         private const val TAG_EDIT_REQUEST_CODE = 1002
+        private val EMPTY_VISUALIZER_BUCKETS = FloatArray(VISUALIZER_BUCKETS)
     }
     
     var onSongComplete: (() -> Unit)? = null
@@ -141,11 +147,41 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     private var sensorRegistered = false
     private var shakeToShuffleEnabled = true
     private var activityResumed = false
-    private val prefsChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
-        if (key == "shake_to_shuffle") {
-            shakeToShuffleEnabled = sp.getBoolean("shake_to_shuffle", true)
-            updateShakeSensorRegistration()
+    private var isActivityForeground by mutableStateOf(true)
+    private var displayManager: DisplayManager? = null
+    private val mediaWatchHandler = Handler(Looper.getMainLooper())
+    private val mediaWatchRefreshRunnable = Runnable { libraryRefreshTick++ }
+    private val mediaStoreObserver = object : android.database.ContentObserver(mediaWatchHandler) {
+        override fun onChange(selfChange: Boolean) {
+            if (!::prefs.isInitialized || !prefs.getBoolean("smart_folder_watcher", true)) return
+            mediaWatchHandler.removeCallbacks(mediaWatchRefreshRunnable)
+            mediaWatchHandler.postDelayed(mediaWatchRefreshRunnable, 1_500L)
         }
+    }
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = Unit
+        override fun onDisplayRemoved(displayId: Int) = Unit
+        override fun onDisplayChanged(displayId: Int) {
+            applyHighRefreshRate()
+        }
+    }
+    private val prefsChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+        when (key) {
+            "shake_to_shuffle" -> {
+                shakeToShuffleEnabled = sp.getBoolean("shake_to_shuffle", true)
+                updateShakeSensorRegistration()
+            }
+            "performance_mode_override", "performance_mode" -> {
+                applyHighRefreshRate()
+            }
+        }
+    }
+
+    private fun applyHighRefreshRate() {
+        DisplayRefreshRateController.apply(
+            activity = this,
+            highRefreshEnabled = !DevicePerformance.isEnabled(this),
+        )
     }
     private var acceleration = 10f
     private var currentAcceleration = SensorManager.GRAVITY_EARTH
@@ -156,17 +192,20 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             musicService = (service as MediaPlaybackService.MusicBinder).getService()
             serviceBound = true
-            // Son seçilen hız ve EQ profili uygulama açılışında geri yüklenir.
+            // Son seçilen hız, EQ/DSP ve uzamsal ses profili uygulama açılışında geri yüklenir.
             musicService?.setSpeed(prefs.getFloat("playback_speed", 1f))
-            musicService?.setCustomEq(
-                prefs.getFloat("eq_custom_low", 0f),
-                prefs.getFloat("eq_custom_mid", 0f),
-                prefs.getFloat("eq_custom_high", 0f),
-            )
-            val savedPreset = runCatching {
-                EQPreset.valueOf(prefs.getString("eq_preset", EQPreset.NONE.name) ?: EQPreset.NONE.name)
-            }.getOrDefault(EQPreset.NONE)
-            musicService?.applyPreset(savedPreset)
+            musicService?.applyDspConfig(loadDspConfig())
+            musicService?.applySpatialConfig(loadSpatialConfig())
+            musicService?.onAutoEqApplied = { deviceName, config ->
+                runOnUiThread {
+                    val strings = Strings(com.blackstack.beatbox.i18n.appLanguageOf(this@MainActivity))
+                    android.widget.Toast.makeText(
+                        this@MainActivity,
+                        "${strings.get("eq_device_profile")}: $deviceName (${strings.getEQPresetLabel(config.preset)})",
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
             // Sync Initial State
             currentAudio.value = musicService?.currentAudio
             isPlaying.value = musicService?.isPlaying() == true
@@ -273,26 +312,21 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         
         WindowCompat.setDecorFitsSystemWindows(window, false)
         enableEdgeToEdge()
-        
-        // Enable High Refresh Rate (90Hz / 120Hz)
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                val currentDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else @Suppress("DEPRECATION") windowManager.defaultDisplay
-                val modes = currentDisplay?.supportedModes
-                val bestMode = modes?.maxByOrNull { it.refreshRate }
-                if (bestMode != null) {
-                    window.attributes = window.attributes.apply {
-                        preferredDisplayModeId = bestMode.modeId
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            Log.w("MainActivity", "Failed to configure high refresh rate", e)
-        }
 
         prefs = getSharedPreferences("BeatBoxSettings", Context.MODE_PRIVATE)
         shakeToShuffleEnabled = prefs.getBoolean("shake_to_shuffle", true)
         prefs.registerOnSharedPreferenceChangeListener(prefsChangeListener)
+        displayManager = (getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager)?.also { dm ->
+            dm.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
+        }
+        runCatching {
+            contentResolver.registerContentObserver(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                true,
+                mediaStoreObserver,
+            )
+        }
+        applyHighRefreshRate()
         // Eski sürümlerin bıraktığı çevrim içi parça kayıtları artık kullanılmıyor.
         if (prefs.contains("online_tracks_v1")) prefs.edit { remove("online_tracks_v1") }
         if (prefs.getBoolean("keep_screen_on", false)) {
@@ -505,25 +539,34 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         // modda ~3 FPS'te güncellenir.
         val performanceMode = com.blackstack.beatbox.ui.theme.rememberPerformanceMode()
 
-        // Optimized polling: ~20 FPS for crisp beat-reactive Canvas, ~3.5 FPS in performance mode
-        LaunchedEffect(isPlaying.value, performanceMode) {
-            if (isPlaying.value) {
+        // Foreground-only polling: skips identical FFT sequences and stops completely when backgrounded.
+        LaunchedEffect(isPlaying.value, performanceMode, isActivityForeground) {
+            if (isPlaying.value && isActivityForeground) {
                 withContext(Dispatchers.Default) {
-                    while (isActive && isPlaying.value) {
+                    var lastSeq = -1L
+                    while (isActive && isPlaying.value && isActivityForeground) {
                         try {
                             val svc = musicService
-                            val level = svc?.getCurrentLevel() ?: 0f
-                            val waveform = svc?.getCurrentWaveform()
-                                ?: FloatArray(VISUALIZER_BUCKETS)
-                            val peaks = svc?.getCurrentPeaks()
-                                ?: FloatArray(VISUALIZER_BUCKETS)
-                            val beatPulse = svc?.getCurrentBeatPulse() ?: 0f
-                            val bpm = svc?.getEstimatedBpm() ?: 0
-                            visualizerState.update(level, waveform, peaks, beatPulse, bpm)
-                        } catch (e: Exception) {
-                            // Ignore errors silently
+                            if (svc != null) {
+                                val seq = svc.getVisualizerFrameSeq()
+                                if (seq != lastSeq) {
+                                    lastSeq = seq
+                                    visualizerState.update(
+                                        level = svc.getCurrentLevel(),
+                                        waveform = svc.getCurrentWaveform(),
+                                        peaks = svc.getCurrentPeaks(),
+                                        beatPulse = svc.getCurrentBeatPulse(),
+                                        estimatedBpm = svc.getEstimatedBpm(),
+                                    )
+                                }
+                            } else if (lastSeq != -2L) {
+                                lastSeq = -2L
+                                visualizerState.update(0f, EMPTY_VISUALIZER_BUCKETS, EMPTY_VISUALIZER_BUCKETS, 0f, 0)
+                            }
+                        } catch (_: Exception) {
+                            // Ignore transient binder/service states silently
                         }
-                        delay(if (performanceMode) 280 else 50)
+                        delay(if (performanceMode) 280L else 33L)
                     }
                 }
             } else {
@@ -714,22 +757,57 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     fun getDuration(): Int = musicService?.getDuration() ?: 0
     fun isPlaying(): Boolean = musicService?.isPlaying() == true
     fun setEQPreset(preset: EQPreset) {
-        prefs.edit { putString("eq_preset", preset.name) }
-        musicService?.applyPreset(preset)
+        val next = loadDspConfig().copy(preset = preset)
+        applyDspConfig(next)
     }
     fun setReplayGainEnabled(enabled: Boolean) {
         prefs.edit { putBoolean("replay_gain_enabled", enabled) }
         musicService?.setReplayGainEnabled(enabled)
     }
+    fun loadDspConfig(): com.blackstack.beatbox.audio.AudioDspConfig {
+        val raw = prefs.getString("audio_dsp_config_v2", null)
+        com.blackstack.beatbox.audio.EqualizerMath.decodeConfig(raw)?.let { return it }
+        val legacyPreset = runCatching {
+            EQPreset.valueOf(prefs.getString("eq_preset", EQPreset.NONE.name) ?: EQPreset.NONE.name)
+        }.getOrDefault(EQPreset.NONE)
+        val upgradedBands = com.blackstack.beatbox.audio.EqualizerMath.upgradeLegacyThreeBandToTen(
+            prefs.getFloat("eq_custom_low", 0f),
+            prefs.getFloat("eq_custom_mid", 0f),
+            prefs.getFloat("eq_custom_high", 0f),
+        )
+        return com.blackstack.beatbox.audio.AudioDspConfig(
+            preset = legacyPreset,
+            bandsDb = upgradedBands.toList(),
+        ).sanitized()
+    }
+    fun applyDspConfig(config: com.blackstack.beatbox.audio.AudioDspConfig) {
+        val safe = config.sanitized()
+        prefs.edit {
+            putString("eq_preset", safe.preset.name)
+            putString("audio_dsp_config_v2", com.blackstack.beatbox.audio.EqualizerMath.encodeConfig(safe))
+        }
+        musicService?.applyDspConfig(safe)
+    }
+    fun getActiveOutputDevice(strings: Strings): com.blackstack.beatbox.playback.OutputDeviceDescriptor =
+        com.blackstack.beatbox.playback.AudioDeviceProfileStore.detectActiveOutputDevice(this, strings)
+    fun hasDeviceEqProfile(deviceKey: String): Boolean =
+        com.blackstack.beatbox.playback.AudioDeviceProfileStore.hasProfile(this, deviceKey)
+    fun saveDeviceEqProfile(deviceKey: String, config: com.blackstack.beatbox.audio.AudioDspConfig) {
+        com.blackstack.beatbox.playback.AudioDeviceProfileStore.saveProfile(this, deviceKey, config)
+    }
+    fun isAutoEqEnabled(): Boolean =
+        com.blackstack.beatbox.playback.AudioDeviceProfileStore.isAutoEqEnabled(this)
+    fun setAutoEqEnabled(enabled: Boolean) {
+        com.blackstack.beatbox.playback.AudioDeviceProfileStore.setAutoEqEnabled(this, enabled)
+    }
     fun setCustomEQGains(lowDb: Float, midDb: Float, highDb: Float) {
+        val bands = com.blackstack.beatbox.audio.EqualizerMath.upgradeLegacyThreeBandToTen(lowDb, midDb, highDb)
         prefs.edit {
             putFloat("eq_custom_low", lowDb)
             putFloat("eq_custom_mid", midDb)
             putFloat("eq_custom_high", highDb)
-            putString("eq_preset", EQPreset.CUSTOM.name)
         }
-        musicService?.setCustomEq(lowDb, midDb, highDb)
-        musicService?.applyPreset(EQPreset.CUSTOM)
+        applyDspConfig(loadDspConfig().copy(preset = EQPreset.CUSTOM, bandsDb = bands.toList()))
     }
     fun loadCustomEQGains(): Triple<Float, Float, Float> = Triple(
         prefs.getFloat("eq_custom_low", 0f),
@@ -744,11 +822,39 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         prefs.edit { putFloat("playback_speed", speed) }
     }
 
-    /** Ana ekran aracına çalan şarkı bilgisini yayınlar. */
+    fun loadSpatialConfig(): com.blackstack.beatbox.audio.SpatialAudioConfig =
+        com.blackstack.beatbox.audio.SpatialAudioConfig(
+            reverb = com.blackstack.beatbox.audio.ReverbEnvironment.fromName(
+                prefs.getString("spatial_reverb_preset", null)
+            ),
+            monoAudio = prefs.getBoolean("mono_audio_enabled", false),
+            nightModeDrc = prefs.getBoolean("night_drc_enabled", false),
+        )
+    fun applySpatialConfig(config: com.blackstack.beatbox.audio.SpatialAudioConfig) {
+        prefs.edit {
+            putString("spatial_reverb_preset", config.reverb.name)
+            putBoolean("mono_audio_enabled", config.monoAudio)
+            putBoolean("night_drc_enabled", config.nightModeDrc)
+        }
+        musicService?.applySpatialConfig(config)
+    }
+
+    /** Ana ekran aracına çalan şarkı bilgisini (kapak, favori, ilerleme) yayınlar. */
     private fun publishWidgetState() {
         val a = currentAudio.value
+        val dur = getDuration()
+        val pos = getCurrentPosition()
+        val permille = if (dur > 0) ((pos.toFloat() / dur) * 1000f).toInt().coerceIn(0, 1000) else 0
+        val art = a?.let { com.blackstack.beatbox.playback.bitmapCache.get(it.id) }
+        val fav = a != null && getFavorites().contains(a.id.toString())
         com.blackstack.beatbox.widget.BeatBoxWidgetProvider.publishState(
-            this, a?.title, a?.artist, isPlaying.value
+            context = this,
+            title = a?.title,
+            artist = a?.artist,
+            playing = isPlaying.value,
+            albumArt = art,
+            isFavorite = fav,
+            progressPermille = permille,
         )
     }
 
@@ -929,14 +1035,29 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     override fun onPause() {
         super.onPause()
         activityResumed = false
+        isActivityForeground = false
         updateShakeSensorRegistration()
         // Pause visualizer to save battery when app is in background
         musicService?.setUiForeground(false)
     }
     
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        applyHighRefreshRate()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            applyHighRefreshRate()
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         activityResumed = true
+        isActivityForeground = true
+        applyHighRefreshRate()
         shakeToShuffleEnabled = prefs.getBoolean("shake_to_shuffle", true)
         updateShakeSensorRegistration()
         // Resume visualizer when app comes to foreground (only while playing)
@@ -1048,7 +1169,16 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             serviceBound = false 
         }
         
-        // Unregister sensor and preference listeners
+        // Unregister sensor, display, and preference listeners
+        try {
+            displayManager?.unregisterDisplayListener(displayListener)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        runCatching {
+            mediaWatchHandler.removeCallbacks(mediaWatchRefreshRunnable)
+            contentResolver.unregisterContentObserver(mediaStoreObserver)
+        }
         try {
             prefs.unregisterOnSharedPreferenceChangeListener(prefsChangeListener)
         } catch (e: Exception) {

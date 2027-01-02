@@ -64,6 +64,8 @@ import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -106,6 +108,9 @@ import com.blackstack.beatbox.ui.theme.AuroraBlack
 import com.blackstack.beatbox.AudioFile
 import com.blackstack.beatbox.auth.findActivity
 import com.blackstack.beatbox.metadata.stripParentheticals
+import android.provider.Settings
+import com.blackstack.beatbox.lyrics.FloatingLyricsService
+import com.blackstack.beatbox.widget.BeatBoxWidgetProvider
 import com.blackstack.beatbox.lyrics.IntroSilenceEstimator
 import com.blackstack.beatbox.lyrics.LrcSerializer
 import com.blackstack.beatbox.lyrics.LyricsPreferences
@@ -166,6 +171,7 @@ fun LyricsScreen(
     val vizState = visualizerState ?: fallbackVisualizer
     val lyricsState by viewModel.lyricsState.collectAsState()
     val currentLineIndex by viewModel.currentLineIndex.collectAsState()
+    val isTranslating by viewModel.isTranslating.collectAsState()
     // Konum yalnızca aktif satırda okunur; 100 ms'lik güncellemeler tüm
     // listeyi yeniden çizmez.
     val positionState = rememberUpdatedState(currentPositionMs)
@@ -284,8 +290,38 @@ fun LyricsScreen(
     // Şarkı değişince sözleri getir; konum değişince aktif satırı güncelle.
     LaunchedEffect(audio.id) { viewModel.loadLyrics(audio) }
     LaunchedEffect(currentPositionMs) { viewModel.updatePlaybackPosition(currentPositionMs) }
+    LaunchedEffect(displayLineIndex, displayLyrics) {
+        val line = displayLyrics?.lines?.getOrNull(displayLineIndex)
+        if (line != null && line.text.isNotBlank()) {
+            BeatBoxWidgetProvider.publishLyricLine(ctx, line.text)
+            FloatingLyricsService.updateText(
+                ctx,
+                primary = line.text,
+                secondary = if (lyricsPrefs.showTranslation) line.translation else null,
+            )
+        }
+    }
 
     val latestOnSeekTo = rememberUpdatedState(onSeekTo)
+    val triggerTranslate: (Boolean) -> Unit = { forceRetranslate ->
+        val hasExisting = baseLyrics?.lines?.any { !it.translation.isNullOrBlank() } == true
+        if (!forceRetranslate && hasExisting) {
+            val next = !lyricsPrefs.showTranslation
+            LyricsPreferences.saveShowTranslation(prefs, next)
+            lyricsPrefs = lyricsPrefs.copy(showTranslation = next)
+        } else {
+            viewModel.translateCurrentLyrics(audio, strings.lang) { ok ->
+                if (ok) {
+                    LyricsPreferences.saveShowTranslation(prefs, true)
+                    lyricsPrefs = lyricsPrefs.copy(showTranslation = true)
+                    Toast.makeText(ctx, strings.get("lyrics_translated_saved"), Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(ctx, strings.get("lyrics_translate_failed"), Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
     val seekTo: (Long) -> Unit = remember(viewModel) {
         { ms: Long ->
             latestOnSeekTo.value?.invoke(ms)
@@ -581,6 +617,34 @@ fun LyricsScreen(
                     }
                     Spacer(Modifier.weight(1f))
                     if (!displayLyrics?.lines.isNullOrEmpty()) {
+                        if (isTranslating) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(Color.Black.copy(alpha = 0.35f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator(
+                                    color = primaryColor,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        } else {
+                            PlayerSquareButton(
+                                icon = Icons.Rounded.Translate,
+                                contentDescription = strings.get("lyrics_translate"),
+                                onClick = { triggerTranslate(false) },
+                                size = 40.dp,
+                                iconSize = 20.dp,
+                                radius = 14.dp,
+                                containerColor = if (lyricsPrefs.showTranslation &&
+                                    baseLyrics?.lines?.any { !it.translation.isNullOrBlank() } == true
+                                ) primaryColor.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.35f),
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
                         PlayerSquareButton(
                             icon = Icons.Rounded.Search,
                             contentDescription = strings.get("lyrics_search_in"),
@@ -674,6 +738,10 @@ fun LyricsScreen(
                 showOptions = false
                 val safeName = audio.title.replace(Regex("""[\\/:*?"<>|]"""), "_").ifBlank { "lyrics" }
                 lrcExportLauncher.launch("$safeName.lrc")
+            },
+            onTranslate = {
+                showOptions = false
+                triggerTranslate(true)
             },
             syncOffsetMs = syncOffsetMs,
             onSyncOffsetChange = { value ->
@@ -1003,6 +1071,7 @@ private fun LyricsOptionsSheet(
     onEditLyrics: () -> Unit,
     onClearCache: () -> Unit,
     onExportLrc: () -> Unit,
+    onTranslate: () -> Unit,
     syncOffsetMs: Long,
     onSyncOffsetChange: (Long) -> Unit,
     fullScreen: Boolean,
@@ -1162,6 +1231,32 @@ private fun LyricsOptionsSheet(
                             Spacer(Modifier.width(6.dp))
                             Text(strings.get("lyrics_export_lrc"), fontSize = 12.sp, maxLines = 1)
                         }
+                    }
+                    OutlinedButton(onClick = onTranslate, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Rounded.Translate, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(strings.get("lyrics_translate"), fontSize = 12.sp, maxLines = 1)
+                    }
+                    val contextForOverlay = LocalContext.current
+                    OutlinedButton(
+                        onClick = {
+                            if (FloatingLyricsService.isRunning) {
+                                FloatingLyricsService.stop(contextForOverlay)
+                            } else if (Settings.canDrawOverlays(contextForOverlay)) {
+                                FloatingLyricsService.start(contextForOverlay)
+                            } else {
+                                Toast.makeText(contextForOverlay, strings.get("floating_lyrics_permission"), Toast.LENGTH_LONG).show()
+                                runCatching {
+                                    contextForOverlay.startActivity(
+                                        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+                                            .setData(android.net.Uri.parse("package:${contextForOverlay.packageName}"))
+                                    )
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(strings.get("floating_lyrics"), fontSize = 12.sp, maxLines = 1)
                     }
                 }
             }

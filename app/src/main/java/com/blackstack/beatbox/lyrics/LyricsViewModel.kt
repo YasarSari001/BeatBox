@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.blackstack.beatbox.AppLanguage
 import com.blackstack.beatbox.AudioFile
 import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.metadata.stripParentheticals
@@ -38,6 +39,9 @@ class LyricsViewModel(
     
     private val _currentLineIndex = MutableStateFlow(0)
     val currentLineIndex: StateFlow<Int> = _currentLineIndex.asStateFlow()
+
+    private val _isTranslating = MutableStateFlow(false)
+    val isTranslating: StateFlow<Boolean> = _isTranslating.asStateFlow()
     private var loadJob: Job? = null
     
     /**
@@ -162,6 +166,46 @@ class LyricsViewModel(
         }
     }
     
+    /**
+     * Translates the currently loaded lyrics into [targetLang] and persists
+     * them offline in Room using the lossless MLX format.
+     */
+    fun translateCurrentLyrics(
+        audio: AudioFile,
+        targetLang: AppLanguage,
+        onComplete: (Boolean) -> Unit = {},
+    ) {
+        val current = (_lyricsState.value as? LyricsState.Success)?.lyrics ?: run {
+            onComplete(false)
+            return
+        }
+        if (_isTranslating.value) return
+        _isTranslating.value = true
+        viewModelScope.launch {
+            val result = LyricsTranslator.translateLyrics(current, targetLang)
+            result.fold(
+                onSuccess = { translated ->
+                    _lyricsState.value = LyricsState.Success(translated)
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            lyricsProvider?.cacheLyrics(
+                                audio.id,
+                                translated,
+                                translated.metadata.source ?: "api",
+                            )
+                        }
+                    }
+                    _isTranslating.value = false
+                    onComplete(true)
+                },
+                onFailure = {
+                    _isTranslating.value = false
+                    onComplete(false)
+                },
+            )
+        }
+    }
+
     /**
      * Retries loading lyrics after an error
      * 

@@ -11,6 +11,12 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Uygulama içi güncelleme: indirilen APK'yı yükleyiciye açmak için. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Yüzen mini sözler penceresi (isteğe bağlı, kullanıcı izniyle). -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Zil sesi ayarlama (isteğe bağlı, kullanıcı izniyle). -->
+    <uses-permission
+        android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
     <!--
         RECORD_AUDIO is used by the microphone visualiser. It is requested at
         startup so the bars can react immediately; denying it only disables the
@@ -68,6 +74,10 @@
             android:stopWithTask="false"
             android:foregroundServiceType="mediaPlayback" />
 
+        <service
+            android:name=".lyrics.FloatingLyricsService"
+            android:exported="false" />
+
         <!-- İndirilen güncelleme APK'sını paket yükleyiciye güvenle açmak için. -->
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -84,7 +94,7 @@
             them to MediaPlaybackService, which routes them into the
             MediaSessionCompat callback.
         -->
-        <!-- Ana ekran müzik aracı. -->
+        <!-- Ana ekran müzik aracı (4x1). -->
         <receiver
             android:name=".widget.BeatBoxWidgetProvider"
             android:exported="true"
@@ -95,6 +105,19 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_beatbox_info" />
+        </receiver>
+
+        <!-- Ana ekran geniş müzik ve söz aracı (4x2). -->
+        <receiver
+            android:name=".widget.BeatBoxLargeWidgetProvider"
+            android:exported="true"
+            android:label="Neuro 4×2">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_beatbox_large_info" />
         </receiver>
 
         <receiver

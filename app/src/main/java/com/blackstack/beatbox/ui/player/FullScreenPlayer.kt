@@ -77,6 +77,8 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCut
+import com.blackstack.beatbox.ui.dialogs.AudioTrimmerSheet
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.DragHandle
@@ -122,6 +124,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -258,6 +261,7 @@ fun FullScreenPlayer(
     var showSongInfoDialog by remember { mutableStateOf(false) }
     var showShareCard by remember { mutableStateOf(false) }
     var showSongCard by remember { mutableStateOf(false) }
+    var showTrimmerSheet by remember { mutableStateOf(false) }
     var showSpeedDialog by remember { mutableStateOf(false) }
     var showTagEditDialog by remember { mutableStateOf(false) }
     var showCarMode by remember { mutableStateOf(false) }
@@ -275,6 +279,7 @@ fun FullScreenPlayer(
         showSongInfoDialog,
         showShareCard,
         showSongCard,
+        showTrimmerSheet,
         showSpeedDialog,
     ) {
         if (showFullscreenLyrics || showQueueSheet || showToolsSheet || showPlayerStyleSettings ||
@@ -509,7 +514,7 @@ fun FullScreenPlayer(
                     lyricsViewModel.updatePlaybackPosition(pos.toLong())
                 }
             }
-            delay(if (performanceMode) 280 else 100)
+            delay(if (performanceMode) 280 else 32)
         }
     }
 
@@ -540,9 +545,11 @@ fun FullScreenPlayer(
     val hasTimedLyrics = remember(shiftedLyrics) {
         shiftedLyrics?.lines?.let { lines -> lines.size > 1 && lines.any { it.timestampMs > 0L } } == true
     }
-    val activeLyricIndex = remember(shiftedLyrics, pos.toLong()) {
-        val lines = shiftedLyrics?.lines.orEmpty()
-        if (lines.isEmpty()) 0 else findLyricsLineIndex(lines, pos.toLong())
+    val activeLyricIndex by remember(shiftedLyrics) {
+        derivedStateOf {
+            val lines = shiftedLyrics?.lines.orEmpty()
+            if (lines.isEmpty()) 0 else findLyricsLineIndex(lines, pos.toLong())
+        }
     }
     val activeLyricLine = if (hasTimedLyrics) {
         shiftedLyrics?.lines?.getOrNull(activeLyricIndex)?.text
@@ -630,17 +637,11 @@ fun FullScreenPlayer(
                     letterSpacing = 2.sp,
                     maxLines = 1,
                 )
-                val bpm = visualizerState.estimatedBpm
-                if (isPlaying && bpm in 50..220) {
-                    Text(
-                        text = "$bpm BPM",
-                        color = palette.accentContentColor.copy(alpha = 0.90f),
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp,
-                        maxLines = 1,
-                    )
-                }
+                LiveBpmBadge(
+                    visualizerState = visualizerState,
+                    isPlaying = isPlaying,
+                    color = palette.accentContentColor.copy(alpha = 0.90f),
+                )
             }
             Row(
                 modifier = Modifier.align(Alignment.CenterEnd),
@@ -1283,6 +1284,32 @@ fun FullScreenPlayer(
                                     showShareCard = true
                                 },
                             )
+                            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(start = 60.dp))
+                            ToolActionRow(
+                                icon = Icons.Rounded.Translate,
+                                title = strings.get("lyrics_translate"),
+                                iconTint = com.blackstack.beatbox.ui.settings.SettingsAccents.emerald(),
+                                onClick = {
+                                    showLyricsOptionsSheet = false
+                                    lyricsViewModel.translateCurrentLyrics(a, strings.lang) { ok ->
+                                        if (ok) {
+                                            lyricsUserPrefs = lyricsUserPrefs.copy(showTranslation = true)
+                                            LyricsPreferences.saveShowTranslation(lyricsPrefsStore, true)
+                                            android.widget.Toast.makeText(
+                                                context,
+                                                strings.get("lyrics_translated_saved"),
+                                                android.widget.Toast.LENGTH_SHORT,
+                                            ).show()
+                                        } else {
+                                            android.widget.Toast.makeText(
+                                                context,
+                                                strings.get("lyrics_translate_failed"),
+                                                android.widget.Toast.LENGTH_SHORT,
+                                            ).show()
+                                        }
+                                    }
+                                },
+                            )
                         }
                     }
                     Surface(
@@ -1446,6 +1473,18 @@ fun FullScreenPlayer(
             )
         }
 
+        if (showTrimmerSheet) {
+            AudioTrimmerSheet(
+                audio = a,
+                strings = strings,
+                onPreviewFrom = { startMs ->
+                    player.seekTo(startMs.toInt())
+                    player.resumeAudio(a)
+                },
+                onDismiss = { showTrimmerSheet = false },
+            )
+        }
+
         if (showToolsSheet) {
             val styleSummary = "${playerTypeLabel(strings, styleConfig.playerType)} · ${playerBackgroundLabel(strings, styleConfig.backgroundStyle)}"
             PlayerToolsSheet(
@@ -1512,6 +1551,7 @@ fun FullScreenPlayer(
                 },
                 onShareCard = { showShareCard = true },
                 onSongCard = { showSongCard = true },
+                onOpenTrimmer = { showTrimmerSheet = true },
                 onAdd = onAdd,
                 onShare = shareSong,
                 onSongInfo = { showSongInfoDialog = true },
@@ -1945,6 +1985,7 @@ private fun PlayerToolsSheet(
     onToggleCanvasHidden: () -> Unit,
     onShareCard: () -> Unit,
     onSongCard: () -> Unit,
+    onOpenTrimmer: () -> Unit = {},
     onAdd: () -> Unit,
     onShare: () -> Unit,
     onSongInfo: () -> Unit,
@@ -2160,6 +2201,16 @@ private fun PlayerToolsSheet(
                         onClick = {
                             onDismiss()
                             onSongCard()
+                        },
+                    )
+                    HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(start = 60.dp))
+                    ToolActionRow(
+                        icon = Icons.Rounded.ContentCut,
+                        title = strings.get("audio_trimmer"),
+                        iconTint = amber,
+                        onClick = {
+                            onDismiss()
+                            onOpenTrimmer()
                         },
                     )
                     HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(start = 60.dp))
@@ -2650,6 +2701,25 @@ private fun HeroMorphOverlay(
             Modifier
                 .fillMaxSize()
                 .border(1.dp, Color.White.copy(alpha = 0.12f), morphShape),
+        )
+    }
+}
+
+@Composable
+private fun LiveBpmBadge(
+    visualizerState: VisualizerState,
+    isPlaying: Boolean,
+    color: Color,
+) {
+    val bpm = visualizerState.estimatedBpm
+    if (isPlaying && bpm in 50..220) {
+        Text(
+            text = "$bpm BPM",
+            color = color,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp,
+            maxLines = 1,
         )
     }
 }

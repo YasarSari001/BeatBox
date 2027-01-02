@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -71,17 +72,20 @@ fun Visualizer(
                 level = 0f
             }
             frame++
-            delay(
-                when {
-                    performanceMode -> 150L
-                    isPlaying -> 33L
-                    else -> 120L
-                }
-            )
+            when {
+                performanceMode -> delay(150L)
+                isPlaying -> withFrameNanos { }
+                else -> delay(120L)
+            }
         }
     }
 
     Box(modifier) {
+        val topPath = remember { Path() }
+        val bottomPath = remember { Path() }
+        val waveBrush = remember(accent, secondary) {
+            Brush.horizontalGradient(listOf(accent, secondary, accent))
+        }
         Canvas(Modifier.fillMaxSize()) {
             @Suppress("UNUSED_VARIABLE")
             val tick = frame
@@ -94,7 +98,6 @@ fun Visualizer(
                 startY = 0f,
                 endY = h,
             )
-            val waveBrush = Brush.horizontalGradient(listOf(accent, secondary, accent))
 
             when (style) {
                 VisualizerStyle.BARS -> {
@@ -129,8 +132,8 @@ fun Visualizer(
 
                 VisualizerStyle.AURORA_WAVE -> {
                     val steps = 32
-                    val topPath = Path()
-                    val bottomPath = Path()
+                    topPath.reset()
+                    bottomPath.reset()
                     for (i in 0..steps) {
                         val f = i.toFloat() / steps
                         val env = sin(f * PI).toFloat()
@@ -175,15 +178,15 @@ fun Visualizer(
 
                 VisualizerStyle.MINIMAL_LINE -> {
                     val steps = 32
-                    val path = Path()
+                    topPath.reset()
                     for (i in 0..steps) {
                         val f = i.toFloat() / steps
                         val amp = BeatSpectrumAnalyzer.sampleInterpolated(values, f)
                         val sign = if (i % 2 == 0) 1f else -1f
                         val y = centerY + sign * amp * (h * 0.40f) * sin(f * PI).toFloat()
-                        if (i == 0) path.moveTo(f * w, y) else path.lineTo(f * w, y)
+                        if (i == 0) topPath.moveTo(f * w, y) else topPath.lineTo(f * w, y)
                     }
-                    drawPath(path, waveBrush, style = Stroke(2f, cap = StrokeCap.Round), alpha = 0.92f)
+                    drawPath(topPath, waveBrush, style = Stroke(2f, cap = StrokeCap.Round), alpha = 0.92f)
                 }
             }
         }

@@ -219,6 +219,8 @@ private fun CanvasPlayerSurface(
                 setAudioAttributes(AudioAttributes.DEFAULT, false)
                 volume = 0f
                 repeatMode = Player.REPEAT_MODE_ONE
+                // Arka plan 24/30fps Canvas kliplerinin 90/120/144Hz ekranı 60Hz'e düşürmesini engeller.
+                videoChangeFrameRateStrategy = C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF
             }
     }
 

@@ -57,6 +57,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +65,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -156,15 +158,18 @@ internal fun MetrolistLyrics(
     var liveTextSizeSp by remember(textSizeSp) { mutableFloatStateOf(textSizeSp) }
     val latestOnTextSizeChange by rememberUpdatedState(onTextSizeChange)
 
-    val smoothPos by rememberSmoothLyricsPosition(
+    val smoothPosState = rememberSmoothLyricsPosition(
         anchorPositionProvider = positionProvider,
         isPlaying = isPlaying && synced,
         playbackSpeed = playbackSpeed,
         resetKey = lines.size,
     )
+    val smoothPosProvider = remember(smoothPosState) { { smoothPosState.longValue } }
 
-    val activeIndices = remember(lines, smoothPos, synced, activeIndex) {
-        if (!synced) emptySet() else findActiveLineIndices(lines, smoothPos)
+    val activeIndices by remember(lines, synced, activeIndex) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            if (!synced) emptySet() else findActiveLineIndices(lines, smoothPosState.longValue)
+        }
     }
     val primaryActiveIndex = activeIndices.minOrNull() ?: activeIndex.coerceIn(lines.indices)
 
@@ -186,15 +191,18 @@ internal fun MetrolistLyrics(
     }
 
     // Find list index matching the active line (or active instrumental interval).
-    val targetListIndex = remember(timelineItems, primaryActiveIndex, smoothPos, synced) {
-        if (!synced) return@remember 0
-        val intervalIdx = timelineItems.indexOfFirst { item ->
-            item is LyricsListItem.Interval && smoothPos in item.gapStartMs until item.gapEndMs
+    val targetListIndex by remember(timelineItems, primaryActiveIndex, synced) {
+        derivedStateOf {
+            if (!synced) return@derivedStateOf 0
+            val pos = smoothPosState.longValue
+            val intervalIdx = timelineItems.indexOfFirst { item ->
+                item is LyricsListItem.Interval && pos in item.gapStartMs until item.gapEndMs
+            }
+            if (intervalIdx >= 0) return@derivedStateOf intervalIdx
+            timelineItems.indexOfFirst { item ->
+                item is LyricsListItem.Line && item.index == primaryActiveIndex
+            }.coerceAtLeast(0)
         }
-        if (intervalIdx >= 0) return@remember intervalIdx
-        timelineItems.indexOfFirst { item ->
-            item is LyricsListItem.Line && item.index == primaryActiveIndex
-        }.coerceAtLeast(0)
     }
 
     // Smoothly center the active line using Metrolist's LyPlus easing.
@@ -287,11 +295,15 @@ internal fun MetrolistLyrics(
                 ) { item ->
                     when (item) {
                         is LyricsListItem.Interval -> {
-                            val inGap = synced && smoothPos in item.gapStartMs until item.gapEndMs
+                            val inGap by remember(item, synced) {
+                                derivedStateOf {
+                                    synced && smoothPosState.longValue in item.gapStartMs until item.gapEndMs
+                                }
+                            }
                             MetrolistIntervalIndicator(
                                 gapStartMs = item.gapStartMs,
                                 gapEndMs = item.gapEndMs,
-                                positionProvider = { smoothPos },
+                                positionProvider = smoothPosProvider,
                                 visible = !isSelectionMode && inGap,
                                 isPlaying = isPlaying,
                                 color = baseTextColor,
@@ -313,7 +325,7 @@ internal fun MetrolistLyrics(
                                 isSelectionMode = isSelectionMode,
                                 distance = distance,
                                 synced = synced,
-                                positionProvider = { smoothPos },
+                                positionProvider = smoothPosProvider,
                                 clickToSeek = clickToSeek && synced,
                                 glowEnabled = glowEnabled,
                                 textSizeSp = liveTextSizeSp,

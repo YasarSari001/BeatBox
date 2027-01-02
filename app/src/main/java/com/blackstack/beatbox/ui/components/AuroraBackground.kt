@@ -80,9 +80,9 @@ fun AuroraBackground(
         )
     }
 
-    // Işık sürüklenmesi 26 saniyelik, neredeyse fark edilmeyen bir harekettir;
-    // her karede katman güncellemek boşa kare harcar. Değer ~10 fps'te
-    // ilerletilir, hareket aynı kalır ama boştaki çizim maliyeti düşer.
+    // Işık sürüklenmesi 26 saniyelik yumuşak bir harekettir; destekleyen
+    // cihazlarda 90/120/144Hz akıcılık için küçük eşikle VSYNC üzerinde ilerler.
+    // Performans modunda StaticAuroraLayer kullanılır.
     val drift: State<Float> = if (reducedMotion || performanceMode) {
         remember { mutableStateOf(0f) }
     } else {
@@ -99,7 +99,7 @@ fun AuroraBackground(
                         2f - elapsed.toFloat() / periodNanos
                     }
                     val next = -1f + 2f * phase
-                    if (abs(next - value) >= 0.008f) value = next
+                    if (abs(next - value) >= 0.0005f) value = next
                 }
             }
         }

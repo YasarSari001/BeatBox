@@ -27,7 +27,12 @@ import androidx.compose.ui.unit.sp
 import com.blackstack.beatbox.AudioFile
 import com.blackstack.beatbox.Playlist
 import com.blackstack.beatbox.Strings
+import com.blackstack.beatbox.audio.MoodMix
+import com.blackstack.beatbox.audio.MoodMixEngine
+import com.blackstack.beatbox.audio.MoodMixInput
 import com.blackstack.beatbox.groupSongsByArtist
+import com.blackstack.beatbox.library.SongAudioFeaturesStore
+import java.util.Calendar
 import com.blackstack.beatbox.ui.components.BeatBoxSongRow
 import com.blackstack.beatbox.ui.components.EmptyArtKind
 import com.blackstack.beatbox.ui.components.EmptyStateArt
@@ -135,12 +140,19 @@ fun HomeScreen(
                 limit = 27,
             )
             val recentlyPlayed = history.take(8)
+            val unknownAlbumLabel = strings.get("unknown_album")
+            val byAlbum = allAudioList.groupBy { candidate ->
+                val key = candidate.albumName
+                    ?.takeIf { it.isNotBlank() && !it.equals("<unknown>", ignoreCase = true) }
+                    ?: candidate.folderName
+                key.ifBlank { unknownAlbumLabel }
+            }
             val listenAgain = history
                 .groupBy { song ->
                     val album = song.albumName
                         ?.takeIf { it.isNotBlank() && !it.equals("<unknown>", ignoreCase = true) }
                         ?: song.folderName
-                    album.ifBlank { strings.get("unknown_album") }
+                    album.ifBlank { unknownAlbumLabel }
                 }
                 .entries
                 .take(8)
@@ -148,12 +160,7 @@ fun HomeScreen(
                     val first = historySongs.first()
                     // Geçmişte yalnızca tek parça dinlenmiş olsa bile aynı albümün/klasörün
                     // diğer şarkılarını sıraya dahil et; böylece tek şarkıda takılıp durmaz.
-                    val matchingAlbumSongs = allAudioList.filter { candidate ->
-                        val key = candidate.albumName
-                            ?.takeIf { it.isNotBlank() && !it.equals("<unknown>", ignoreCase = true) }
-                            ?: candidate.folderName
-                        key.ifBlank { strings.get("unknown_album") } == album
-                    }
+                    val matchingAlbumSongs = byAlbum[album].orEmpty()
                     val shelfSongs = (historySongs + matchingAlbumSongs).distinctBy { it.id }
                     HomeAlbumShelfItem(
                         key = album,
@@ -184,7 +191,23 @@ fun HomeScreen(
                 .entries
                 .sortedByDescending { it.value.size }
                 .take(12)
-            HomeSections(speedDial, top, recentlyAdded, recentlyPlayed, listenAgain, artists, resume)
+            val audioFeatures = SongAudioFeaturesStore.loadAll(ctx)
+            val currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+            val moodInputs = allAudioList.map { song ->
+                MoodMixInput(
+                    item = song,
+                    title = song.title,
+                    artist = song.artist,
+                    album = song.albumName.orEmpty(),
+                    folderName = song.folderName,
+                    durationMs = song.duration,
+                    playCount = playCounts[song.id] ?: 0,
+                    isFavorite = favoriteIds.contains(song.id.toString()),
+                    features = audioFeatures[song.id] ?: com.blackstack.beatbox.audio.TrackAudioFeatures(),
+                )
+            }
+            val moodMixes = MoodMixEngine.buildMixes(moodInputs, hourOfDay = currentHour)
+            HomeSections(speedDial, top, recentlyAdded, recentlyPlayed, listenAgain, artists, resume, moodMixes)
         }
     }
     val resume = sections.resume
@@ -194,6 +217,7 @@ fun HomeScreen(
     val recentlyPlayed = sections.recentlyPlayed
     val listenAgain = sections.listenAgain
     val artists = sections.artists
+    val moodMixes = sections.moodMixes
 
     val totalMinutes = remember(prefs, currentAudioId) {
         prefs.getLong("stats_total_minutes", 0L)
@@ -301,6 +325,18 @@ fun HomeScreen(
                             visualizerState = visualizerState,
                             strings = strings,
                             onPlaySong = onPlaySong
+                        )
+                    }
+                }
+            }
+
+            if (moodMixes.isNotEmpty()) {
+                item(key = "ai_dj_mixes") {
+                    Box(Modifier.entranceAnimation(index = 1)) {
+                        HomeAiDjMixesSection(
+                            mixes = moodMixes,
+                            strings = strings,
+                            onPlayMix = { mix -> onPlayArtist(mix.tracks) },
                         )
                     }
                 }
@@ -436,9 +472,10 @@ private data class HomeSections(
     val recentlyPlayed: List<AudioFile>,
     val listenAgain: List<HomeAlbumShelfItem>,
     val artists: List<Map.Entry<String, List<AudioFile>>>,
-    val resume: HomeResumePoint? = null
+    val resume: HomeResumePoint? = null,
+    val moodMixes: List<MoodMix<AudioFile>> = emptyList(),
 ) {
     companion object {
-        val EMPTY = HomeSections(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), null)
+        val EMPTY = HomeSections(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), null, emptyList())
     }
 }

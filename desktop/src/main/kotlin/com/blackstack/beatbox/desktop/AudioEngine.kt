@@ -1,6 +1,17 @@
 package com.blackstack.beatbox.desktop
 
 import com.blackstack.beatbox.EQPreset
+import com.blackstack.beatbox.audio.CrossfadeCurve
+import com.blackstack.beatbox.audio.EQ_BAND_FREQUENCIES_HZ
+import com.blackstack.beatbox.audio.EQ_MAX_DB
+import com.blackstack.beatbox.audio.EQ_MIN_DB
+import com.blackstack.beatbox.audio.EQ_PREAMP_MAX_DB
+import com.blackstack.beatbox.audio.EQ_PREAMP_MIN_DB
+import com.blackstack.beatbox.audio.EqualizerMath
+import com.blackstack.beatbox.audio.ReverbEnvironment
+import com.blackstack.beatbox.audio.SpatialAudioConfig
+import com.blackstack.beatbox.audio.SpatialAudioMath
+import com.blackstack.beatbox.audio.defaultTenBandGainsDb
 import java.io.File
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
@@ -32,9 +43,9 @@ class AudioEngine {
     @Volatile private var sampleRate = 44_100f
     @Volatile private var volume = 0.8f
     @Volatile private var eqPreset: EQPreset = EQPreset.NONE
-    @Volatile private var customEqLowDb: Double = 0.0
-    @Volatile private var customEqMidDb: Double = 0.0
-    @Volatile private var customEqHighDb: Double = 0.0
+    @Volatile private var customTenBandsDb: FloatArray = FloatArray(EQ_BAND_FREQUENCIES_HZ.size)
+    @Volatile private var preampDb: Float = 0f
+    @Volatile private var channelBalance: Float = 0f
     @Volatile private var currentChain: EqChain? = null
     @Volatile private var currentGain = 1f
     @Volatile private var nextGain = 1f
@@ -42,6 +53,12 @@ class AudioEngine {
 
     /** Parçalar arası geçiş süresi (saniye). 0 = boşluksuz (gapless) geçiş. */
     @Volatile var crossfadeSeconds: Float = 0f
+
+    /** DJ crossfade transition curve. */
+    @Volatile var crossfadeCurve: CrossfadeCurve = CrossfadeCurve.CONSTANT_POWER
+
+    /** Spatial reverb, mono downmix, and night mode DRC configuration. */
+    @Volatile var spatialConfig: SpatialAudioConfig = SpatialAudioConfig()
 
     /**
      * Oynatma hızı (0.5× … 2×). Hız değişikliği çalan parçaya anında uygulanır;
@@ -161,12 +178,32 @@ class AudioEngine {
         currentChain = null
     }
 
-    /** Özel ekolayzer kazançlarını (-10..+10 dB) günceller. */
+    /** Özel ekolayzer kazançlarını (-10..+10 dB) günceller (3 banttan 10 banda uyarlanır). */
     fun setCustomEq(lowDb: Double, midDb: Double, highDb: Double) {
-        customEqLowDb = lowDb.coerceIn(-10.0, 10.0)
-        customEqMidDb = midDb.coerceIn(-10.0, 10.0)
-        customEqHighDb = highDb.coerceIn(-10.0, 10.0)
+        val upgraded = EqualizerMath.upgradeLegacyThreeBandToTen(
+            lowDb.toFloat(),
+            midDb.toFloat(),
+            highDb.toFloat(),
+        )
+        setTenBandEq(upgraded)
+    }
+
+    /** 10-band graphic EQ gains (-12..+12 dB). */
+    fun setTenBandEq(bandsDb: FloatArray) {
+        val safe = FloatArray(EQ_BAND_FREQUENCIES_HZ.size) { idx ->
+            bandsDb.getOrElse(idx) { 0f }.coerceIn(EQ_MIN_DB, EQ_MAX_DB)
+        }
+        customTenBandsDb = safe
         if (eqPreset == EQPreset.CUSTOM) currentChain = null
+    }
+
+    fun setPreampDb(db: Float) {
+        preampDb = db.coerceIn(EQ_PREAMP_MIN_DB, EQ_PREAMP_MAX_DB)
+        currentChain = null
+    }
+
+    fun setChannelBalance(balance: Float) {
+        channelBalance = balance.coerceIn(-1f, 1f)
     }
 
     /** Dosyanın yaklaşık süresi (saniye); bilinmiyorsa 0. */
@@ -244,8 +281,9 @@ class AudioEngine {
                 var resampler = PcmResampler(pcm.channels)
                 var chain = currentChain ?: EqChain(
                     pcm.sampleRate, pcm.channels, eqPreset,
-                    customEqLowDb, customEqMidDb, customEqHighDb,
+                    customTenBandsDb, preampDb.toDouble(),
                 ).also { currentChain = it }
+                val spatialProcessor = SpatialProcessor(pcm.sampleRate, pcm.channels)
 
                 /** Sıradaki parçayı ana akış yapar; UI'ya yeni parçayı bildirir. */
                 fun advance(): Boolean {
@@ -255,7 +293,7 @@ class AudioEngine {
                     stream = upcoming
                     chain = nextChain ?: EqChain(
                         pcm.sampleRate, pcm.channels, eqPreset,
-                        customEqLowDb, customEqMidDb, customEqHighDb,
+                        customTenBandsDb, preampDb.toDouble(),
                     )
                     currentChain = chain
                     resampler = nextResampler ?: PcmResampler(pcm.channels)
@@ -280,7 +318,7 @@ class AudioEngine {
                     if (currentChain !== chain) {
                         chain = EqChain(
                             pcm.sampleRate, pcm.channels, eqPreset,
-                            customEqLowDb, customEqMidDb, customEqHighDb,
+                            customTenBandsDb, preampDb.toDouble(),
                         ).also { currentChain = it }
                     }
 
@@ -294,7 +332,7 @@ class AudioEngine {
                             nextStream = opened
                             nextChain = EqChain(
                                 pcm.sampleRate, pcm.channels, eqPreset,
-                                customEqLowDb, customEqMidDb, customEqHighDb,
+                                customTenBandsDb, preampDb.toDouble(),
                             )
                             nextResampler = PcmResampler(pcm.channels)
                         } else {
@@ -309,7 +347,7 @@ class AudioEngine {
                             if (nextStream != null) {
                                 nextChain = EqChain(
                                     pcm.sampleRate, pcm.channels, eqPreset,
-                                    customEqLowDb, customEqMidDb, customEqHighDb,
+                                    customTenBandsDb, preampDb.toDouble(),
                                 )
                                 nextResampler = PcmResampler(pcm.channels)
                             }
@@ -319,8 +357,10 @@ class AudioEngine {
                         break
                     }
 
-                    if (eqPreset != EQPreset.NONE) chain.process(buffer, read)
-                    applyGain(buffer, read, pcm.channels, currentGain)
+                    val dspActive = eqPreset != EQPreset.NONE || preampDb != 0f
+                    if (dspActive) chain.process(buffer, read)
+                    spatialProcessor.process(buffer, read, spatialConfig)
+                    applyGainAndBalance(buffer, read, pcm.channels, currentGain, channelBalance)
 
                     val sourceFrames = read / frameSize
                     val speedNow = speed.coerceIn(0.5f, 2f)
@@ -338,8 +378,8 @@ class AudioEngine {
                     if (nextStream != null && fadeFrames > 0) {
                         val nextRead = nextStream!!.read(fadeBuffer)
                         if (nextRead > 0) {
-                            if (eqPreset != EQPreset.NONE) nextChain?.process(fadeBuffer, nextRead)
-                            applyGain(fadeBuffer, nextRead, pcm.channels, nextGain)
+                            if (dspActive) nextChain?.process(fadeBuffer, nextRead)
+                            applyGainAndBalance(fadeBuffer, nextRead, pcm.channels, nextGain, channelBalance)
                             val incoming: ByteArray
                             val incomingLength: Int
                             if (useResampler) {
@@ -400,21 +440,34 @@ class AudioEngine {
     private fun openConverted(file: File, target: AudioFormat): javax.sound.sampled.AudioInputStream =
         AudioSystem.getAudioInputStream(target, AudioSystem.getAudioInputStream(file))
 
-    /** 16 bit PCM tamponuna sabit kazanç uygular. */
-    private fun applyGain(buffer: ByteArray, length: Int, channels: Int, gain: Float) {
-        if (gain in 0.999f..1.001f) return
+    /** 16 bit PCM tamponuna sabit kazanç ve isteğe bağlı sol/sağ kanal dengesi uygular. */
+    private fun applyGainAndBalance(
+        buffer: ByteArray,
+        length: Int,
+        channels: Int,
+        gain: Float,
+        balance: Float,
+    ) {
+        val (leftBal, rightBal) = EqualizerMath.channelVolumes(balance, 1f)
+        val leftGain = gain * leftBal
+        val rightGain = gain * rightBal
+        if (leftGain in 0.999f..1.001f && rightGain in 0.999f..1.001f) return
+        val safeChannels = channels.coerceAtLeast(1)
         var index = 0
+        var ch = 0
         while (index + 1 < length) {
             val sample = ((buffer[index + 1].toInt() shl 8) or (buffer[index].toInt() and 0xFF)).toShort()
-            val value = (sample * gain).toInt().coerceIn(-32_768, 32_767)
+            val g = if (safeChannels >= 2 && ch == 1) rightGain else if (safeChannels >= 2 && ch == 0) leftGain else gain
+            val value = (sample * g).toInt().coerceIn(-32_768, 32_767)
             buffer[index] = (value and 0xFF).toByte()
             buffer[index + 1] = ((value shr 8) and 0xFF).toByte()
             index += 2
+            ch = (ch + 1) % safeChannels
         }
     }
 
     /**
-     * Crossfade: eşit güç yasasıyla (cos/sin) iki PCM tamponunu karıştırır.
+     * Crossfade: seçili [crossfadeCurve] ile iki PCM tamponunu karıştırır.
      * [progress] 0 (yalnızca eski parça) → 1 (yalnızca yeni parça).
      */
     private fun mixFade(
@@ -424,8 +477,7 @@ class AudioEngine {
         incomingLength: Int,
         progress: Float,
     ) {
-        val oldGain = kotlin.math.cos(progress * PI / 2f).toFloat()
-        val newGain = kotlin.math.sin(progress * PI / 2f).toFloat()
+        val (oldGain, newGain) = crossfadeCurve.gainsAt(progress)
         var index = 0
         while (index + 1 < destinationLength) {
             val old = ((destination[index + 1].toInt() shl 8) or (destination[index].toInt() and 0xFF)).toShort()
@@ -444,46 +496,43 @@ class AudioEngine {
 const val BAND_COUNT = 15
 
 /**
- * 16 bit PCM üzerinde çalışan üç bantlı ekolayzer.
- *
- * Alçak raf + orta tepe + yüksek raf süzgeçleri seri bağlanır; her kanal
- * kendi durumunu tutar. Ön ayar [EQPreset] ile seçilir.
+ * 16 bit PCM üzerinde çalışan 10 bantlı ISO ekolayzer + preamp.
  */
 private class EqChain(
     sampleRate: Float,
     private val channels: Int,
     preset: EQPreset,
-    private val customLowDb: Double = 0.0,
-    private val customMidDb: Double = 0.0,
-    private val customHighDb: Double = 0.0,
+    private val customTenBandsDb: FloatArray,
+    private val preampDb: Double = 0.0,
 ) {
 
+    private val preampLinear: Double = if (preampDb == 0.0) 1.0 else 10.0.pow(preampDb / 20.0)
     private val stages: List<Array<Biquad>> = buildStages(sampleRate, preset)
 
     private fun buildStages(rate: Float, preset: EQPreset): List<Array<Biquad>> {
         val fs = rate.toDouble().coerceAtLeast(8_000.0)
-        val (low, mid, high) = when (preset) {
-            EQPreset.NONE -> Triple(0.0, 0.0, 0.0)
-            EQPreset.BASS_BOOST -> Triple(9.0, -1.0, 0.0)
-            EQPreset.VOCAL -> Triple(-4.0, 6.0, 1.5)
-            EQPreset.TREBLE -> Triple(0.0, 1.0, 8.0)
-            EQPreset.LOUDNESS -> Triple(5.0, 3.0, 5.0)
-            EQPreset.CUSTOM -> Triple(customLowDb, customMidDb, customHighDb)
+        val gains = if (preset == EQPreset.CUSTOM) customTenBandsDb else preset.defaultTenBandGainsDb()
+        val lastIdx = EQ_BAND_FREQUENCIES_HZ.lastIndex
+        return EQ_BAND_FREQUENCIES_HZ.indices.mapNotNull { idx ->
+            val freqHz = EQ_BAND_FREQUENCIES_HZ[idx]
+            val gainDb = gains.getOrElse(idx) { 0f }.toDouble()
+            if (abs(gainDb) < 0.05) return@mapNotNull null
+            when (idx) {
+                0 -> Array(channels) { Biquad().lowShelf(fs, freqHz.toDouble(), gainDb) }
+                lastIdx -> Array(channels) { Biquad().highShelf(fs, freqHz.toDouble(), gainDb) }
+                else -> Array(channels) { Biquad().peaking(fs, freqHz.toDouble(), 1.41, gainDb) }
+            }
         }
-        return listOf(
-            Array(channels) { Biquad().lowShelf(fs, 110.0, low) },
-            Array(channels) { Biquad().peaking(fs, 1_400.0, 0.9, mid) },
-            Array(channels) { Biquad().highShelf(fs, 7_500.0, high) },
-        )
     }
 
     /** 16 bit little-endian örnekleri yerinde işler. */
     fun process(buffer: ByteArray, length: Int) {
+        if (stages.isEmpty() && preampLinear == 1.0) return
         var index = 0
         var channel = 0
         while (index + 1 < length) {
             val sample = ((buffer[index + 1].toInt() shl 8) or (buffer[index].toInt() and 0xFF)).toShort()
-            var value = sample / 32_768.0
+            var value = (sample / 32_768.0) * preampLinear
             for (stage in stages) value = stage[channel].process(value)
             val clamped = (value * 32_768.0).toInt().coerceIn(-32_768, 32_767)
             buffer[index] = (clamped and 0xFF).toByte()
@@ -563,6 +612,76 @@ private class Biquad {
 private fun Double.pow(exponent: Double): Double = Math.pow(this, exponent)
 
 /**
+ * Lightweight stereo PCM processor providing Mono downmix, Night Mode DRC,
+ * and acoustic room/concert feedback comb reverb.
+ */
+private class SpatialProcessor(sampleRate: Float, private val channels: Int) {
+    private val maxDelay = (sampleRate * 0.11f).toInt().coerceAtLeast(1024)
+    private val combL = FloatArray(maxDelay)
+    private val combR = FloatArray(maxDelay)
+    private var idxL = 0
+    private var idxR = 0
+    private val delayBase = sampleRate.coerceAtLeast(8_000f)
+
+    fun process(buffer: ByteArray, length: Int, config: SpatialAudioConfig) {
+        if (config.reverb == ReverbEnvironment.NONE && !config.monoAudio && !config.nightModeDrc) return
+        val safeChannels = channels.coerceAtLeast(1)
+        val (wet, feedback, dL, dR) = when (config.reverb) {
+            ReverbEnvironment.NONE -> Quad(0f, 0f, 1, 1)
+            ReverbEnvironment.SMALL_ROOM -> Quad(0.18f, 0.34f, (delayBase * 0.022f).toInt(), (delayBase * 0.029f).toInt())
+            ReverbEnvironment.STUDIO -> Quad(0.24f, 0.42f, (delayBase * 0.032f).toInt(), (delayBase * 0.041f).toInt())
+            ReverbEnvironment.CONCERT_HALL -> Quad(0.32f, 0.56f, (delayBase * 0.055f).toInt(), (delayBase * 0.071f).toInt())
+            ReverbEnvironment.LARGE_ARENA -> Quad(0.38f, 0.65f, (delayBase * 0.079f).toInt(), (delayBase * 0.097f).toInt())
+        }
+        val lenL = dL.coerceIn(16, maxDelay - 1)
+        val lenR = dR.coerceIn(16, maxDelay - 1)
+
+        var pos = 0
+        val frameBytes = safeChannels * 2
+        while (pos + frameBytes <= length) {
+            var left = ((buffer[pos + 1].toInt() shl 8) or (buffer[pos].toInt() and 0xFF)).toShort() / 32_768.0
+            var right = if (safeChannels >= 2) {
+                ((buffer[pos + 3].toInt() shl 8) or (buffer[pos + 2].toInt() and 0xFF)).toShort() / 32_768.0
+            } else left
+
+            if (config.reverb != ReverbEnvironment.NONE) {
+                val readL = combL[idxL].toDouble()
+                val readR = combR[idxR].toDouble()
+                combL[idxL] = (left + readL * feedback).toFloat().coerceIn(-1f, 1f)
+                combR[idxR] = (right + readR * feedback).toFloat().coerceIn(-1f, 1f)
+                idxL = (idxL + 1) % lenL
+                idxR = (idxR + 1) % lenR
+                left = left * (1.0 - wet) + readL * wet
+                right = right * (1.0 - wet) + readR * wet
+            }
+
+            if (config.monoAudio) {
+                val mono = SpatialAudioMath.applyMonoDownmix(left, right)
+                left = mono
+                right = mono
+            }
+
+            if (config.nightModeDrc) {
+                left = SpatialAudioMath.applyNightDrcSample(left)
+                right = SpatialAudioMath.applyNightDrcSample(right)
+            }
+
+            val outL = (left * 32_768.0).toInt().coerceIn(-32_768, 32_767)
+            buffer[pos] = (outL and 0xFF).toByte()
+            buffer[pos + 1] = ((outL shr 8) and 0xFF).toByte()
+            if (safeChannels >= 2) {
+                val outR = (right * 32_768.0).toInt().coerceIn(-32_768, 32_767)
+                buffer[pos + 2] = (outR and 0xFF).toByte()
+                buffer[pos + 3] = ((outR shr 8) and 0xFF).toByte()
+            }
+            pos += frameBytes
+        }
+    }
+
+    private data class Quad(val wet: Float, val feedback: Float, val dL: Int, val dR: Int)
+}
+
+/**
  * PCM tamponundan 15 bantlık enerji çıkarır.
  *
  * Her bant için tek kutuplu alçak geçiren süzgeç koşar; komşu iki süzgecin
@@ -580,6 +699,8 @@ private class BandMeter(sampleRate: Float) {
     }
     private val state = FloatArray(BAND_COUNT)
     private val smoothed = FloatArray(BAND_COUNT)
+    private val outputBuffers = Array(2) { FloatArray(BAND_COUNT) }
+    private var outputIndex = 0
 
     var lastLevel: Float = 0f
         private set
@@ -618,7 +739,9 @@ private class BandMeter(sampleRate: Float) {
 
         lastLevel = if (frames == 0) 0f else sqrt(sum / frames).toFloat().coerceIn(0f, 1f)
 
-        val result = FloatArray(BAND_COUNT)
+        val next = outputIndex xor 1
+        outputIndex = next
+        val result = outputBuffers[next]
         for (band in 0 until BAND_COUNT) {
             // Yüksek bantlar doğal olarak daha zayıf: hafif telafi + kırpma.
             val boost = 1f + band * 0.09f

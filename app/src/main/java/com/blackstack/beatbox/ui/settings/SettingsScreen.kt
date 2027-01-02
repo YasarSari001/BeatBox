@@ -129,7 +129,11 @@ import com.blackstack.beatbox.ui.components.AlbumArtCache
 import com.blackstack.beatbox.AppLanguage
 import com.blackstack.beatbox.AudioFile
 import com.blackstack.beatbox.BuildConfig
+import com.blackstack.beatbox.audio.CrossfadeCurve
+import com.blackstack.beatbox.audio.SilenceTrimmer
 import com.blackstack.beatbox.audio.VisualizerStyle
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Slider
 import com.blackstack.beatbox.ui.components.PREF_VISUALIZER_STYLE
 import com.blackstack.beatbox.ui.components.loadVisualizerStyle
 import com.blackstack.beatbox.metadata.ArtistImageProvider
@@ -178,6 +182,13 @@ private fun keepScreenOnModeLabel(strings: Strings, mode: KeepScreenOnMode): Str
     KeepScreenOnMode.PLAYER -> strings.get("appearance_player")
     KeepScreenOnMode.LYRICS -> strings.get("lyrics")
     KeepScreenOnMode.PLAYER_AND_LYRICS -> strings.get("keep_screen_both")
+}
+
+private fun crossfadeCurveLabel(strings: Strings, curve: CrossfadeCurve): String = when (curve) {
+    CrossfadeCurve.CONSTANT_POWER -> strings.get("crossfade_curve_power")
+    CrossfadeCurve.S_CURVE -> strings.get("crossfade_curve_scurve")
+    CrossfadeCurve.DJ_SMOOTH -> strings.get("crossfade_curve_dj")
+    CrossfadeCurve.LINEAR -> strings.get("crossfade_curve_linear")
 }
 
 private fun visualizerStyleLabel(strings: Strings, style: VisualizerStyle): String = when (style) {
@@ -348,6 +359,9 @@ private fun MainSettingsPage(
     var showDailyGoalDialog by remember { mutableStateOf(false) }
     var showConnectSheet by remember { mutableStateOf(false) }
     var showBulkMetadataDialog by remember { mutableStateOf(false) }
+    var showTrashDialog by remember { mutableStateOf(false) }
+    var smartWatcher by remember { mutableStateOf(prefs.getBoolean("smart_folder_watcher", true)) }
+    var floatingLyricsOn by remember { mutableStateOf(com.blackstack.beatbox.lyrics.FloatingLyricsService.isRunning) }
     var showVisualizerStyleDialog by remember { mutableStateOf(false) }
     var showKeepScreenOnDialog by remember { mutableStateOf(false) }
     var visualizerStyle by remember { mutableStateOf(loadVisualizerStyle(prefs)) }
@@ -358,6 +372,17 @@ private fun MainSettingsPage(
     var shakeToShuffle by remember { mutableStateOf(prefs.getBoolean("shake_to_shuffle", true)) }
     var leastPlayed by remember { mutableStateOf(prefs.getBoolean("shuffle_least_played", false)) }
     var crossfade by remember { mutableStateOf(prefs.getBoolean("crossfade_enabled", true)) }
+    var crossfadeDurationSec by remember {
+        mutableStateOf(
+            prefs.getInt("crossfade_duration_sec", SilenceTrimmer.DEFAULT_CROSSFADE_SEC)
+                .coerceIn(SilenceTrimmer.MIN_CROSSFADE_SEC, SilenceTrimmer.MAX_CROSSFADE_SEC)
+        )
+    }
+    var crossfadeCurve by remember {
+        mutableStateOf(CrossfadeCurve.fromName(prefs.getString("crossfade_curve", null)))
+    }
+    var silenceTrimmer by remember { mutableStateOf(prefs.getBoolean("silence_trimmer_enabled", false)) }
+    var showCrossfadeDialog by remember { mutableStateOf(false) }
     var replayGain by remember { mutableStateOf(prefs.getBoolean("replay_gain_enabled", false)) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf(SettingsCategory.ALL) }
@@ -672,6 +697,27 @@ private fun MainSettingsPage(
                                     iconTint = violet,
                                     onClick = { showBulkMetadataDialog = true },
                                 )
+                                SettingsDivider()
+                                SettingsToggleRow(
+                                    icon = Icons.Rounded.History,
+                                    title = strings.get("smart_folder_watcher"),
+                                    subtitle = strings.get("smart_folder_watcher_desc"),
+                                    checked = smartWatcher,
+                                    iconTint = emerald,
+                                    onCheckedChange = { enabled ->
+                                        smartWatcher = enabled
+                                        prefs.edit { putBoolean("smart_folder_watcher", enabled) }
+                                    },
+                                )
+                                SettingsDivider()
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.Restore,
+                                    title = strings.get("trash_bin"),
+                                    subtitle = strings.get("trash_bin_desc"),
+                                    showChevron = true,
+                                    iconTint = coral,
+                                    onClick = { showTrashDialog = true },
+                                )
                             }
                         }
                         if (matches(strings.get("tempo_visualization"), strings.get("playback"))) {
@@ -754,6 +800,29 @@ private fun MainSettingsPage(
                                         prefs.edit { putBoolean("crossfade_enabled", it) }
                                     },
                                 )
+                                if (crossfade) {
+                                    SettingsDivider()
+                                    SettingsActionRow(
+                                        icon = Icons.Rounded.GraphicEq,
+                                        title = strings.get("crossfade_duration"),
+                                        subtitle = "${strings.get("crossfade_seconds_value").format(crossfadeDurationSec)} · ${crossfadeCurveLabel(strings, crossfadeCurve)}",
+                                        showChevron = true,
+                                        iconTint = cobalt,
+                                        onClick = { showCrossfadeDialog = true },
+                                    )
+                                }
+                                SettingsDivider()
+                                SettingsToggleRow(
+                                    icon = Icons.Rounded.CleaningServices,
+                                    title = strings.get("silence_trimmer"),
+                                    subtitle = strings.get("silence_trimmer_desc"),
+                                    checked = silenceTrimmer,
+                                    iconTint = emerald,
+                                    onCheckedChange = {
+                                        silenceTrimmer = it
+                                        prefs.edit { putBoolean("silence_trimmer_enabled", it) }
+                                    },
+                                )
                             }
                         }
                         if (matches(strings.get("replay_gain"), strings.get("replay_gain_desc"))) {
@@ -780,6 +849,30 @@ private fun MainSettingsPage(
                                     showChevron = true,
                                     iconTint = amber,
                                     onClick = { showKeepScreenOnDialog = true },
+                                )
+                                SettingsDivider()
+                                SettingsToggleRow(
+                                    icon = Icons.Rounded.AutoAwesome,
+                                    title = strings.get("floating_lyrics"),
+                                    subtitle = strings.get("floating_lyrics_desc"),
+                                    checked = floatingLyricsOn,
+                                    iconTint = magenta,
+                                    onCheckedChange = { enable ->
+                                        if (!enable) {
+                                            com.blackstack.beatbox.lyrics.FloatingLyricsService.stop(ctx)
+                                            floatingLyricsOn = false
+                                        } else if (Settings.canDrawOverlays(ctx)) {
+                                            floatingLyricsOn = com.blackstack.beatbox.lyrics.FloatingLyricsService.start(ctx)
+                                        } else {
+                                            Toast.makeText(ctx, strings.get("floating_lyrics_permission"), Toast.LENGTH_LONG).show()
+                                            runCatching {
+                                                ctx.startActivity(
+                                                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+                                                        .setData(Uri.parse("package:${ctx.packageName}"))
+                                                )
+                                            }
+                                        }
+                                    },
                                 )
                             }
                         }
@@ -1121,6 +1214,29 @@ private fun MainSettingsPage(
                                         prefs.edit { putBoolean("crossfade_enabled", it) }
                                     },
                                 )
+                                if (crossfade) {
+                                    SettingsDivider()
+                                    SettingsActionRow(
+                                        icon = Icons.Rounded.GraphicEq,
+                                        title = strings.get("crossfade_duration"),
+                                        subtitle = "${strings.get("crossfade_seconds_value").format(crossfadeDurationSec)} · ${crossfadeCurveLabel(strings, crossfadeCurve)}",
+                                        showChevron = true,
+                                        iconTint = cobalt,
+                                        onClick = { showCrossfadeDialog = true },
+                                    )
+                                }
+                                SettingsDivider()
+                                SettingsToggleRow(
+                                    icon = Icons.Rounded.CleaningServices,
+                                    title = strings.get("silence_trimmer"),
+                                    subtitle = strings.get("silence_trimmer_desc"),
+                                    checked = silenceTrimmer,
+                                    iconTint = emerald,
+                                    onCheckedChange = {
+                                        silenceTrimmer = it
+                                        prefs.edit { putBoolean("silence_trimmer_enabled", it) }
+                                    },
+                                )
                                 SettingsDivider()
                                 SettingsToggleRow(
                                     icon = Icons.AutoMirrored.Rounded.VolumeUp,
@@ -1141,6 +1257,30 @@ private fun MainSettingsPage(
                                     showChevron = true,
                                     iconTint = amber,
                                     onClick = { showKeepScreenOnDialog = true },
+                                )
+                                SettingsDivider()
+                                SettingsToggleRow(
+                                    icon = Icons.Rounded.AutoAwesome,
+                                    title = strings.get("floating_lyrics"),
+                                    subtitle = strings.get("floating_lyrics_desc"),
+                                    checked = floatingLyricsOn,
+                                    iconTint = magenta,
+                                    onCheckedChange = { enable ->
+                                        if (!enable) {
+                                            com.blackstack.beatbox.lyrics.FloatingLyricsService.stop(ctx)
+                                            floatingLyricsOn = false
+                                        } else if (Settings.canDrawOverlays(ctx)) {
+                                            floatingLyricsOn = com.blackstack.beatbox.lyrics.FloatingLyricsService.start(ctx)
+                                        } else {
+                                            Toast.makeText(ctx, strings.get("floating_lyrics_permission"), Toast.LENGTH_LONG).show()
+                                            runCatching {
+                                                ctx.startActivity(
+                                                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+                                                        .setData(Uri.parse("package:${ctx.packageName}"))
+                                                )
+                                            }
+                                        }
+                                    },
                                 )
                             }
                         }
@@ -1197,6 +1337,27 @@ private fun MainSettingsPage(
                                     showChevron = true,
                                     iconTint = violet,
                                     onClick = { showBulkMetadataDialog = true },
+                                )
+                                SettingsDivider()
+                                SettingsToggleRow(
+                                    icon = Icons.Rounded.History,
+                                    title = strings.get("smart_folder_watcher"),
+                                    subtitle = strings.get("smart_folder_watcher_desc"),
+                                    checked = smartWatcher,
+                                    iconTint = emerald,
+                                    onCheckedChange = { enabled ->
+                                        smartWatcher = enabled
+                                        prefs.edit { putBoolean("smart_folder_watcher", enabled) }
+                                    },
+                                )
+                                SettingsDivider()
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.Restore,
+                                    title = strings.get("trash_bin"),
+                                    subtitle = strings.get("trash_bin_desc"),
+                                    showChevron = true,
+                                    iconTint = coral,
+                                    onClick = { showTrashDialog = true },
                                 )
                             }
                         }
@@ -1341,7 +1502,120 @@ private fun MainSettingsPage(
         ConnectSheet(
             strings = strings,
             prefs = prefs,
+            currentAudio = player.currentAudio.value,
+            currentPositionMs = { player.getCurrentPosition().toLong() },
+            isPlaying = player.isPlaying.value,
+            allSongs = allSongs,
+            onPauseLocal = { player.pauseAudio(player.currentAudio.value) },
+            onPlayLocalAt = { song, posMs -> player.playAudio(song, startPositionMs = posMs) },
+            onLibraryRefresh = { player.libraryRefreshTick++ },
             onDismiss = { showConnectSheet = false },
+        )
+    }
+    if (showTrashDialog) {
+        var trashed by remember { mutableStateOf(com.blackstack.beatbox.library.TrashManager.getTrashedItems(ctx)) }
+        AlertDialog(
+            onDismissRequest = { showTrashDialog = false },
+            title = { Text(strings.get("trash_bin"), fontWeight = FontWeight.Bold) },
+            text = {
+                if (trashed.isEmpty()) {
+                    Text(strings.get("trash_empty"))
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        trashed.take(20).forEach { entry ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(entry.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(entry.artist, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                }
+                                TextButton(onClick = {
+                                    com.blackstack.beatbox.library.TrashManager.restore(ctx, entry.id)
+                                    trashed = com.blackstack.beatbox.library.TrashManager.getTrashedItems(ctx)
+                                    player.libraryRefreshTick++
+                                    Toast.makeText(ctx, strings.get("trash_restored"), Toast.LENGTH_SHORT).show()
+                                }) {
+                                    Text(strings.get("trash_restore"))
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            dismissButton = {
+                if (trashed.isNotEmpty()) {
+                    TextButton(onClick = {
+                        com.blackstack.beatbox.library.TrashManager.restoreAll(ctx)
+                        trashed = emptyList()
+                        player.libraryRefreshTick++
+                        Toast.makeText(ctx, strings.get("trash_restored"), Toast.LENGTH_SHORT).show()
+                    }) {
+                        Text(strings.get("trash_restore_all"))
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { showTrashDialog = false }) { Text(strings.get("ok")) }
+            },
+            shape = RoundedCornerShape(28.dp),
+        )
+    }
+    if (showCrossfadeDialog) {
+        AlertDialog(
+            onDismissRequest = { showCrossfadeDialog = false },
+            confirmButton = {
+                Button(onClick = { showCrossfadeDialog = false }) {
+                    Text(strings.get("ok"))
+                }
+            },
+            title = { Text(strings.get("crossfade_duration"), fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = strings.get("crossfade_seconds_value").format(crossfadeDurationSec),
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Slider(
+                        value = crossfadeDurationSec.toFloat(),
+                        onValueChange = { v ->
+                            val next = kotlin.math.round(v).toInt()
+                                .coerceIn(SilenceTrimmer.MIN_CROSSFADE_SEC, SilenceTrimmer.MAX_CROSSFADE_SEC)
+                            crossfadeDurationSec = next
+                            prefs.edit { putInt("crossfade_duration_sec", next) }
+                        },
+                        valueRange = SilenceTrimmer.MIN_CROSSFADE_SEC.toFloat()..SilenceTrimmer.MAX_CROSSFADE_SEC.toFloat(),
+                        steps = SilenceTrimmer.MAX_CROSSFADE_SEC - SilenceTrimmer.MIN_CROSSFADE_SEC - 1,
+                    )
+                    Text(
+                        text = strings.get("crossfade_curve"),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CrossfadeCurve.entries.chunked(2).forEach { rowCurves ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                rowCurves.forEach { curve ->
+                                    FilterChip(
+                                        selected = crossfadeCurve == curve,
+                                        onClick = {
+                                            crossfadeCurve = curve
+                                            prefs.edit { putString("crossfade_curve", curve.name) }
+                                        },
+                                        label = { Text(crossfadeCurveLabel(strings, curve), fontSize = 12.sp, maxLines = 1) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            shape = RoundedCornerShape(28.dp),
         )
     }
     if (showBulkMetadataDialog) {

@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
@@ -499,13 +500,13 @@ private fun AnimatedGradientBackdrop(
     var phase by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(animate) {
         if (!animate) return@LaunchedEffect
-        var last = System.nanoTime()
+        var last = 0L
         while (isActive) {
-            delay(50)
-            val now = System.nanoTime()
-            val dtMs = ((now - last) / 1_000_000f).coerceIn(0f, 120f)
-            last = now
-            phase = (phase + dtMs * 0.00025f) % 3f
+            withFrameNanos { now ->
+                val dtMs = if (last == 0L) 0f else ((now - last) / 1_000_000f).coerceIn(0f, 120f)
+                last = now
+                phase = (phase + dtMs * 0.00025f) % 3f
+            }
         }
     }
 
@@ -781,13 +782,13 @@ private fun LiquidBackdropLayer(
     val rotationTimeMs = remember { mutableLongStateOf(0L) }
     LaunchedEffect(animate) {
         if (!animate) return@LaunchedEffect
-        var last = System.nanoTime()
+        var last = 0L
         while (isActive) {
-            delay(50)
-            val now = System.nanoTime()
-            val dtMs = ((now - last) / 1_000_000L).coerceIn(0L, 120L)
-            last = now
-            rotationTimeMs.longValue += dtMs
+            withFrameNanos { now ->
+                val dtMs = if (last == 0L) 0L else ((now - last) / 1_000_000L).coerceIn(0L, 120L)
+                last = now
+                rotationTimeMs.longValue += dtMs
+            }
         }
     }
 

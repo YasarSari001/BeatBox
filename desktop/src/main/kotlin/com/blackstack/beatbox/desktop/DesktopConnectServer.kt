@@ -3,8 +3,13 @@ package com.blackstack.beatbox.desktop
 import com.blackstack.beatbox.connect.ConnectCommand
 import com.blackstack.beatbox.connect.ConnectProtocol
 import com.blackstack.beatbox.connect.ConnectState
+import com.blackstack.beatbox.connect.ConnectTrackItem
+import com.blackstack.beatbox.connect.HandoffPayload
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.Inet4Address
@@ -27,9 +32,15 @@ class DesktopConnectServer(
     private val commandHandler: (ConnectCommand) -> Unit,
     private val backupExporter: (() -> String)? = null,
     private val backupImporter: ((String) -> Boolean)? = null,
+    private val tracksProvider: (() -> List<ConnectTrackItem>)? = null,
+    private val trackFileResolver: ((Int) -> File?)? = null,
+    private val uploadDirProvider: (() -> File?)? = null,
+    private val onFileUploaded: ((File) -> Unit)? = null,
+    private val handoffHandler: ((HandoffPayload) -> Boolean)? = null,
 ) {
     private val maxBodyBytes = 4096
     private val maxBackupBytes = 512 * 1024
+    private val maxUploadBytes = 100L * 1024L * 1024L
     private var httpServer: HttpServer? = null
     private var discoverySocket: DatagramSocket? = null
     @Volatile private var discoveryRunning = false
@@ -85,6 +96,10 @@ class DesktopConnectServer(
             server.createContext("/state") { exchange -> handleState(exchange) }
             server.createContext("/command") { exchange -> handleCommand(exchange) }
             server.createContext("/backup") { exchange -> handleBackup(exchange) }
+            server.createContext("/tracks") { exchange -> handleTracks(exchange) }
+            server.createContext("/download") { exchange -> handleDownload(exchange) }
+            server.createContext("/upload") { exchange -> handleUpload(exchange) }
+            server.createContext("/handoff") { exchange -> handleHandoff(exchange) }
             server.start()
             httpServer = server
             lastStartError = null
@@ -192,6 +207,152 @@ class DesktopConnectServer(
         } finally {
             exchange.close()
         }
+    }
+
+    private fun handleTracks(exchange: HttpExchange) {
+        try {
+            if (!isAuthorized(exchange)) {
+                send(exchange, 401, """{"error":"unauthorized"}""")
+                return
+            }
+            recordClientActivity(exchange)
+            if (!exchange.requestMethod.equals("GET", ignoreCase = true)) {
+                send(exchange, 405, """{"error":"method_not_allowed"}""")
+                return
+            }
+            val list = tracksProvider?.invoke().orEmpty()
+            send(exchange, 200, ConnectProtocol.encodeTrackList(list))
+        } finally {
+            exchange.close()
+        }
+    }
+
+    private fun handleDownload(exchange: HttpExchange) {
+        try {
+            if (!isAuthorized(exchange)) {
+                send(exchange, 401, """{"error":"unauthorized"}""")
+                return
+            }
+            recordClientActivity(exchange)
+            if (!exchange.requestMethod.equals("GET", ignoreCase = true)) {
+                send(exchange, 405, """{"error":"method_not_allowed"}""")
+                return
+            }
+            val query = exchange.requestURI.query.orEmpty()
+            val idx = query.split('&')
+                .firstOrNull { it.startsWith("index=") }
+                ?.removePrefix("index=")
+                ?.toIntOrNull()
+            val file = if (idx != null) trackFileResolver?.invoke(idx) else null
+            if (file == null || !file.isFile || !file.canRead()) {
+                send(exchange, 404, """{"error":"not_found"}""")
+                return
+            }
+            val safeName = sanitizeFilename(file.name)
+            exchange.responseHeaders.set("Content-Type", "application/octet-stream")
+            exchange.responseHeaders.set("X-BeatBox-Filename", safeName)
+            exchange.sendResponseHeaders(200, file.length())
+            FileInputStream(file).use { input ->
+                exchange.responseBody.use { out ->
+                    input.copyTo(out, bufferSize = 32_768)
+                }
+            }
+        } finally {
+            exchange.close()
+        }
+    }
+
+    private fun handleUpload(exchange: HttpExchange) {
+        try {
+            if (!isAuthorized(exchange)) {
+                send(exchange, 401, """{"error":"unauthorized"}""")
+                return
+            }
+            recordClientActivity(exchange)
+            if (!exchange.requestMethod.equals("POST", ignoreCase = true)) {
+                send(exchange, 405, """{"error":"method_not_allowed"}""")
+                return
+            }
+            val baseDir = uploadDirProvider?.invoke()
+            if (baseDir == null) {
+                send(exchange, 404, """{"error":"no_folder"}""")
+                return
+            }
+            val rawName = exchange.requestHeaders.getFirst("X-BeatBox-Filename").orEmpty()
+            val safeName = sanitizeFilename(rawName)
+            val ext = safeName.substringAfterLast('.', "").lowercase()
+            if (ext !in audioExtensions) {
+                send(exchange, 400, """{"error":"unsupported_format"}""")
+                return
+            }
+            val targetDir = File(baseDir, "NeuroTransfers").apply { mkdirs() }
+            val targetFile = File(targetDir, safeName)
+            var totalBytes = 0L
+            val buf = ByteArray(32_768)
+            val ok = runCatching {
+                FileOutputStream(targetFile).use { out ->
+                    val input = exchange.requestBody
+                    while (true) {
+                        val read = input.read(buf)
+                        if (read <= 0) break
+                        totalBytes += read
+                        if (totalBytes > maxUploadBytes) error("File too large")
+                        out.write(buf, 0, read)
+                    }
+                }
+                totalBytes > 0L
+            }.getOrElse {
+                runCatching { targetFile.delete() }
+                false
+            }
+            if (ok) {
+                onFileUploaded?.invoke(targetFile)
+                send(exchange, 200, """{"ok":true}""")
+            } else {
+                send(exchange, 413, """{"error":"upload_failed"}""")
+            }
+        } finally {
+            exchange.close()
+        }
+    }
+
+    private fun handleHandoff(exchange: HttpExchange) {
+        try {
+            if (!isAuthorized(exchange)) {
+                send(exchange, 401, """{"error":"unauthorized"}""")
+                return
+            }
+            recordClientActivity(exchange)
+            if (!exchange.requestMethod.equals("POST", ignoreCase = true)) {
+                send(exchange, 405, """{"error":"method_not_allowed"}""")
+                return
+            }
+            val bodyBytes = exchange.requestBody.readNBytes(maxBodyBytes + 1)
+            if (bodyBytes.size > maxBodyBytes) {
+                send(exchange, 413, """{"error":"payload_too_large"}""")
+                return
+            }
+            val payload = ConnectProtocol.decodeHandoff(String(bodyBytes, Charsets.UTF_8))
+            if (payload == null) {
+                send(exchange, 400, """{"error":"invalid_handoff"}""")
+                return
+            }
+            val matched = handoffHandler?.invoke(payload) == true
+            if (matched) {
+                send(exchange, 200, """{"ok":true}""")
+            } else {
+                send(exchange, 404, """{"error":"track_not_found"}""")
+            }
+        } finally {
+            exchange.close()
+        }
+    }
+
+    private fun sanitizeFilename(raw: String): String {
+        val base = raw.substringAfterLast('/').substringAfterLast('\\')
+            .replace(Regex("""[\\/:*?"<>|\u0000-\u001f]"""), "_")
+            .trim()
+        return base.ifBlank { "transfer_${System.currentTimeMillis()}.mp3" }
     }
 
     private fun isAuthorized(exchange: HttpExchange): Boolean {

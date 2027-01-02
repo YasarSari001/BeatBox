@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.collectLatest
 
@@ -74,7 +75,7 @@ fun rememberScrollBlurRadius(
                 val frameMs = if (lastNanos == 0L) {
                     16f
                 } else {
-                    ((nanos - lastNanos) / 1_000_000f).coerceIn(4f, 48f)
+                    ((nanos - lastNanos) / 1_000_000f).coerceIn(2f, 48f)
                 }
                 lastNanos = nanos
                 val index = listState.firstVisibleItemIndex
@@ -85,7 +86,8 @@ fun rememberScrollBlurRadius(
                 lastIndex = index
                 lastOffset = offset
                 val speed = abs(deltaPx) / frameMs * 1000f
-                peak = if (speed > peak) speed else peak * BlurDecayPerFrame
+                val decay = BlurDecayPerFrame.pow(frameMs / 16.667f)
+                peak = if (speed > peak) speed else peak * decay
                 val factor = ((peak - BlurStartSpeed) / (BlurFullSpeed - BlurStartSpeed))
                     .coerceIn(0f, 1f)
                 val target = base + (max - base) * factor

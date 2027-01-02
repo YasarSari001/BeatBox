@@ -83,18 +83,6 @@ fun WaveformSeekBar(
             value = real
         }
     }
-    val liveWaveform = visualizerState.waveform
-
-    val energy = remember(liveWaveform, isPlaying) {
-        if (!isPlaying || liveWaveform.isEmpty()) {
-            0f
-        } else {
-            var sum = 0f
-            for (v in liveWaveform) sum += v
-            (sum / liveWaveform.size).coerceIn(0f, 1f)
-        }
-    }
-
     val measurer = rememberTextMeasurer()
     val primary = MaterialTheme.colorScheme.primary
     val secondary = MaterialTheme.colorScheme.secondary
@@ -134,6 +122,14 @@ fun WaveformSeekBar(
         val radius = CornerRadius(barWidth / 2f)
         val centerY = size.height / 2f
         val maxBarHeight = size.height * 0.46f
+        val liveWaveform = visualizerState.waveform
+        val energy = if (!isPlaying || liveWaveform.isEmpty()) {
+            0f
+        } else {
+            var sum = 0f
+            for (v in liveWaveform) sum += v
+            (sum / liveWaveform.size).coerceIn(0f, 1f)
+        }
 
         val loopA = loopStartFraction?.coerceIn(0f, 1f)
         val loopB = loopEndFraction?.coerceIn(0f, 1f)

@@ -63,7 +63,17 @@ object BeatBoxBackup {
         "canvas_disable_mobile_data",
         "performance_mode",
         "daily_goal_plays",
+        "weekly_goal_plays",
+        "monthly_goal_plays",
         "crossfade_enabled",
+        "crossfade_duration_sec",
+        "crossfade_curve",
+        "silence_trimmer_enabled",
+        "audio_dsp_config_v2",
+        "spatial_reverb_preset",
+        "mono_audio_enabled",
+        "night_drc_enabled",
+        "smart_folder_watcher",
         "smart_playlist_rules_v1",
     )
 

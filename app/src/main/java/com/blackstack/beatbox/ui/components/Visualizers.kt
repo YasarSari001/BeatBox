@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -67,6 +68,7 @@ fun EnhancedRealTimeVisualizer(
     peaks: FloatArray = waveform,
     beatPulse: Float = 0f,
     styleOverride: VisualizerStyle? = null,
+    visualizerState: VisualizerState? = null,
 ) {
     val context = LocalContext.current
     val prefs = remember(context) {
@@ -91,15 +93,21 @@ fun EnhancedRealTimeVisualizer(
     val performanceMode = rememberPerformanceMode()
     val reducedMotion = LocalReducedMotion.current
     val animated = tempoVizEnabled && !performanceMode && !reducedMotion && isPlaying
-    val hasRealData = remember(waveform) { waveform.any { it > 0.01f } }
+    val hasRealData = remember(waveform, visualizerState) {
+        visualizerState != null || waveform.any { it > 0.01f }
+    }
 
     // Yalnızca gerçek FFT verisi yokken (ör. mikrofon izni reddedildiğinde) nazik yedek faz yürütülür.
     var fallbackPhase by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(animated, hasRealData) {
         if (!animated || hasRealData) return@LaunchedEffect
+        var lastNanos = 0L
         while (true) {
-            fallbackPhase = (fallbackPhase + 0.16f) % (2f * PI.toFloat())
-            delay(48L)
+            withFrameNanos { nowNanos ->
+                val dtSec = if (lastNanos == 0L) 0f else ((nowNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.1f)
+                lastNanos = nowNanos
+                fallbackPhase = (fallbackPhase + dtSec * 3.33f) % (2f * PI.toFloat())
+            }
         }
     }
 
@@ -111,6 +119,8 @@ fun EnhancedRealTimeVisualizer(
     val waveBrush = remember(primary, secondary) {
         Brush.horizontalGradient(listOf(primary, secondary, primary))
     }
+    val topPath = remember { Path() }
+    val bottomPath = remember { Path() }
 
     Canvas(
         modifier = modifier
@@ -122,13 +132,19 @@ fun EnhancedRealTimeVisualizer(
         if (w <= 1f || h <= 1f) return@Canvas
         val centerY = h / 2f
 
+        val activeLevel = visualizerState?.level ?: level
+        val activeWaveform = visualizerState?.waveform ?: waveform
+        val activePeaks = visualizerState?.peaks ?: peaks
+        val activeBeatPulse = visualizerState?.beatPulse ?: beatPulse
+        val hasRealData = activeWaveform.any { it > 0.01f }
+
         fun sampleBand(fraction: Float, index: Int, count: Int): Float = when {
             !animated -> {
                 val center = (count - 1) / 2f
                 val dist = abs(index - center) / center.coerceAtLeast(1f)
                 if (isPlaying) (0.48f - dist * 0.28f).coerceAtLeast(0.14f) else 0.14f
             }
-            hasRealData -> BeatSpectrumAnalyzer.sampleInterpolated(waveform, fraction)
+            hasRealData -> BeatSpectrumAnalyzer.sampleInterpolated(activeWaveform, fraction)
             else -> {
                 val wave = (sin(fallbackPhase + index * 0.45f) + 1f) * 0.5f
                 (0.18f + wave * 0.62f).coerceIn(0.12f, 0.92f)
@@ -137,7 +153,7 @@ fun EnhancedRealTimeVisualizer(
 
         fun samplePeak(fraction: Float, fallback: Float): Float = when {
             !animated || !hasRealData -> fallback
-            else -> BeatSpectrumAnalyzer.sampleInterpolated(peaks, fraction)
+            else -> BeatSpectrumAnalyzer.sampleInterpolated(activePeaks, fraction)
         }
 
         when (style) {
@@ -146,7 +162,7 @@ fun EnhancedRealTimeVisualizer(
                 val slot = w / count
                 val barW = (slot * 0.54f).coerceAtLeast(2.dp.toPx())
                 val radius = CornerRadius(barW / 2f)
-                val maxBarH = h * (0.86f + beatPulse * 0.12f)
+                val maxBarH = h * (0.86f + activeBeatPulse * 0.12f)
                 for (i in 0 until count) {
                     val f = i.toFloat() / (count - 1).coerceAtLeast(1)
                     val amp = sampleBand(f, i, count).coerceIn(0.06f, 1f)
@@ -176,12 +192,12 @@ fun EnhancedRealTimeVisualizer(
 
             VisualizerStyle.AURORA_WAVE -> {
                 val steps = 28
-                val topPath = Path()
-                val bottomPath = Path()
+                topPath.rewind()
+                bottomPath.rewind()
                 for (i in 0..steps) {
                     val f = i.toFloat() / steps
                     val edgeFade = sin(f * PI).toFloat()
-                    val amp = sampleBand(f, i, steps + 1) * edgeFade * (0.82f + beatPulse * 0.18f)
+                    val amp = sampleBand(f, i, steps + 1) * edgeFade * (0.82f + activeBeatPulse * 0.18f)
                     val x = f * w
                     val dy = amp * (h * 0.46f)
                     if (i == 0) {
@@ -209,17 +225,17 @@ fun EnhancedRealTimeVisualizer(
                     start = Offset(0f, centerY),
                     end = Offset(w, centerY),
                     strokeWidth = 1.dp.toPx(),
-                    alpha = 0.25f + level * 0.35f,
+                    alpha = 0.25f + activeLevel * 0.35f,
                 )
             }
 
             VisualizerStyle.RADIAL_RING -> {
                 val cx = w / 2f
-                val baseR = (minOf(w, h) * 0.30f) * (1f + beatPulse * 0.12f)
+                val baseR = (minOf(w, h) * 0.30f) * (1f + activeBeatPulse * 0.12f)
                 val maxSpike = minOf(w, h) * 0.20f
                 val count = 24
                 drawCircle(
-                    color = primary.copy(alpha = 0.18f + beatPulse * 0.24f),
+                    color = primary.copy(alpha = 0.18f + activeBeatPulse * 0.24f),
                     radius = baseR * 0.95f,
                     center = Offset(cx, centerY),
                 )
@@ -244,17 +260,17 @@ fun EnhancedRealTimeVisualizer(
 
             VisualizerStyle.MINIMAL_LINE -> {
                 val steps = 32
-                val path = Path()
+                topPath.rewind()
                 for (i in 0..steps) {
                     val f = i.toFloat() / steps
                     val x = f * w
                     val amp = sampleBand(f, i, steps + 1)
                     val sign = if (i % 2 == 0) 1f else -1f
                     val y = centerY + sign * amp * (h * 0.40f) * sin(f * PI).toFloat()
-                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                    if (i == 0) topPath.moveTo(x, y) else topPath.lineTo(x, y)
                 }
                 drawPath(
-                    path = path,
+                    path = topPath,
                     brush = waveBrush,
                     style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
                     alpha = 0.92f,
@@ -312,11 +328,14 @@ fun MusicVisualizer(
 ) {
     EnhancedRealTimeVisualizer(
         isPlaying = isPlaying,
-        level = state.level,
-        waveform = state.waveform,
-        peaks = state.peaks,
-        beatPulse = state.beatPulse,
+        level = 0f,
+        waveform = EMPTY_WAVEFORM,
+        peaks = EMPTY_WAVEFORM,
+        beatPulse = 0f,
         styleOverride = styleOverride,
+        visualizerState = state,
         modifier = modifier,
     )
 }
+
+private val EMPTY_WAVEFORM = FloatArray(VISUALIZER_BUCKETS)

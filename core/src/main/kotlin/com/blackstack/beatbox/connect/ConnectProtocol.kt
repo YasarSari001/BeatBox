@@ -20,6 +20,26 @@ data class ConnectCommand(
     val value: Double = 0.0,
 )
 
+/** Live playback handoff payload (resume at exact millisecond on another device). */
+data class HandoffPayload(
+    val title: String,
+    val artist: String,
+    val fileName: String,
+    val positionMs: Long,
+    val isPlaying: Boolean,
+)
+
+/** Transferable track descriptor shared by Desktop and Android over LAN. */
+data class ConnectTrackItem(
+    val index: Int,
+    val title: String,
+    val artist: String,
+    val album: String,
+    val fileName: String,
+    val sizeBytes: Long,
+    val durationSec: Double,
+)
+
 /**
  * BeatBox Connect ortak protokolü.
  *
@@ -75,6 +95,88 @@ object ConnectProtocol {
         val actionName = strings["action"] ?: return null
         val action = ConnectAction.entries.firstOrNull { it.name == actionName } ?: return null
         return ConnectCommand(action = action, value = numbers["value"] ?: 0.0)
+    }
+
+    fun encodeHandoff(payload: HandoffPayload): String = buildString {
+        append('{')
+        append("\"title\":\"").append(escapeJson(payload.title)).append("\",")
+        append("\"artist\":\"").append(escapeJson(payload.artist)).append("\",")
+        append("\"fileName\":\"").append(escapeJson(payload.fileName)).append("\",")
+        append("\"positionMs\":").append(payload.positionMs.coerceAtLeast(0L)).append(',')
+        append("\"isPlaying\":").append(payload.isPlaying)
+        append('}')
+    }
+
+    fun decodeHandoff(json: String): HandoffPayload? {
+        val strings = parseStrings(json)
+        val numbers = parseNumbers(json)
+        val bools = parseBooleans(json)
+        if ("title" !in strings && "fileName" !in strings) return null
+        return HandoffPayload(
+            title = strings["title"].orEmpty(),
+            artist = strings["artist"].orEmpty(),
+            fileName = strings["fileName"].orEmpty(),
+            positionMs = (numbers["positionMs"] ?: 0.0).toLong().coerceAtLeast(0L),
+            isPlaying = bools["isPlaying"] ?: true,
+        )
+    }
+
+    fun encodeTrackList(tracks: List<ConnectTrackItem>): String = buildString {
+        append('[')
+        tracks.forEachIndexed { idx, t ->
+            if (idx > 0) append(',')
+            append('{')
+            append("\"index\":").append(t.index).append(',')
+            append("\"title\":\"").append(escapeJson(t.title)).append("\",")
+            append("\"artist\":\"").append(escapeJson(t.artist)).append("\",")
+            append("\"album\":\"").append(escapeJson(t.album)).append("\",")
+            append("\"fileName\":\"").append(escapeJson(t.fileName)).append("\",")
+            append("\"sizeBytes\":").append(t.sizeBytes.coerceAtLeast(0L)).append(',')
+            append("\"durationSec\":").append(finiteOrZero(t.durationSec))
+            append('}')
+        }
+        append(']')
+    }
+
+    fun decodeTrackList(json: String): List<ConnectTrackItem> {
+        val result = mutableListOf<ConnectTrackItem>()
+        val trimmed = json.trim()
+        if (!trimmed.startsWith('[')) return emptyList()
+        var pos = 0
+        while (pos < trimmed.length) {
+            val start = trimmed.indexOf('{', pos)
+            if (start < 0) break
+            var end = start + 1
+            var inStr = false
+            while (end < trimmed.length) {
+                val c = trimmed[end]
+                if (c == '\\' && inStr) {
+                    end += 2
+                    continue
+                }
+                if (c == '"') inStr = !inStr
+                else if (c == '}' && !inStr) break
+                end++
+            }
+            if (end >= trimmed.length) break
+            val obj = trimmed.substring(start, end + 1)
+            val strings = parseStrings(obj)
+            val numbers = parseNumbers(obj)
+            val fileName = strings["fileName"].orEmpty()
+            if (fileName.isNotEmpty() || !strings["title"].isNullOrEmpty()) {
+                result += ConnectTrackItem(
+                    index = (numbers["index"] ?: result.size.toDouble()).toInt(),
+                    title = strings["title"].orEmpty(),
+                    artist = strings["artist"].orEmpty(),
+                    album = strings["album"].orEmpty(),
+                    fileName = fileName,
+                    sizeBytes = (numbers["sizeBytes"] ?: 0.0).toLong().coerceAtLeast(0L),
+                    durationSec = numbers["durationSec"] ?: 0.0,
+                )
+            }
+            pos = end + 1
+        }
+        return result
     }
 
     /** Adres yalnızca loopback veya RFC1918 yerel ağ IP'si mi? */

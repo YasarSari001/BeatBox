@@ -38,14 +38,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.Nightlight
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Timer
+import com.blackstack.beatbox.audio.MoodMix
+import com.blackstack.beatbox.audio.MoodMixType
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -1425,5 +1431,177 @@ internal fun HomeEmptyLibrary(strings: Strings) {
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.62f),
             textAlign = TextAlign.Center
         )
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Offline AI DJ Mood & BPM Auto-Mixes
+// ---------------------------------------------------------------------------
+
+internal fun moodTitleKey(type: MoodMixType): String = when (type) {
+    MoodMixType.FOCUS -> "mood_focus"
+    MoodMixType.WORKOUT -> "mood_workout"
+    MoodMixType.NIGHT_CHILL -> "mood_night_chill"
+    MoodMixType.ENERGY_BOOST -> "mood_energy_boost"
+}
+
+internal fun moodDescKey(type: MoodMixType): String = when (type) {
+    MoodMixType.FOCUS -> "mood_focus_desc"
+    MoodMixType.WORKOUT -> "mood_workout_desc"
+    MoodMixType.NIGHT_CHILL -> "mood_night_chill_desc"
+    MoodMixType.ENERGY_BOOST -> "mood_energy_boost_desc"
+}
+
+@Composable
+internal fun HomeAiDjMixesSection(
+    mixes: List<MoodMix<AudioFile>>,
+    strings: Strings,
+    onPlayMix: (MoodMix<AudioFile>) -> Unit,
+) {
+    if (mixes.isEmpty()) return
+    val primary = MaterialTheme.colorScheme.primary
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        HomeSectionHeader(
+            icon = Icons.Rounded.AutoAwesome,
+            title = strings.get("ai_dj_mixes"),
+            tint = primary,
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(mixes, key = { "ai_dj_${it.type.name}" }) { mix ->
+                val (startColor, endColor, icon) = when (mix.type) {
+                    MoodMixType.FOCUS -> Triple(Color(0xFF1D4ED8), Color(0xFF0891B2), Icons.Rounded.SelfImprovement)
+                    MoodMixType.WORKOUT -> Triple(Color(0xFFEA580C), Color(0xFFDC2626), Icons.Rounded.DirectionsRun)
+                    MoodMixType.NIGHT_CHILL -> Triple(Color(0xFF4C1D95), Color(0xFF1E1B4B), Icons.Rounded.Nightlight)
+                    MoodMixType.ENERGY_BOOST -> Triple(Color(0xFFD97706), Color(0xFFDB2777), Icons.Rounded.Bolt)
+                }
+                val shape = RoundedCornerShape(22.dp)
+                val interaction = remember { MutableInteractionSource() }
+                val tapHaptic = rememberNavigationHaptic()
+                val pressed by interaction.collectIsPressedAsState()
+                val reducedMotion = LocalReducedMotion.current
+                val scale by animateFloatAsState(
+                    targetValue = if (pressed && !reducedMotion) 0.96f else 1f,
+                    animationSpec = if (reducedMotion) tween(0) else BeatBoxMotion.Snappy,
+                    label = "ai_dj_card_press",
+                )
+                Box(
+                    modifier = Modifier
+                        .width(214.dp)
+                        .height(132.dp)
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                        }
+                        .clip(shape)
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(startColor.copy(alpha = 0.92f), endColor.copy(alpha = 0.88f)),
+                            )
+                        )
+                        .border(1.dp, Color.White.copy(alpha = 0.2f), shape)
+                        .clickable(
+                            interactionSource = interaction,
+                            indication = null,
+                            onClick = {
+                                tapHaptic()
+                                onPlayMix(mix)
+                            },
+                        )
+                        .padding(14.dp),
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.14f),
+                        modifier = Modifier
+                            .size(84.dp)
+                            .align(Alignment.BottomEnd)
+                            .offset(x = 14.dp, y = 14.dp),
+                    )
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.2f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                            }
+                            if (mix.isRecommendedNow) {
+                                Text(
+                                    text = strings.get("ai_dj_recommended"),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(percent = 50))
+                                        .background(Color.Black.copy(alpha = 0.34f))
+                                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(
+                                    text = strings.get(moodTitleKey(mix.type)),
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = strings.get(moodDescKey(mix.type)),
+                                    fontSize = 11.sp,
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = strings.get("mood_mix_tracks_bpm")
+                                        .format(mix.tracks.size, mix.averageBpm),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White.copy(alpha = 0.78f),
+                                    maxLines = 1,
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.92f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PlayArrow,
+                                    contentDescription = strings.get("play"),
+                                    tint = startColor,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

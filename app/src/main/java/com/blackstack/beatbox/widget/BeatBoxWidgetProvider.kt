@@ -6,18 +6,18 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.widget.RemoteViews
 import com.blackstack.beatbox.MainActivity
 import com.blackstack.beatbox.R
 import com.blackstack.beatbox.playback.MediaPlaybackService
+import java.io.File
+import java.io.FileOutputStream
 
 /**
- * Ana ekran müzik aracı.
- *
- * Şarkı adı, sanatçı ve oynat/duraklat, ileri, geri düğmelerini gösterir.
- * Düğmeler [MediaPlaybackService]'e niyet gönderir; araç verisi
- * `BeatBoxSettings` tercihinden okunur (`widget_title`, `widget_artist`,
- * `widget_playing`). Böylece uygulama kapalıyken de son durum görünür.
+ * Dynamic 4x1 home-screen widget with cover art, favorite toggle, progress bar,
+ * and transport controls. Also coordinates updates to [BeatBoxLargeWidgetProvider].
  */
 class BeatBoxWidgetProvider : AppWidgetProvider() {
 
@@ -26,44 +26,100 @@ class BeatBoxWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
-        private const val PREFS = "BeatBoxSettings"
-        private const val KEY_TITLE = "widget_title"
-        private const val KEY_ARTIST = "widget_artist"
-        private const val KEY_PLAYING = "widget_playing"
+        const val PREFS = "BeatBoxSettings"
+        const val KEY_TITLE = "widget_title"
+        const val KEY_ARTIST = "widget_artist"
+        const val KEY_PLAYING = "widget_playing"
+        const val KEY_FAVORITE = "widget_favorite"
+        const val KEY_PROGRESS = "widget_progress"
+        const val KEY_LYRIC = "widget_lyric"
+        private const val ART_FILE_NAME = "widget_art.jpg"
+        private const val MAX_ART_PX = 144
 
-        /** Uygulama durumu değiştikçe çağrılır; tüm araçları yeniler. */
         fun updateAll(context: Context) {
             try {
                 val manager = AppWidgetManager.getInstance(context) ?: return
                 val ids = manager.getAppWidgetIds(
                     ComponentName(context, BeatBoxWidgetProvider::class.java)
                 )
-                if (ids.isEmpty()) return
                 ids.forEach { id -> updateOne(context, manager, id) }
             } catch (_: Exception) {
             }
+            BeatBoxLargeWidgetProvider.updateAll(context)
         }
 
-        /** Şarkı bilgisini tercihe yazar ve araçları yeniler. */
-        fun publishState(context: Context, title: String?, artist: String?, playing: Boolean) {
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        fun publishState(
+            context: Context,
+            title: String?,
+            artist: String?,
+            playing: Boolean,
+            albumArt: Bitmap? = null,
+            isFavorite: Boolean = false,
+            progressPermille: Int = 0,
+            activeLyric: String? = null,
+        ) {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            prefs.edit()
                 .putString(KEY_TITLE, title ?: "Neuro")
                 .putString(KEY_ARTIST, artist.orEmpty())
                 .putBoolean(KEY_PLAYING, playing)
+                .putBoolean(KEY_FAVORITE, isFavorite)
+                .putInt(KEY_PROGRESS, progressPermille.coerceIn(0, 1000))
+                .apply {
+                    if (activeLyric != null) putString(KEY_LYRIC, activeLyric)
+                }
                 .apply()
+            if (albumArt != null) {
+                runCatching {
+                    val scaled = Bitmap.createScaledBitmap(albumArt, MAX_ART_PX, MAX_ART_PX, true)
+                    val out = File(context.cacheDir, ART_FILE_NAME)
+                    FileOutputStream(out).use { fos ->
+                        scaled.compress(Bitmap.CompressFormat.JPEG, 82, fos)
+                    }
+                    if (scaled !== albumArt) scaled.recycle()
+                }
+            }
             updateAll(context)
         }
 
-        private fun updateOne(context: Context, manager: AppWidgetManager, id: Int) {
+        fun publishLyricLine(context: Context, line: String?) {
+            val clean = line.orEmpty().trim()
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val views = RemoteViews(context.packageName, R.layout.widget_beatbox)
+            if (prefs.getString(KEY_LYRIC, "") == clean) return
+            prefs.edit().putString(KEY_LYRIC, clean).apply()
+            BeatBoxLargeWidgetProvider.updateAll(context)
+        }
+
+        internal fun loadWidgetArt(context: Context): Bitmap? {
+            val file = File(context.cacheDir, ART_FILE_NAME)
+            if (!file.exists()) return null
+            return runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
+        }
+
+        internal fun bindCommonControls(context: Context, views: RemoteViews) {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             views.setTextViewText(R.id.widget_title, prefs.getString(KEY_TITLE, "Neuro"))
             views.setTextViewText(R.id.widget_artist, prefs.getString(KEY_ARTIST, ""))
+            views.setProgressBar(R.id.widget_progress, 1000, prefs.getInt(KEY_PROGRESS, 0), false)
+
+            val art = loadWidgetArt(context)
+            if (art != null) {
+                views.setImageViewBitmap(R.id.widget_art, art)
+            } else {
+                views.setImageViewResource(R.id.widget_art, R.drawable.ic_notification_music)
+            }
+
             val playing = prefs.getBoolean(KEY_PLAYING, false)
             views.setImageViewResource(
                 R.id.widget_toggle,
                 if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
             )
+            val fav = prefs.getBoolean(KEY_FAVORITE, false)
+            views.setImageViewResource(
+                R.id.widget_fav,
+                if (fav) android.R.drawable.btn_star_big_on else android.R.drawable.btn_star_big_off
+            )
+
             views.setOnClickPendingIntent(
                 R.id.widget_toggle,
                 serviceIntent(context, MediaPlaybackService.ACTION_TOGGLE, 1)
@@ -76,6 +132,10 @@ class BeatBoxWidgetProvider : AppWidgetProvider() {
                 R.id.widget_next,
                 serviceIntent(context, MediaPlaybackService.ACTION_NEXT, 3)
             )
+            views.setOnClickPendingIntent(
+                R.id.widget_fav,
+                serviceIntent(context, MediaPlaybackService.ACTION_FAVORITE, 5)
+            )
             val openIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
@@ -86,6 +146,11 @@ class BeatBoxWidgetProvider : AppWidgetProvider() {
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
             )
+        }
+
+        private fun updateOne(context: Context, manager: AppWidgetManager, id: Int) {
+            val views = RemoteViews(context.packageName, R.layout.widget_beatbox)
+            bindCommonControls(context, views)
             manager.updateAppWidget(id, views)
         }
 

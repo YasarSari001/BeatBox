@@ -8,6 +8,8 @@ import android.net.Uri
 import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.blackstack.beatbox.audio.MoodMixEngine
+import com.blackstack.beatbox.library.SongAudioFeaturesStore
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
@@ -41,11 +43,23 @@ object WaveformExtractor {
         if (scheme == "http" || scheme == "https") return@withContext null
 
         val key = "${audioId}_${durationMs.coerceAtLeast(0L)}"
-        memoryCache.get(key)?.let { return@withContext it }
+        memoryCache.get(key)?.let { cached ->
+            SongAudioFeaturesStore.saveWaveformFeatures(
+                context,
+                audioId,
+                MoodMixEngine.estimateFeaturesFromWaveform(cached),
+            )
+            return@withContext cached
+        }
 
         val cacheFile = cacheFileFor(context, key)
         readCache(cacheFile)?.let {
             memoryCache.put(key, it)
+            SongAudioFeaturesStore.saveWaveformFeatures(
+                context,
+                audioId,
+                MoodMixEngine.estimateFeaturesFromWaveform(it),
+            )
             return@withContext it
         }
 
@@ -54,7 +68,19 @@ object WaveformExtractor {
 
         memoryCache.put(key, extracted)
         writeCache(cacheFile, extracted)
+        SongAudioFeaturesStore.saveWaveformFeatures(
+            context,
+            audioId,
+            MoodMixEngine.estimateFeaturesFromWaveform(extracted),
+        )
         extracted
+    }
+
+    /** Non-blocking cache-only waveform lookup for instant playback-start silence trimming. */
+    fun getCached(context: Context, audioId: Long, durationMs: Long): FloatArray? {
+        val key = "${audioId}_${durationMs.coerceAtLeast(0L)}"
+        memoryCache.get(key)?.let { return it }
+        return readCache(cacheFileFor(context, key))?.also { memoryCache.put(key, it) }
     }
 
     private fun extract(context: Context, uri: Uri, durationHintMs: Long): FloatArray? {

@@ -1,9 +1,11 @@
 package com.blackstack.beatbox
 
+import com.blackstack.beatbox.i18n.djAndAudioTranslations
 import com.blackstack.beatbox.i18n.extraTranslations
 import com.blackstack.beatbox.i18n.featureTranslations
 import com.blackstack.beatbox.i18n.lyricsTranslations
 import com.blackstack.beatbox.i18n.playerStyleTranslations
+import com.blackstack.beatbox.i18n.sessionTwoTranslations
 
 class Strings(val lang: AppLanguage) {
     // Multi-language support: EN, TR, ES, FR, DE, IT, PT, RU, JA, ZH, AR, KO
@@ -901,7 +903,7 @@ class Strings(val lang: AppLanguage) {
             "ja" to "最大化された音量と豊かな響き", "zh" to "最大音量与饱满丰沛音质",
             "ar" to "أقصى مستوى صوت وامتلاء غني", "ko" to "최대화된 음량과 풍부한 공간감"
         ),
-    ) + extraTranslations + playerStyleTranslations + featureTranslations + lyricsTranslations
+    ) + extraTranslations + playerStyleTranslations + featureTranslations + lyricsTranslations + djAndAudioTranslations + sessionTwoTranslations
 
     fun get(key: String): String {
         val keyMap = translations[key] ?: return key
@@ -918,6 +920,11 @@ class Strings(val lang: AppLanguage) {
         EQPreset.VOCAL -> get("eq_vocal")
         EQPreset.TREBLE -> get("eq_treble")
         EQPreset.LOUDNESS -> get("eq_loudness")
+        EQPreset.ELECTRONIC -> get("eq_electronic")
+        EQPreset.ROCK -> get("eq_rock")
+        EQPreset.ACOUSTIC -> get("eq_acoustic")
+        EQPreset.CAR -> get("eq_car")
+        EQPreset.HEADPHONES -> get("eq_headphones")
         EQPreset.CUSTOM -> get("eq_custom")
     }
 
@@ -927,6 +934,11 @@ class Strings(val lang: AppLanguage) {
         EQPreset.VOCAL -> get("eq_desc_vocal")
         EQPreset.TREBLE -> get("eq_desc_treble")
         EQPreset.LOUDNESS -> get("eq_desc_loudness")
+        EQPreset.ELECTRONIC -> get("eq_desc_electronic")
+        EQPreset.ROCK -> get("eq_desc_rock")
+        EQPreset.ACOUSTIC -> get("eq_desc_acoustic")
+        EQPreset.CAR -> get("eq_desc_car")
+        EQPreset.HEADPHONES -> get("eq_desc_headphones")
         EQPreset.CUSTOM -> get("eq_desc_custom")
     }
 }

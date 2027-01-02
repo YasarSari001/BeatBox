@@ -90,6 +90,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.blackstack.beatbox.AppLanguage
 import com.blackstack.beatbox.EQPreset
+import com.blackstack.beatbox.audio.CrossfadeCurve
+import com.blackstack.beatbox.audio.EQ_BAND_LABELS
+import com.blackstack.beatbox.audio.EQ_MAX_DB
+import com.blackstack.beatbox.audio.EQ_MIN_DB
+import com.blackstack.beatbox.audio.EQ_PREAMP_MAX_DB
+import com.blackstack.beatbox.audio.EQ_PREAMP_MIN_DB
+import com.blackstack.beatbox.audio.ReverbEnvironment
+import com.blackstack.beatbox.audio.SpatialAudioConfig
 import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.audio.VisualizerStyle
 import java.io.File
@@ -164,6 +172,8 @@ fun SettingsPage(
     onShakeToShuffleChange: (Boolean) -> Unit,
     crossfadeSeconds: Float,
     onCrossfadeChange: (Float) -> Unit,
+    crossfadeCurve: CrossfadeCurve = CrossfadeCurve.CONSTANT_POWER,
+    onCrossfadeCurveChange: (CrossfadeCurve) -> Unit = {},
     replayGain: Boolean,
     onReplayGainChange: (Boolean) -> Unit,
     audioDevices: List<AudioDevice>,
@@ -175,6 +185,14 @@ fun SettingsPage(
     customEqMid: Float = 0f,
     customEqHigh: Float = 0f,
     onCustomEqChange: (Float, Float, Float) -> Unit = { _, _, _ -> },
+    tenBandEq: List<Float> = List(EQ_BAND_LABELS.size) { 0f },
+    onTenBandEqChange: (List<Float>) -> Unit = {},
+    preampDb: Float = 0f,
+    onPreampDbChange: (Float) -> Unit = {},
+    channelBalance: Float = 0f,
+    onChannelBalanceChange: (Float) -> Unit = {},
+    spatialConfig: SpatialAudioConfig = SpatialAudioConfig(),
+    onSpatialConfigChange: (SpatialAudioConfig) -> Unit = {},
     volume: Float,
     onVolumeChange: (Float) -> Unit,
     folder: File?,
@@ -522,7 +540,7 @@ fun SettingsPage(
                 iconTint = cobalt,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(0f, 2f, 4f, 6f).forEach { seconds ->
+                    listOf(0f, 2f, 4f, 6f, 8f, 12f).forEach { seconds ->
                         val label = if (seconds == 0f) {
                             strings.dt("gapless")
                         } else {
@@ -533,6 +551,36 @@ fun SettingsPage(
                             selected = crossfadeSeconds == seconds,
                             onClick = { onCrossfadeChange(seconds) },
                         )
+                    }
+                }
+            }
+            if (crossfadeSeconds > 0f) {
+                SettingsDivider()
+                SettingsRow(
+                    icon = Icons.Rounded.GraphicEq,
+                    title = strings.get("crossfade_curve"),
+                    subtitle = when (crossfadeCurve) {
+                        CrossfadeCurve.CONSTANT_POWER -> strings.get("crossfade_curve_power")
+                        CrossfadeCurve.S_CURVE -> strings.get("crossfade_curve_scurve")
+                        CrossfadeCurve.DJ_SMOOTH -> strings.get("crossfade_curve_dj")
+                        CrossfadeCurve.LINEAR -> strings.get("crossfade_curve_linear")
+                    },
+                    iconTint = cobalt,
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CrossfadeCurve.entries.forEach { curve ->
+                            val label = when (curve) {
+                                CrossfadeCurve.CONSTANT_POWER -> strings.get("crossfade_curve_power")
+                                CrossfadeCurve.S_CURVE -> strings.get("crossfade_curve_scurve")
+                                CrossfadeCurve.DJ_SMOOTH -> strings.get("crossfade_curve_dj")
+                                CrossfadeCurve.LINEAR -> strings.get("crossfade_curve_linear")
+                            }
+                            Chip(
+                                text = label,
+                                selected = crossfadeCurve == curve,
+                                onClick = { onCrossfadeCurveChange(curve) },
+                            )
+                        }
                     }
                 }
             }
@@ -642,47 +690,125 @@ fun SettingsPage(
             }
             if (eqPreset == EQPreset.CUSTOM) {
                 SettingsDivider()
-                SettingsRow(
-                    icon = Icons.Rounded.LinearScale,
-                    title = strings.get("eq_band_low"),
-                    subtitle = "${if (customEqLow > 0f) "+" else ""}${customEqLow.toInt()} dB",
-                    iconTint = magenta,
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Slider(
-                        value = customEqLow,
-                        onValueChange = { onCustomEqChange(it, customEqMid, customEqHigh) },
-                        valueRange = -10f..10f,
-                        modifier = Modifier.width(180.dp),
+                    Text(
+                        text = strings.get("eq_ten_band"),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
+                    EQ_BAND_LABELS.chunked(5).forEachIndexed { rowIdx, labels ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            labels.forEachIndexed { colIdx, label ->
+                                val bandIdx = rowIdx * 5 + colIdx
+                                val valDb = tenBandEq.getOrElse(bandIdx) { 0f }
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${label}Hz: ${if (valDb > 0f) "+" else ""}${valDb.toInt()}",
+                                        fontSize = 10.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Slider(
+                                        value = valDb,
+                                        onValueChange = { updated ->
+                                            val mutable = tenBandEq.toMutableList()
+                                            while (mutable.size < EQ_BAND_LABELS.size) mutable.add(0f)
+                                            mutable[bandIdx] = updated
+                                            onTenBandEqChange(mutable)
+                                        },
+                                        valueRange = EQ_MIN_DB..EQ_MAX_DB,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
-                SettingsDivider()
-                SettingsRow(
-                    icon = Icons.Rounded.Tune,
-                    title = strings.get("eq_band_mid"),
-                    subtitle = "${if (customEqMid > 0f) "+" else ""}${customEqMid.toInt()} dB",
-                    iconTint = violet,
-                ) {
-                    Slider(
-                        value = customEqMid,
-                        onValueChange = { onCustomEqChange(customEqLow, it, customEqHigh) },
-                        valueRange = -10f..10f,
-                        modifier = Modifier.width(180.dp),
-                    )
+            }
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Rounded.Tune,
+                title = strings.get("eq_preamp"),
+                subtitle = "${if (preampDb > 0f) "+" else ""}${"%.1f".format(preampDb)} dB",
+                iconTint = violet,
+            ) {
+                Slider(
+                    value = preampDb,
+                    onValueChange = onPreampDbChange,
+                    valueRange = EQ_PREAMP_MIN_DB..EQ_PREAMP_MAX_DB,
+                    modifier = Modifier.width(180.dp),
+                )
+            }
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Rounded.SwapHoriz,
+                title = strings.get("eq_balance"),
+                subtitle = when {
+                    channelBalance < -0.05f -> "${strings.get("eq_balance_left")} ${(-channelBalance * 100).toInt()}%"
+                    channelBalance > 0.05f -> "${strings.get("eq_balance_right")} ${(channelBalance * 100).toInt()}%"
+                    else -> strings.get("eq_balance_center")
+                },
+                iconTint = cyan,
+            ) {
+                Slider(
+                    value = channelBalance,
+                    onValueChange = { onChannelBalanceChange(if (kotlin.math.abs(it) < 0.06f) 0f else it) },
+                    valueRange = -1f..1f,
+                    modifier = Modifier.width(180.dp),
+                )
+            }
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Rounded.GraphicEq,
+                title = strings.get("reverb_mode"),
+                subtitle = strings.get("spatial_audio_title"),
+                iconTint = violet,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ReverbEnvironment.entries.forEach { env ->
+                        val key = when (env) {
+                            ReverbEnvironment.NONE -> "reverb_none"
+                            ReverbEnvironment.SMALL_ROOM -> "reverb_small_room"
+                            ReverbEnvironment.STUDIO -> "reverb_studio"
+                            ReverbEnvironment.CONCERT_HALL -> "reverb_concert_hall"
+                            ReverbEnvironment.LARGE_ARENA -> "reverb_arena"
+                        }
+                        Chip(
+                            text = strings.get(key),
+                            selected = spatialConfig.reverb == env,
+                            onClick = { onSpatialConfigChange(spatialConfig.copy(reverb = env)) },
+                        )
+                    }
                 }
-                SettingsDivider()
-                SettingsRow(
-                    icon = Icons.Rounded.Equalizer,
-                    title = strings.get("eq_band_high"),
-                    subtitle = "${if (customEqHigh > 0f) "+" else ""}${customEqHigh.toInt()} dB",
-                    iconTint = cyan,
-                ) {
-                    Slider(
-                        value = customEqHigh,
-                        onValueChange = { onCustomEqChange(customEqLow, customEqMid, it) },
-                        valueRange = -10f..10f,
-                        modifier = Modifier.width(180.dp),
-                    )
-                }
+            }
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Rounded.Nightlight,
+                title = strings.get("night_mode_drc"),
+                subtitle = strings.get("night_mode_drc_desc"),
+                iconTint = amber,
+            ) {
+                Switch(
+                    checked = spatialConfig.nightModeDrc,
+                    onCheckedChange = { onSpatialConfigChange(spatialConfig.copy(nightModeDrc = it)) },
+                )
+            }
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Rounded.Headphones,
+                title = strings.get("mono_audio"),
+                subtitle = strings.get("mono_audio_desc"),
+                iconTint = teal,
+            ) {
+                Switch(
+                    checked = spatialConfig.monoAudio,
+                    onCheckedChange = { onSpatialConfigChange(spatialConfig.copy(monoAudio = it)) },
+                )
             }
             SettingsDivider()
             SettingsRow(

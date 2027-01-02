@@ -37,7 +37,9 @@ data class ListeningStats(
     val longestStreak: Int,
     val activeDays: Int,
     val bestDayPlays: Int,
-    val rediscover: List<SongStat>
+    val rediscover: List<SongStat>,
+    val monthTotal: Int = 0,
+    val artistPlayCounts: Map<String, Int> = emptyMap(),
 ) {
     companion object {
         private const val DAY_PREFIX = "stats_day_"
@@ -96,6 +98,16 @@ data class ListeningStats(
                 date to (daily[date] ?: 0)
             }
             val weekTotal = weekDays.sumOf { it.second }
+            val monthTotal = (29 downTo 0).sumOf { offset ->
+                daily[today.minusDays(offset.toLong())] ?: 0
+            }
+            val artistPlayCounts = mutableMapOf<String, Int>()
+            allStats.forEach { stat ->
+                val artist = stat.song.artist.trim()
+                if (artist.isNotEmpty() && !artist.equals("<unknown>", ignoreCase = true)) {
+                    artistPlayCounts[artist] = (artistPlayCounts[artist] ?: 0) + stat.plays
+                }
+            }
             val busiestDay = weekDays.filter { it.second > 0 }
                 .maxByOrNull { it.second }?.first
 
@@ -150,7 +162,9 @@ data class ListeningStats(
                 longestStreak = longestStreak,
                 activeDays = daily.count { it.value > 0 },
                 bestDayPlays = daily.values.maxOrNull() ?: 0,
-                rediscover = rediscover
+                rediscover = rediscover,
+                monthTotal = monthTotal,
+                artistPlayCounts = artistPlayCounts,
             )
         }
     }

@@ -20,12 +20,17 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.ui.platform.LocalContext
+import com.blackstack.beatbox.AudioFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -68,9 +73,19 @@ import kotlinx.coroutines.launch
 fun ConnectSheet(
     strings: Strings,
     prefs: SharedPreferences,
+    currentAudio: AudioFile? = null,
+    currentPositionMs: () -> Long = { 0L },
+    isPlaying: Boolean = false,
+    allSongs: List<AudioFile> = emptyList(),
+    onPauseLocal: () -> Unit = {},
+    onPlayLocalAt: (AudioFile, Int) -> Unit = { _, _ -> },
+    onLibraryRefresh: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var pcTracks by remember { mutableStateOf<List<ConnectTrackItem>>(emptyList()) }
+    var transferring by remember { mutableStateOf(false) }
     var hostInput by remember { mutableStateOf(prefs.getString("connect_host", "").orEmpty()) }
     var portInput by remember {
         mutableStateOf(prefs.getInt("connect_port", ConnectProtocol.DEFAULT_HTTP_PORT).toString())
@@ -252,6 +267,142 @@ fun ConnectSheet(
                         modifier = Modifier.weight(1f),
                     ) {
                         Text(strings.get("connect_sync_pull"), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)
+                    }
+                }
+                // Live Playback Handoff
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        enabled = currentAudio != null,
+                        onClick = {
+                            val song = currentAudio ?: return@OutlinedButton
+                            scope.launch {
+                                val payload = HandoffPayload(
+                                    title = song.title,
+                                    artist = song.artist,
+                                    fileName = "${song.artist} - ${song.title}",
+                                    positionMs = currentPositionMs(),
+                                    isPlaying = isPlaying,
+                                )
+                                val ok = ConnectClient.sendHandoff(hostInput.trim(), activePort, pinInput.trim(), payload)
+                                if (ok) {
+                                    onPauseLocal()
+                                    message = strings.get("connect_handoff_sent")
+                                } else {
+                                    message = strings.get("connect_handoff_not_found")
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Rounded.SwapHoriz, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(strings.get("connect_handoff_to_pc"), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.5.sp)
+                    }
+                    OutlinedButton(
+                        enabled = remoteState?.title?.isNotBlank() == true,
+                        onClick = {
+                            val r = remoteState ?: return@OutlinedButton
+                            val match = allSongs.firstOrNull {
+                                it.title.equals(r.title, ignoreCase = true) &&
+                                    (r.artist.isBlank() || it.artist.equals(r.artist, ignoreCase = true))
+                            } ?: allSongs.firstOrNull { it.title.contains(r.title, ignoreCase = true) }
+                            if (match != null) {
+                                send(ConnectCommand(ConnectAction.PAUSE))
+                                onPlayLocalAt(match, (r.positionSec * 1000.0).toInt().coerceAtLeast(0))
+                                message = strings.get("connect_handoff_resumed")
+                            } else {
+                                message = strings.get("connect_handoff_not_found")
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(strings.get("connect_handoff_to_phone"), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.5.sp)
+                    }
+                }
+                // Wi-Fi Song Transfer
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        enabled = currentAudio != null && !transferring,
+                        onClick = {
+                            val song = currentAudio ?: return@OutlinedButton
+                            transferring = true
+                            message = strings.get("connect_uploading")
+                            scope.launch {
+                                val ok = ConnectClient.uploadSongToDesktop(
+                                    context, hostInput.trim(), activePort, pinInput.trim(), song,
+                                )
+                                transferring = false
+                                message = strings.get(if (ok) "connect_transfer_done" else "connect_transfer_failed")
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Rounded.Upload, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(strings.get("connect_send_current_song"), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.5.sp)
+                    }
+                    OutlinedButton(
+                        enabled = !transferring,
+                        onClick = {
+                            scope.launch {
+                                pcTracks = ConnectClient.fetchTracks(hostInput.trim(), activePort, pinInput.trim())
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Rounded.Download, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(strings.get("connect_browse_pc_songs"), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.5.sp)
+                    }
+                }
+                if (pcTracks.isNotEmpty()) {
+                    pcTracks.take(12).forEach { track ->
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(track.title, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(track.artist, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                }
+                                IconButton(
+                                    enabled = !transferring,
+                                    onClick = {
+                                        transferring = true
+                                        message = strings.get("connect_downloading")
+                                        scope.launch {
+                                            val ok = ConnectClient.downloadTrackToMusic(
+                                                context, hostInput.trim(), activePort, pinInput.trim(), track,
+                                            )
+                                            transferring = false
+                                            if (ok) {
+                                                onLibraryRefresh()
+                                                message = strings.get("connect_transfer_done")
+                                            } else {
+                                                message = strings.get("connect_transfer_failed")
+                                            }
+                                        }
+                                    },
+                                ) {
+                                    Icon(Icons.Rounded.Download, contentDescription = null)
+                                }
+                            }
+                        }
                     }
                 }
                 message?.let { text ->

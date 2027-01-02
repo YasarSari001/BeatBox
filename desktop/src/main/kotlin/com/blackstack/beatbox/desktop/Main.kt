@@ -520,6 +520,11 @@ private fun BeatBoxDesktop(
     var albumFilter by remember { mutableStateOf<String?>(null) }
     var queue by remember { mutableStateOf<List<Track>>(emptyList()) }
     var crossfadeSeconds by remember { mutableStateOf(prefs.getFloat("crossfade_seconds", 0f)) }
+    var crossfadeCurve by remember {
+        mutableStateOf(
+            com.blackstack.beatbox.audio.CrossfadeCurve.fromName(prefs.get("crossfade_curve", null))
+        )
+    }
     var replayGain by remember { mutableStateOf(prefs.getBoolean("replay_gain", false)) }
     var outputDeviceId by remember {
         mutableStateOf(prefs.get("output_device", AudioDevices.DEFAULT_ID))
@@ -544,6 +549,31 @@ private fun BeatBoxDesktop(
     var customEqLow by remember { mutableStateOf(prefs.getFloat("eq_custom_low", 0f)) }
     var customEqMid by remember { mutableStateOf(prefs.getFloat("eq_custom_mid", 0f)) }
     var customEqHigh by remember { mutableStateOf(prefs.getFloat("eq_custom_high", 0f)) }
+    var tenBandEq by remember {
+        mutableStateOf(
+            prefs.get("eq_bands_10", "").split(',')
+                .mapNotNull { it.trim().toFloatOrNull() }
+                .takeIf { it.size == com.blackstack.beatbox.audio.EQ_BAND_FREQUENCIES_HZ.size }
+                ?: com.blackstack.beatbox.audio.EqualizerMath.upgradeLegacyThreeBandToTen(
+                    prefs.getFloat("eq_custom_low", 0f),
+                    prefs.getFloat("eq_custom_mid", 0f),
+                    prefs.getFloat("eq_custom_high", 0f),
+                ).toList()
+        )
+    }
+    var preampDb by remember { mutableStateOf(prefs.getFloat("eq_preamp_db", 0f)) }
+    var channelBalance by remember { mutableStateOf(prefs.getFloat("eq_balance", 0f)) }
+    var spatialConfig by remember {
+        mutableStateOf(
+            com.blackstack.beatbox.audio.SpatialAudioConfig(
+                reverb = com.blackstack.beatbox.audio.ReverbEnvironment.fromName(
+                    prefs.get("spatial_reverb_preset", null)
+                ),
+                monoAudio = prefs.getBoolean("mono_audio_enabled", false),
+                nightModeDrc = prefs.getBoolean("night_drc_enabled", false),
+            )
+        )
+    }
     var connectEnabled by remember { mutableStateOf(prefs.getBoolean("connect_enabled", false)) }
     var connectPin by remember { mutableStateOf(DesktopConnectServer.generatePin()) }
     var connectPort by remember { mutableStateOf(com.blackstack.beatbox.connect.ConnectProtocol.DEFAULT_HTTP_PORT) }
@@ -837,6 +867,7 @@ private fun BeatBoxDesktop(
     }
 
     val visibleNow by rememberUpdatedState(visible)
+    val tracksNow by rememberUpdatedState(tracks)
     val currentNow by rememberUpdatedState(current)
     val queueNow by rememberUpdatedState(queue)
     val shuffleNow by rememberUpdatedState(shuffle)
@@ -902,6 +933,48 @@ private fun BeatBoxDesktop(
                     }
                 }
                 ok
+            },
+            tracksProvider = {
+                tracksNow.filter { it.kind == MediaKind.AUDIO }.mapIndexed { idx, t ->
+                    com.blackstack.beatbox.connect.ConnectTrackItem(
+                        index = idx,
+                        title = t.title,
+                        artist = t.artist,
+                        album = t.album,
+                        fileName = t.file.name,
+                        sizeBytes = t.sizeBytes,
+                        durationSec = t.durationSeconds,
+                    )
+                }
+            },
+            trackFileResolver = { idx ->
+                tracksNow.filter { it.kind == MediaKind.AUDIO }.getOrNull(idx)?.file
+            },
+            uploadDirProvider = { folder },
+            onFileUploaded = { _ ->
+                javax.swing.SwingUtilities.invokeLater {
+                    folder?.let { loadFolder(it) }
+                }
+            },
+            handoffHandler = { payload ->
+                val audioList = tracksNow.filter { it.kind == MediaKind.AUDIO }
+                val match = audioList.firstOrNull {
+                    it.title.equals(payload.title, ignoreCase = true) &&
+                        (payload.artist.isBlank() || it.artist.equals(payload.artist, ignoreCase = true))
+                } ?: audioList.firstOrNull {
+                    it.title.contains(payload.title, ignoreCase = true) ||
+                        (payload.fileName.isNotBlank() && it.file.name.equals(payload.fileName, ignoreCase = true))
+                }
+                if (match != null) {
+                    javax.swing.SwingUtilities.invokeLater {
+                        playTrack(match, payload.positionMs / 1000.0)
+                        if (!payload.isPlaying) {
+                            engine.pause()
+                            isPlaying = false
+                        }
+                    }
+                    true
+                } else false
             },
         )
     }
@@ -1078,11 +1151,13 @@ private fun BeatBoxDesktop(
         }
     }
 
-    LaunchedEffect(crossfadeSeconds, replayGain, outputDeviceId, glassEnabled) {
+    LaunchedEffect(crossfadeSeconds, crossfadeCurve, replayGain, outputDeviceId, glassEnabled) {
         engine.crossfadeSeconds = crossfadeSeconds
+        engine.crossfadeCurve = crossfadeCurve
         engine.replayGainEnabled = replayGain
         engine.outputDeviceId = outputDeviceId
         prefs.putFloat("crossfade_seconds", crossfadeSeconds)
+        prefs.put("crossfade_curve", crossfadeCurve.name)
         prefs.putBoolean("replay_gain", replayGain)
         prefs.put("output_device", outputDeviceId)
         prefs.putBoolean("glass_enabled", glassEnabled)
@@ -1091,7 +1166,10 @@ private fun BeatBoxDesktop(
     LaunchedEffect(Unit) {
         engine.replayGainProvider = { file -> TagEditor.replayGainDb(file) }
         engine.setVolume(volume)
-        engine.setCustomEq(customEqLow.toDouble(), customEqMid.toDouble(), customEqHigh.toDouble())
+        engine.setTenBandEq(tenBandEq.toFloatArray())
+        engine.setPreampDb(preampDb)
+        engine.setChannelBalance(channelBalance)
+        engine.spatialConfig = spatialConfig
         engine.setEqPreset(eqPreset)
         folder?.let { loadFolder(it) }
     }
@@ -1249,6 +1327,12 @@ private fun BeatBoxDesktop(
                             onEdit = { editingTrack = it },
                             onQueue = { track ->
                                 if (track.kind == MediaKind.AUDIO && track !in queue) queue = queue + track
+                            },
+                            onStartMix = { mixTracks ->
+                                if (mixTracks.isNotEmpty()) {
+                                    queue = mixTracks
+                                    openMedia(mixTracks.first())
+                                }
                             },
                             onSearchFocusChange = { searchFocused = it },
                             onChooseFolder = { chooseFolder() },
@@ -1411,6 +1495,8 @@ private fun BeatBoxDesktop(
                             onShakeToShuffleChange = onShakeToShuffleChange,
                             crossfadeSeconds = crossfadeSeconds,
                             onCrossfadeChange = { crossfadeSeconds = it },
+                            crossfadeCurve = crossfadeCurve,
+                            onCrossfadeCurveChange = { crossfadeCurve = it },
                             replayGain = replayGain,
                             onReplayGainChange = { replayGain = it },
                             audioDevices = audioDevices,
@@ -1425,7 +1511,7 @@ private fun BeatBoxDesktop(
                             onEqPresetChange = {
                                 eqPreset = it
                                 prefs.put("eq_preset", it.name)
-                                engine.setCustomEq(customEqLow.toDouble(), customEqMid.toDouble(), customEqHigh.toDouble())
+                                engine.setTenBandEq(tenBandEq.toFloatArray())
                                 engine.setEqPreset(it)
                             },
                             customEqLow = customEqLow,
@@ -1438,10 +1524,42 @@ private fun BeatBoxDesktop(
                                 prefs.putFloat("eq_custom_low", low)
                                 prefs.putFloat("eq_custom_mid", mid)
                                 prefs.putFloat("eq_custom_high", high)
+                                val upgraded = com.blackstack.beatbox.audio.EqualizerMath.upgradeLegacyThreeBandToTen(low, mid, high)
+                                tenBandEq = upgraded.toList()
+                                prefs.put("eq_bands_10", upgraded.joinToString(","))
                                 eqPreset = EQPreset.CUSTOM
                                 prefs.put("eq_preset", EQPreset.CUSTOM.name)
-                                engine.setCustomEq(low.toDouble(), mid.toDouble(), high.toDouble())
+                                engine.setTenBandEq(upgraded)
                                 engine.setEqPreset(EQPreset.CUSTOM)
+                            },
+                            tenBandEq = tenBandEq,
+                            onTenBandEqChange = { updated ->
+                                tenBandEq = updated
+                                prefs.put("eq_bands_10", updated.joinToString(","))
+                                eqPreset = EQPreset.CUSTOM
+                                prefs.put("eq_preset", EQPreset.CUSTOM.name)
+                                engine.setTenBandEq(updated.toFloatArray())
+                                engine.setEqPreset(EQPreset.CUSTOM)
+                            },
+                            preampDb = preampDb,
+                            onPreampDbChange = { db ->
+                                preampDb = db
+                                prefs.putFloat("eq_preamp_db", db)
+                                engine.setPreampDb(db)
+                            },
+                            channelBalance = channelBalance,
+                            onChannelBalanceChange = { bal ->
+                                channelBalance = bal
+                                prefs.putFloat("eq_balance", bal)
+                                engine.setChannelBalance(bal)
+                            },
+                            spatialConfig = spatialConfig,
+                            onSpatialConfigChange = { cfg ->
+                                spatialConfig = cfg
+                                prefs.put("spatial_reverb_preset", cfg.reverb.name)
+                                prefs.putBoolean("mono_audio_enabled", cfg.monoAudio)
+                                prefs.putBoolean("night_drc_enabled", cfg.nightModeDrc)
+                                engine.spatialConfig = cfg
                             },
                             volume = volume,
                             onVolumeChange = {
@@ -2129,6 +2247,7 @@ private fun LibraryPage(
     onOpen: (Track) -> Unit,
     onEdit: (Track) -> Unit,
     onQueue: (Track) -> Unit,
+    onStartMix: (List<Track>) -> Unit = {},
     onSearchFocusChange: (Boolean) -> Unit,
     onChooseFolder: () -> Unit,
 ) {
@@ -2186,6 +2305,49 @@ private fun LibraryPage(
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+
+        val audioOnlyTracks = remember(tracks) { tracks.filter { it.kind == MediaKind.AUDIO } }
+        val aiDjMixes = remember(audioOnlyTracks) {
+            val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+            val inputs = audioOnlyTracks.map { t ->
+                com.blackstack.beatbox.audio.MoodMixInput(
+                    item = t,
+                    title = t.title,
+                    artist = t.artist,
+                    album = t.album,
+                    folderName = t.folderName,
+                    durationMs = (t.durationSeconds * 1000.0).toLong(),
+                )
+            }
+            com.blackstack.beatbox.audio.MoodMixEngine.buildMixes(inputs, hourOfDay = hour)
+        }
+        if (aiDjMixes.isNotEmpty() && (filter == null || filter == MediaKind.AUDIO)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = strings.get("ai_dj_mixes"),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                aiDjMixes.forEach { mix ->
+                    val labelKey = when (mix.type) {
+                        com.blackstack.beatbox.audio.MoodMixType.FOCUS -> "mood_focus"
+                        com.blackstack.beatbox.audio.MoodMixType.WORKOUT -> "mood_workout"
+                        com.blackstack.beatbox.audio.MoodMixType.NIGHT_CHILL -> "mood_night_chill"
+                        com.blackstack.beatbox.audio.MoodMixType.ENERGY_BOOST -> "mood_energy_boost"
+                    }
+                    FilterChip(
+                        label = "${strings.get(labelKey)} (${mix.tracks.size})",
+                        selected = mix.isRecommendedNow,
+                        onClick = { onStartMix(mix.tracks) },
+                    )
+                }
+            }
         }
 
         if (filter == MediaKind.IMAGE) {

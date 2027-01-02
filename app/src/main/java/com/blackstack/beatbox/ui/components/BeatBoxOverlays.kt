@@ -137,9 +137,13 @@ fun BeatBoxOverlays(
             )
         }
 
-        // EQ Menu Dialog - Modern Design
+        // EQ Menu Dialog - 10-Band Audio Studio + AutoEQ
         if (overlays.showEQ) {
             val savedGains = remember { player.loadCustomEQGains() }
+            val initialDsp = remember { player.loadDspConfig() }
+            val activeDevice = remember(strings) { player.getActiveOutputDevice(strings) }
+            val hasProfile = remember(activeDevice.key) { player.hasDeviceEqProfile(activeDevice.key) }
+            var autoEqEnabled by remember { mutableStateOf(player.isAutoEqEnabled()) }
             EQDialog(
                 strings = strings,
                 currentEQPreset = currentEQPreset,
@@ -147,6 +151,25 @@ fun BeatBoxOverlays(
                 customLowDb = savedGains.first,
                 customMidDb = savedGains.second,
                 customHighDb = savedGains.third,
+                dspConfig = initialDsp,
+                onDspConfigChange = { cfg ->
+                    player.applyDspConfig(cfg)
+                    onEQPresetChange(cfg.preset)
+                },
+                activeDevice = activeDevice,
+                deviceHasSavedProfile = hasProfile,
+                autoEqEnabled = autoEqEnabled,
+                onAutoEqToggle = { enabled ->
+                    autoEqEnabled = enabled
+                    player.setAutoEqEnabled(enabled)
+                },
+                onSaveForDevice = { cfg ->
+                    player.saveDeviceEqProfile(activeDevice.key, cfg)
+                },
+                spatialConfig = player.loadSpatialConfig(),
+                onSpatialConfigChange = { cfg ->
+                    player.applySpatialConfig(cfg)
+                },
                 onCustomGainsChange = { low, mid, high ->
                     player.setCustomEQGains(low, mid, high)
                     onEQPresetChange(EQPreset.CUSTOM)
@@ -329,11 +352,20 @@ fun BeatBoxOverlays(
             )
         }
 
-        // Delete Song Dialog
+        // Delete Song / Move to Trash Dialog
         if (overlays.showDelete && overlays.songToDelete != null) {
             DeleteSongDialog(
                 strings = strings,
                 song = overlays.songToDelete!!,
+                onMoveToTrash = {
+                    overlays.songToDelete?.let { song ->
+                        com.blackstack.beatbox.library.TrashManager.moveToTrash(ctx, song)
+                        player.libraryRefreshTick++
+                        Toast.makeText(ctx, strings.get("trash_moved"), Toast.LENGTH_SHORT).show()
+                    }
+                    overlays.showDelete = false
+                    overlays.songToDelete = null
+                },
                 onConfirm = {
                     overlays.songToDelete?.let(onDeleteSong)
                     overlays.showDelete = false

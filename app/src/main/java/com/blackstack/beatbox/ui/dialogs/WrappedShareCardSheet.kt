@@ -111,6 +111,18 @@ fun WrappedShareCardSheet(
         "${formatDuration(stats.totalSeconds, strings)} · ${stats.totalPlays} ${strings.get("stats_plays_word")}"
     }
     val lines = remember(stats, weekly, strings) {
+        val achievements = com.blackstack.beatbox.library.ListeningAchievements.evaluate(
+            totalSeconds = stats.totalSeconds,
+            totalPlays = stats.totalPlays,
+            distinctSongs = stats.distinctSongs,
+            currentStreak = stats.currentStreak,
+            longestStreak = stats.longestStreak,
+            weekPlays = stats.weekTotal,
+            monthPlays = stats.monthTotal,
+            artistPlayCounts = stats.artistPlayCounts,
+        )
+        val unlockedCount = achievements.badges.count { it.unlocked }
+        val topMastery = achievements.artistMasteries.firstOrNull()
         buildList {
             if (weekly) {
                 add("📅 ${stats.weekTotal} ${strings.get("stats_plays_word")}")
@@ -120,6 +132,10 @@ fun WrappedShareCardSheet(
                 topSong?.let { add("🏆 ${it.song.title} — ${it.song.artist}") }
                 add("🎵 ${stats.distinctSongs} ${strings.get("stats_distinct_word")}")
                 if (stats.currentStreak > 0) add("🔥 ${stats.currentStreak} ${strings.get("stats_streak_word")}")
+            }
+            if (unlockedCount > 0 || topMastery != null) {
+                val masteryLabel = topMastery?.artist ?: strings.get("app_name")
+                add("🎖️ ${strings.get("wrapped_story_badges").format(unlockedCount, masteryLabel)}")
             }
         }
     }

@@ -194,11 +194,12 @@ fun FolderDialog(
     )
 }
 
-/** Şarkı silme onayı. */
+/** Şarkı silme / çöp kutusuna taşıma onayı. */
 @Composable
 fun DeleteSongDialog(
     strings: Strings,
     song: AudioFile,
+    onMoveToTrash: (() -> Unit)? = null,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -209,7 +210,18 @@ fun DeleteSongDialog(
                 Text(strings.get("delete"), color = Color.Red)
             }
         },
-        dismissButton = { TextButton({ onDismiss() }, modifier = Modifier.buttonShadow()) { Text(strings.get("cancel")) } },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (onMoveToTrash != null) {
+                    TextButton({ onMoveToTrash() }) {
+                        Text(strings.get("trash_delete_forever"))
+                    }
+                }
+                TextButton({ onDismiss() }, modifier = Modifier.buttonShadow()) {
+                    Text(strings.get("cancel"))
+                }
+            }
+        },
         title = { Text(strings.get("delete_song")) },
         text = { Text("\"${song.title}\" ${strings.get("delete_confirm")}") }
     )
