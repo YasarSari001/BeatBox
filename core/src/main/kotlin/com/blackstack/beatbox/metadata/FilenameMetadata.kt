@@ -108,3 +108,42 @@ fun cleanDisplayTitle(raw: String): String {
 
     return title.ifBlank { raw.trim() }
 }
+
+/** İç içe dahil en içteki parantez/köşeli/süslü/tam-genişlik grupları. */
+private val anyBracketGroup = Regex("""[\(\[\{（【][^\(\[\{（【\)\]\}）】]*[\)\]\}）】]""")
+private val bracketCharsOnly = Regex("""[\(\[\{（【\)\]\}）】]""")
+
+/**
+ * Başlık ve sanatçı metinlerindeki tüm parantez gruplarını (`(...)`, `[...]`,
+ * `{...}`, `（...）`, `【...】`) ve içeriklerini kaldırır.
+ *
+ * Açı parantezleri (`<unknown>` gibi) korunur. Metnin tamamı parantez
+ * içindeyse (örn. `"(Intro)"`), boş bırakmak yerine yalnızca parantez
+ * işaretleri çıkarılır.
+ */
+fun stripParentheticals(raw: String): String {
+    if (raw.isBlank()) return raw
+
+    var text = raw
+    repeat(5) {
+        val next = anyBracketGroup.replace(text, " ")
+        if (next == text) return@repeat
+        text = next
+    }
+    repeat(2) { text = text.replace(noiseTail, "") }
+
+    text = text.replace(repeatedSpace, " ").trim()
+    while (text.isNotEmpty() && text.first() in " -\u2013\u2014|/_") {
+        text = text.drop(1).trim()
+    }
+    while (text.isNotEmpty() && text.last() in " -\u2013\u2014|/_") {
+        text = text.dropLast(1).trim()
+    }
+
+    if (text.isNotBlank()) return text
+
+    val unwrapped = bracketCharsOnly.replace(raw, " ")
+        .replace(repeatedSpace, " ")
+        .trim()
+    return unwrapped.ifBlank { raw.trim() }
+}

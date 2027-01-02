@@ -569,5 +569,53 @@ internal val featureTranslations: Map<String, Map<String, String>> = mapOf(
         "pt" to "Fechar busca", "ru" to "Закрыть поиск",
         "ja" to "検索を閉じる", "zh" to "关闭搜索",
         "ar" to "إغلاق البحث", "ko" to "검색 닫기"
+    ),
+    "card_template_glass" to mapOf(
+        "en" to "Glass", "tr" to "Cam",
+        "es" to "Cristal", "fr" to "Verre",
+        "de" to "Glas", "it" to "Vetro",
+        "pt" to "Vidro", "ru" to "Стекло",
+        "ja" to "ガラス", "zh" to "玻璃",
+        "ar" to "زجاج", "ko" to "유리"
+    ),
+    "card_template_neon" to mapOf(
+        "en" to "Neon", "tr" to "Neon",
+        "es" to "Neón", "fr" to "Néon",
+        "de" to "Neon", "it" to "Neon",
+        "pt" to "Neon", "ru" to "Неон",
+        "ja" to "ネオン", "zh" to "霓虹",
+        "ar" to "نيون", "ko" to "네온"
+    ),
+    "card_template_polaroid" to mapOf(
+        "en" to "Polaroid", "tr" to "Polaroid",
+        "es" to "Polaroid", "fr" to "Polaroid",
+        "de" to "Polaroid", "it" to "Polaroid",
+        "pt" to "Polaroid", "ru" to "Полароид",
+        "ja" to "ポラロイド", "zh" to "拍立得",
+        "ar" to "بولارويد", "ko" to "폴라로이드"
+    ),
+    "card_template_disc" to mapOf(
+        "en" to "Vinyl", "tr" to "Plak",
+        "es" to "Vinilo", "fr" to "Vinyle",
+        "de" to "Vinyl", "it" to "Vinile",
+        "pt" to "Vinil", "ru" to "Винил",
+        "ja" to "レコード", "zh" to "黑胶",
+        "ar" to "فينيل", "ko" to "바이닐"
+    ),
+    "card_template_magazine" to mapOf(
+        "en" to "Magazine", "tr" to "Dergi",
+        "es" to "Revista", "fr" to "Magazine",
+        "de" to "Magazin", "it" to "Rivista",
+        "pt" to "Revista", "ru" to "Журнал",
+        "ja" to "マガジン", "zh" to "杂志",
+        "ar" to "مجلة", "ko" to "매거진"
+    ),
+    "speed_dial" to mapOf(
+        "en" to "Speed dial", "tr" to "Hızlı arama",
+        "es" to "Acceso rápido", "fr" to "Accès rapide",
+        "de" to "Kurzwahl", "it" to "Selezione rapida",
+        "pt" to "Acesso rápido", "ru" to "Быстрый выбор",
+        "ja" to "スピードダイヤル", "zh" to "快速点播",
+        "ar" to "اختيار سريع", "ko" to "빠른 선곡"
     )
 )

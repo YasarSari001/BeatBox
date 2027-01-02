@@ -142,63 +142,31 @@ class LyricsProvider(
      */
     private suspend fun fetchFromApi(audio: AudioFile): SyncedLyrics? {
         return try {
-            android.util.Log.d("LyricsProvider", "Fetching lyrics from multiple providers...")
-            
-            // Kullanıcının ayarlarda açık bıraktığı sağlayıcılar kullanılır.
             val settings = LyricsPreferences.load(context)
-            val result = withTimeoutOrNull(30_000L) {
-                MultiProviderLyricsClient.fetchWithVariations(
+            val result = withTimeoutOrNull(25_000L) {
+                MultiProviderLyricsClient.fetchBestSyncedLyrics(
                     originalTrack = audio.title,
                     originalArtist = audio.artist,
-                    duration = audio.duration,
-                    enabledProviders = settings.enabledProviders
+                    durationMs = audio.duration,
+                    album = audio.albumName,
+                    prefs = settings,
+                    skipCache = false,
+                    preferredLang = strings.lang.code,
                 )
             }
-
             if (result == null) {
-                android.util.Log.w("LyricsProvider", "Lyrics search timed out or returned no result")
+                Log.w("LyricsProvider", "Lyrics search timed out or returned no result")
                 return null
             }
-            
-            val (lyricsText, source) = result
-            android.util.Log.d("LyricsProvider", "✓ Found lyrics from $source")
-            
-            if (!lyricsText.isNullOrBlank()) {
-                // Try to parse as synced LRC format first
-                val parseResult = LRCParser.parse(lyricsText)
-                parseResult.getOrNull()?.let { parsed ->
-                    android.util.Log.d("LyricsProvider", "✓ Parsed as synced lyrics from $source")
-                    return parsed.copy(
-                        metadata = parsed.metadata.copy(source = source)
-                    )
-                }
-                
-                // If not LRC format, split plain text into lines for clean display
-                Log.d("LyricsProvider", "Using as plain text lyrics (unsynced)")
-                val rawLines = lyricsText.lines().map { it.trim() }.filter { it.isNotBlank() }
-                val lines = if (rawLines.isNotEmpty()) {
-                    rawLines.mapIndexed { index, lineText ->
-                        SyncedLyricsLine(index * 3000L, lineText)
-                    }
-                } else {
-                    listOf(SyncedLyricsLine(0, lyricsText))
-                }
-
-                val lyrics = SyncedLyrics(
-                    lines = lines,
-                    metadata = LyricsMetadata(
-                        title = audio.title,
-                        artist = audio.artist,
-                        source = source
-                    )
-                )
-                return lyrics
-            }
-            
-            android.util.Log.d("LyricsProvider", "✗ No lyrics found from any provider")
-            null
+            result.copy(
+                metadata = result.metadata.copy(
+                    title = result.metadata.title ?: audio.title,
+                    artist = result.metadata.artist ?: audio.artist,
+                    album = result.metadata.album ?: audio.albumName,
+                ),
+            )
         } catch (e: Exception) {
-            android.util.Log.e("LyricsProvider", "Error fetching from API", e)
+            Log.e("LyricsProvider", "Error fetching from API", e)
             null
         }
     }
@@ -250,26 +218,32 @@ class LyricsProvider(
         }
     }
 
+    /** Tüm çevrimdışı şarkı sözü önbelleğini temizler. */
+    suspend fun clearAllCache() {
+        withContext(Dispatchers.IO) {
+            runCatching { lyricsCache.clearAll() }
+        }
+    }
+
     /**
-     * Caches lyrics in the local database
-     * 
-     * @param songId The unique identifier of the song
-     * @param lyrics The lyrics to cache
-     * @param source The source of the lyrics ("local" or "api")
+     * Caches lyrics in the local Room database using Metrolist's lossless MLX format
+     * so word end timestamps, duet agents, backing vocals, translations, and songwriters
+     * are preserved across restarts with zero schema migration.
      */
     suspend fun cacheLyrics(songId: Long, lyrics: SyncedLyrics, source: String) {
         try {
-            val lrcContent = LRCParser.format(lyrics)
+            val serialized = MetrolistMlxCodec.encode(
+                lyrics.copy(metadata = lyrics.metadata.copy(source = source))
+            )
             val cachedLyrics = CachedLyrics(
                 songId = songId,
-                lrcContent = lrcContent,
+                lrcContent = serialized,
                 source = source,
                 fetchedAt = System.currentTimeMillis()
             )
             lyricsCache.insertLyrics(cachedLyrics)
-        } catch (e: Exception) {
-            // Log error but don't fail the operation
-            // Caching is not critical to the lyrics retrieval flow
+        } catch (_: Exception) {
+            // Caching is best-effort and never blocks lyrics display.
         }
     }
 }

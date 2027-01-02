@@ -137,10 +137,6 @@ fun BeatBoxScaffold(
     listenTogetherCount: Int = 0,
     /** Ana sayfada (sekme 0) üst çubuk şeffaf/glass olsun; içerik altından kayar. */
     transparentTopBar: Boolean = false,
-    /** Compact üst çubuk görünürlüğü (parallax sonrası). */
-    showCompactTopBar: Boolean = false,
-    onCompactProfileClick: () -> Unit = {},
-    onCompactSettingsClick: () -> Unit = {},
     /** Mini oynatıcı kapağının kök penceredeki konumu (hero morph için). */
     onMiniArtBoundsChange: (Rect?) -> Unit = {},
     content: @Composable (PaddingValues) -> Unit
@@ -213,20 +209,14 @@ fun BeatBoxScaffold(
                             .statusBarsPadding()
                             .then(if (isLandscape) Modifier.displayCutoutPadding() else Modifier)
                     ) {
-                        // Tek yuva: kaydırılmadığında oval çubuk, kaydırıldığında
-                        // compact pill. Yükseklik sabit olduğu için içerik zıplamaz.
+                        // Sabit cam üst çubuk: kaydırma sırasında görselleştirici kapanmaz.
                         Box(
                             Modifier
                                 .fillMaxWidth()
                                 .height(if (isLandscape) 68.dp else 80.dp)
-                                .padding(horizontal = 16.dp, vertical = if (isLandscape) 4.dp else 8.dp)
+                                .padding(horizontal = 16.dp, vertical = if (isLandscape) 4.dp else 8.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            androidx.compose.animation.AnimatedVisibility(
-                                visible = !showCompactTopBar,
-                                enter = fadeIn(animationSpec = BeatBoxMotion.expressive()),
-                                exit = fadeOut(animationSpec = BeatBoxMotion.Snappy),
-                                modifier = Modifier.align(Alignment.Center)
-                            ) {
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -337,22 +327,6 @@ fun BeatBoxScaffold(
                                 }
                             }
                         }
-                    }
-                            androidx.compose.animation.AnimatedVisibility(
-                                visible = showCompactTopBar,
-                                enter = fadeIn(animationSpec = BeatBoxMotion.expressive()),
-                                exit = fadeOut(animationSpec = BeatBoxMotion.Snappy),
-                                modifier = Modifier.align(Alignment.Center)
-                            ) {
-                                CompactTopBar(
-                                    strings = strings,
-                                    userProfile = userProfile,
-                                    avatarIcons = avatarIcons,
-                                    onSearchClick = onSearchIconClick,
-                                    onProfileClick = onCompactProfileClick,
-                                    onSettingsClick = onCompactSettingsClick
-                                )
-                            }
                         }
 
                         // Live Listen Together Banner
@@ -699,7 +673,7 @@ private fun BeatBoxNavigationRail(
             .navigationBarsPadding()
             .displayCutoutPadding()
             .padding(start = 10.dp, top = 8.dp, bottom = 8.dp)
-            .width(96.dp)
+            .width(76.dp)
             .border(
                 width = 1.dp,
                 brush = Brush.verticalGradient(
@@ -708,15 +682,15 @@ private fun BeatBoxNavigationRail(
                         Color.White.copy(alpha = 0.12f),
                     ),
                 ),
-                shape = RoundedCornerShape(28.dp),
+                shape = RoundedCornerShape(22.dp),
             ),
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.80f),
         shadowElevation = 12.dp,
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(vertical = 12.dp, horizontal = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+            modifier = Modifier.fillMaxSize().padding(vertical = 10.dp, horizontal = 5.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             items.forEachIndexed { index, item ->
@@ -724,125 +698,26 @@ private fun BeatBoxNavigationRail(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(16.dp))
                         .background(if (selected) primary.copy(alpha = 0.22f) else Color.Transparent)
                         .clickable { onTabSelected(index) }
-                        .padding(vertical = 10.dp, horizontal = 4.dp),
+                        .padding(vertical = 7.dp, horizontal = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Icon(
                         imageVector = if (selected) item.selectedIcon else item.icon,
                         contentDescription = item.label,
                         tint = if (selected) primary else idle,
-                        modifier = Modifier.size(26.dp),
+                        modifier = Modifier.size(21.dp),
                     )
                     Text(
                         text = item.label,
-                        fontSize = 11.5.sp,
-                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        fontSize = 10.5.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         color = if (selected) primary else idle,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-    }
-}
-
-// Hero yukarı kaydığında görünen kompakt çubuk. Geniş çubukla aynı
-// genişlik, yükseklik ve cam görünümünü kullanır; geçişte çubuk yerinde
-// kalır, yalnızca içeriği değişir.
-@Composable
-private fun CompactTopBar(
-    strings: Strings,
-    userProfile: UserProfile,
-    avatarIcons: List<ImageVector>,
-    onSearchClick: () -> Unit,
-    onProfileClick: () -> Unit,
-    onSettingsClick: () -> Unit
-) {
-    val primary = MaterialTheme.colorScheme.primary
-    val onSurface = MaterialTheme.colorScheme.onSurface
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(64.dp)
-            .border(
-                width = 1.dp,
-                brush = Brush.linearGradient(
-                    listOf(
-                        primary.copy(alpha = 0.15f),
-                        onSurface.copy(alpha = 0.06f)
-                    )
-                ),
-                shape = RoundedCornerShape(32.dp)
-            ),
-        shape = RoundedCornerShape(32.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
-        shadowElevation = 4.dp,
-        tonalElevation = 1.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IconButton(
-                    onClick = onSearchClick,
-                    modifier = Modifier
-                        .size(44.dp)
-                        .background(primary.copy(0.15f), CircleShape)
-                ) {
-                    Icon(
-                        Icons.Rounded.Search,
-                        contentDescription = strings.get("search_hint"),
-                        tint = primary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                Text(
-                    text = strings.get("app_name"),
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.5.sp,
-                    color = onSurface,
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = onProfileClick,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .background(
-                            if (userProfile.isLoggedIn) primary.copy(0.25f) else primary.copy(0.15f),
-                            CircleShape
-                        )
-                ) {
-                    Icon(
-                        imageVector = avatarIcons.getOrElse(userProfile.avatarId) { Icons.Rounded.Person },
-                        contentDescription = strings.get("user_profile"),
-                        tint = if (userProfile.isLoggedIn) primary else Color.Gray,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-                IconButton(
-                    onClick = onSettingsClick,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .background(primary.copy(0.15f), CircleShape)
-                ) {
-                    Icon(
-                        Icons.Rounded.Settings,
-                        contentDescription = strings.get("settings"),
-                        tint = primary,
-                        modifier = Modifier.size(24.dp)
                     )
                 }
             }

@@ -10,6 +10,7 @@
  */
 package com.blackstack.beatbox.lyrics
 import android.util.Log
+import com.blackstack.beatbox.metadata.stripParentheticals
 import com.google.gson.annotations.SerializedName
 import kotlinx.coroutines.withTimeoutOrNull
 import retrofit2.http.GET
@@ -190,9 +191,9 @@ internal object LyricsProviderSupport {
             .map { normalizeMatchText(it) }
             .filter { it.isNotEmpty() && it !in GENERIC_ARTIST_TOKENS }
 
-    /** Başlıktaki `(feat. ...)`, `[Remix]` gibi ekleri temizler. */
+    /** Başlıktaki parantez/köşeli ekleri (`(feat. ...)`, `[Remix]`, vb.) temizler. */
     fun stripFeatAndDecorators(raw: String): String =
-        raw.replace(BRACKETED_FEAT, " ")
+        stripParentheticals(raw)
             .replace(TRAILING_FEAT, " ")
             .trim()
             .ifEmpty { raw }
@@ -214,7 +215,7 @@ internal object LyricsProviderSupport {
             .trim()
     }
 
-    /** lrc.red araması yapar ve en iyi eşleşmenin TTML/LRC içeriğini getirir. */
+    /** lrc.red araması yapar ve en iyi eşleşmenin TTML/LRC içeriğini döndürür. */
     suspend fun fetchLrcRedLyrics(
         api: LrcRedApi,
         trackName: String,
@@ -234,6 +235,75 @@ internal object LyricsProviderSupport {
         }
         val payload = fetchText(api, url) ?: return null
         return convertLyricsPayload(payload)
+    }
+
+    /** lrc.red yanıtını zengin [SyncedLyrics] olarak döndürür (düet, arka vokal, kelime bitiş zamanları). */
+    suspend fun fetchLrcRedSyncedLyrics(
+        api: LrcRedApi,
+        trackName: String,
+        artistName: String,
+        durationMs: Long,
+        preferredLang: String? = null,
+    ): SyncedLyrics? {
+        val query = "$trackName $artistName".trim()
+        if (query.isEmpty()) return null
+
+        val response = api.search(query)
+        val results = response.results.orEmpty().filter { !it.lyricsUrl.isNullOrBlank() }
+        if (results.isEmpty()) return null
+
+        val best = selectLrcRedResult(results, trackName, artistName, durationMs) ?: return null
+        val url = best.lyricsUrl.orEmpty().let {
+            if (it.startsWith("/")) "https://lrc.red$it" else it
+        }
+        val payload = fetchText(api, url)?.trim() ?: return null
+        return if (payload.startsWith("<")) {
+            TTMLParser.parseToSyncedLyrics(
+                ttmlContent = payload,
+                source = "lrc.red",
+                title = best.trackName ?: trackName,
+                artist = best.artistName ?: artistName,
+                preferredLang = preferredLang,
+            )
+        } else {
+            LRCParser.parse(payload).getOrNull()?.let {
+                it.copy(metadata = it.metadata.copy(source = "lrc.red"))
+            }
+        }
+    }
+
+    /** Unison yanıtını zengin [SyncedLyrics] olarak döndürür. */
+    suspend fun fetchUnisonSyncedLyrics(
+        api: UnisonApi,
+        trackName: String,
+        artistName: String,
+        durationMs: Long,
+        album: String? = null,
+        preferredLang: String? = null,
+    ): SyncedLyrics? {
+        if (trackName.isBlank()) return null
+        val response = api.getLyrics(
+            song = trackName,
+            artist = artistName.takeIf { it.isNotBlank() },
+            album = album?.takeIf { it.isNotBlank() },
+            durationSec = (durationMs / 1000L).takeIf { it > 0L }
+        )
+        if (response.success != true) return null
+        val lyrics = response.data?.lyrics?.takeIf { it.isNotBlank() } ?: return null
+        val isTtml = response.data.format.equals("ttml", ignoreCase = true) || lyrics.trimStart().startsWith("<")
+        return if (isTtml) {
+            TTMLParser.parseToSyncedLyrics(
+                ttmlContent = lyrics,
+                source = "Unison",
+                title = trackName,
+                artist = artistName,
+                preferredLang = preferredLang,
+            )
+        } else {
+            LRCParser.parse(lyrics).getOrNull()?.let {
+                it.copy(metadata = it.metadata.copy(source = "Unison"))
+            }
+        }
     }
 
     internal fun selectLrcRedResult(
@@ -269,6 +339,15 @@ internal object LyricsProviderSupport {
                 if (result.duration != null && result.duration > 0.0 && targetDurationSec > 0.0) {
                     score += (LRCRED_DURATION_TOLERANCE_SEC -
                         abs(result.duration - targetDurationSec)).coerceAtLeast(0.0)
+                }
+                when (result.timingType?.lowercase(Locale.ROOT)) {
+                    "word" -> score += 15.0
+                    "line" -> score += 8.0
+                }
+                val targetLower = trackName.lowercase(Locale.ROOT)
+                val candLower = result.trackName.orEmpty().lowercase(Locale.ROOT)
+                for (kw in MODIFIER_KEYWORDS) {
+                    if (kw in candLower && kw !in targetLower) score -= 30.0
                 }
                 result to score
             }
@@ -334,4 +413,7 @@ internal object LyricsProviderSupport {
         Regex("""[\(\[](?:feat\.?|ft\.?|featuring|with)\b[^\)\]]*[\)\]]""", RegexOption.IGNORE_CASE)
     private val TRAILING_FEAT =
         Regex("""\s+\b(?:feat\.?|ft\.?|featuring)\b.*$""", RegexOption.IGNORE_CASE)
+    private val MODIFIER_KEYWORDS = listOf(
+        "slowed", "reverb", "remix", "karaoke", "instrumental", "acoustic", "sped up", "live", "nightcore"
+    )
 }

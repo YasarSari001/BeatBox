@@ -62,6 +62,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -74,6 +75,7 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DirectionsCar
@@ -104,12 +106,14 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -163,7 +167,13 @@ import com.blackstack.beatbox.MainActivity
 import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.auth.findActivity
 import com.blackstack.beatbox.lyrics.LyricsDatabase
+import com.blackstack.beatbox.lyrics.LyricsAnimationStyle
 import com.blackstack.beatbox.lyrics.LyricsPreferences
+import com.blackstack.beatbox.lyrics.LyricsTextAlignment
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.FilterChip
 import com.blackstack.beatbox.lyrics.LyricsProvider
 import com.blackstack.beatbox.lyrics.LyricsState
 import com.blackstack.beatbox.lyrics.LyricsViewModel
@@ -476,8 +486,11 @@ fun FullScreenPlayer(
         context.getSharedPreferences(LyricsPreferences.PREFS_NAME, Context.MODE_PRIVATE)
     }
     var lyricsUserPrefs by remember { mutableStateOf(LyricsPreferences.load(lyricsPrefsStore)) }
-    val lyricsOffsetMs = remember(a.id, showFullscreenLyrics, inlineLyricsVisible, showLyricsOptionsSheet) {
-        LyricsPreferences.loadSyncOffset(lyricsPrefsStore, a.id)
+    val lyricsOffsetMs = remember(a.id, showFullscreenLyrics, inlineLyricsVisible, showLyricsOptionsSheet, lyricsUserPrefs.globalSyncOffsetMs) {
+        LyricsPreferences.loadSyncOffset(lyricsPrefsStore, a.id) + lyricsUserPrefs.globalSyncOffsetMs
+    }
+    LaunchedEffect(showFullscreenLyrics, showLyricsOptionsSheet) {
+        lyricsUserPrefs = LyricsPreferences.load(lyricsPrefsStore)
     }
 
     LaunchedEffect(isPlaying, performanceMode, a.id) {
@@ -704,6 +717,22 @@ fun FullScreenPlayer(
                                     clickToSeek = lyricsUserPrefs.clickToSeek,
                                     scrollSpeed = lyricsUserPrefs.scrollSpeed,
                                     synced = hasTimedLyrics,
+                                    isPlaying = isPlaying,
+                                    playbackSpeed = currentSpeed,
+                                    animationStyle = lyricsUserPrefs.animationStyle,
+                                    textAlignment = lyricsUserPrefs.textAlignment,
+                                    respectAgentPositioning = lyricsUserPrefs.respectAgentPositioning,
+                                    alwaysShowBackgroundLines = lyricsUserPrefs.alwaysShowBackgroundLines,
+                                    neutralColor = lyricsUserPrefs.neutralColor,
+                                    autoScrollDefault = lyricsUserPrefs.autoScrollEnabled,
+                                    romanizeAsMain = lyricsUserPrefs.romanizeAsMain,
+                                    providerName = shiftedLyrics?.metadata?.source,
+                                    songwriters = shiftedLyrics?.metadata?.songwriters.orEmpty(),
+                                    agents = shiftedLyrics?.metadata?.agents.orEmpty(),
+                                    onTextSizeChange = { updated ->
+                                        LyricsPreferences.saveTextSize(lyricsPrefsStore, updated)
+                                        lyricsUserPrefs = lyricsUserPrefs.copy(textSizeSp = updated)
+                                    },
                                 )
                             }
                         }
@@ -1195,100 +1224,201 @@ fun FullScreenPlayer(
             ModalBottomSheet(
                 onDismissRequest = { showLyricsOptionsSheet = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                containerColor = Color(0xFF141622),
-                dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.30f)) },
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                dragHandle = {
+                    BottomSheetDefaults.DragHandle(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.42f),
+                    )
+                },
             ) {
+                val scheme = MaterialTheme.colorScheme
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
                         .padding(bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
                         text = strings.get("lyrics_options"),
-                        color = Color.White,
+                        color = scheme.onSurface,
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
-                        modifier = Modifier.padding(bottom = 12.dp),
+                        modifier = Modifier.padding(horizontal = 4.dp),
                     )
-                    ToolActionRow(
-                        icon = Icons.Rounded.Fullscreen,
-                        title = strings.get("lyrics_fullscreen"),
-                        onClick = {
-                            showLyricsOptionsSheet = false
-                            lyricsStartFullscreen = false
-                            showFullscreenLyrics = true
-                        },
-                    )
-                    ToolActionRow(
-                        icon = Icons.Rounded.Refresh,
-                        title = strings.get("lyrics_reload"),
-                        onClick = {
-                            lyricsViewModel.retry(a)
-                            showLyricsOptionsSheet = false
-                        },
-                    )
-                    ToolActionRow(
-                        icon = Icons.Rounded.Image,
-                        title = strings.get("share_card_title"),
-                        onClick = {
-                            showLyricsOptionsSheet = false
-                            showShareCard = true
-                        },
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = scheme.surfaceContainer,
+                        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.35f)),
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Translate,
-                            contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.82f),
-                            modifier = Modifier.size(22.dp),
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Text(
-                            text = strings.get("lyrics_show_translation"),
-                            color = Color.White,
-                            fontSize = 15.sp,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Switch(
-                            checked = lyricsUserPrefs.showTranslation,
-                            onCheckedChange = { enabled ->
-                                lyricsUserPrefs = lyricsUserPrefs.copy(showTranslation = enabled)
-                                LyricsPreferences.saveShowTranslation(lyricsPrefsStore, enabled)
-                            },
-                        )
+                        Column {
+                            ToolActionRow(
+                                icon = Icons.Rounded.Fullscreen,
+                                title = strings.get("lyrics_fullscreen"),
+                                iconTint = com.blackstack.beatbox.ui.settings.SettingsAccents.violet(),
+                                onClick = {
+                                    showLyricsOptionsSheet = false
+                                    lyricsStartFullscreen = false
+                                    showFullscreenLyrics = true
+                                },
+                            )
+                            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(start = 60.dp))
+                            ToolActionRow(
+                                icon = Icons.Rounded.Refresh,
+                                title = strings.get("lyrics_reload"),
+                                iconTint = com.blackstack.beatbox.ui.settings.SettingsAccents.cyan(),
+                                onClick = {
+                                    lyricsViewModel.refresh(a)
+                                    showLyricsOptionsSheet = false
+                                },
+                            )
+                            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(start = 60.dp))
+                            ToolActionRow(
+                                icon = Icons.Rounded.Image,
+                                title = strings.get("share_card_title"),
+                                iconTint = com.blackstack.beatbox.ui.settings.SettingsAccents.magenta(),
+                                onClick = {
+                                    showLyricsOptionsSheet = false
+                                    showShareCard = true
+                                },
+                            )
+                        }
                     }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = scheme.surfaceContainer,
+                        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.35f)),
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Subtitles,
-                            contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.82f),
-                            modifier = Modifier.size(22.dp),
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Text(
-                            text = strings.get("lyrics_show_romanization"),
-                            color = Color.White,
-                            fontSize = 15.sp,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Switch(
-                            checked = lyricsUserPrefs.showRomanization,
-                            onCheckedChange = { enabled ->
-                                lyricsUserPrefs = lyricsUserPrefs.copy(showRomanization = enabled)
-                                LyricsPreferences.saveShowRomanization(lyricsPrefsStore, enabled)
-                            },
-                        )
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = strings.get("lyrics_anim_style"),
+                                color = scheme.onSurfaceVariant,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                LyricsAnimationStyle.entries.forEach { style ->
+                                    val label = when (style) {
+                                        LyricsAnimationStyle.APPLE -> strings.get("lyrics_anim_apple")
+                                        LyricsAnimationStyle.BRACCATO -> strings.get("lyrics_anim_braccato")
+                                        LyricsAnimationStyle.EXPRESSIVE -> strings.get("lyrics_anim_expressive")
+                                        LyricsAnimationStyle.SIMPLE -> strings.get("lyrics_anim_simple")
+                                        LyricsAnimationStyle.NONE -> strings.get("lyrics_anim_none")
+                                    }
+                                    FilterChip(
+                                        selected = lyricsUserPrefs.animationStyle == style,
+                                        onClick = {
+                                            LyricsPreferences.saveAnimationStyle(lyricsPrefsStore, style)
+                                            lyricsUserPrefs = lyricsUserPrefs.copy(animationStyle = style)
+                                        },
+                                        label = { Text(label, fontSize = 12.sp) },
+                                    )
+                                }
+                            }
+                            Text(
+                                text = strings.get("lyrics_alignment"),
+                                color = scheme.onSurfaceVariant,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                LyricsTextAlignment.entries.forEach { align ->
+                                    val label = when (align) {
+                                        LyricsTextAlignment.LEFT -> strings.get("lyrics_align_left")
+                                        LyricsTextAlignment.CENTER -> strings.get("lyrics_align_center")
+                                        LyricsTextAlignment.RIGHT -> strings.get("lyrics_align_right")
+                                    }
+                                    FilterChip(
+                                        selected = lyricsUserPrefs.textAlignment == align,
+                                        onClick = {
+                                            LyricsPreferences.saveTextAlignment(lyricsPrefsStore, align)
+                                            lyricsUserPrefs = lyricsUserPrefs.copy(textAlignment = align)
+                                        },
+                                        label = { Text(label, fontSize = 12.sp) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = scheme.surfaceContainer,
+                        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.35f)),
+                    ) {
+                        Column {
+                            val transTint = com.blackstack.beatbox.ui.settings.SettingsAccents.emerald()
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(11.dp))
+                                        .background(transTint.copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(Icons.Rounded.Translate, null, tint = transTint, modifier = Modifier.size(20.dp))
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = strings.get("lyrics_show_translation"),
+                                    color = scheme.onSurface,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Switch(
+                                    checked = lyricsUserPrefs.showTranslation,
+                                    onCheckedChange = { enabled ->
+                                        lyricsUserPrefs = lyricsUserPrefs.copy(showTranslation = enabled)
+                                        LyricsPreferences.saveShowTranslation(lyricsPrefsStore, enabled)
+                                    },
+                                )
+                            }
+                            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(start = 60.dp))
+                            val romanTint = com.blackstack.beatbox.ui.settings.SettingsAccents.amber()
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(11.dp))
+                                        .background(romanTint.copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(Icons.Rounded.Subtitles, null, tint = romanTint, modifier = Modifier.size(20.dp))
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = strings.get("lyrics_show_romanization"),
+                                    color = scheme.onSurface,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Switch(
+                                    checked = lyricsUserPrefs.showRomanization,
+                                    onCheckedChange = { enabled ->
+                                        lyricsUserPrefs = lyricsUserPrefs.copy(showRomanization = enabled)
+                                        LyricsPreferences.saveShowRomanization(lyricsPrefsStore, enabled)
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -1319,6 +1449,7 @@ fun FullScreenPlayer(
         if (showToolsSheet) {
             val styleSummary = "${playerTypeLabel(strings, styleConfig.playerType)} · ${playerBackgroundLabel(strings, styleConfig.backgroundStyle)}"
             PlayerToolsSheet(
+                audio = a,
                 player = player,
                 strings = strings,
                 visualizerState = visualizerState,
@@ -1429,9 +1560,15 @@ fun FullScreenPlayer(
             ModalBottomSheet(
                 onDismissRequest = { showQueueSheet = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                containerColor = Color(0xFF141622),
-                dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.30f)) },
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                dragHandle = {
+                    BottomSheetDefaults.DragHandle(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.42f),
+                    )
+                },
             ) {
+                val scheme = MaterialTheme.colorScheme
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1442,7 +1579,7 @@ fun FullScreenPlayer(
                         text = "${strings.get("play_order")} (${displayQueue.size})",
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
-                        color = Color.White,
+                        color = scheme.onSurface,
                         modifier = Modifier.padding(bottom = 12.dp),
                     )
                     LazyColumn(
@@ -1474,8 +1611,8 @@ fun FullScreenPlayer(
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(
                                         when {
-                                            dragging -> Color.White.copy(alpha = 0.14f)
-                                            isCurrent -> Color.White.copy(alpha = 0.08f)
+                                            dragging -> MaterialTheme.colorScheme.surfaceContainerHighest
+                                            isCurrent -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.38f)
                                             else -> Color.Transparent
                                         },
                                     )
@@ -1547,7 +1684,7 @@ fun FullScreenPlayer(
                                         Icon(
                                             imageVector = Icons.Rounded.DragHandle,
                                             contentDescription = strings.get("queue_drag_handle"),
-                                            tint = Color.White.copy(alpha = 0.55f),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                             modifier = Modifier.size(20.dp),
                                         )
                                     }
@@ -1555,7 +1692,7 @@ fun FullScreenPlayer(
                                 Column(Modifier.weight(1f)) {
                                     Text(
                                         text = song.title,
-                                        color = if (isCurrent) MaterialTheme.colorScheme.primary else Color.White,
+                                        color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
@@ -1563,7 +1700,7 @@ fun FullScreenPlayer(
                                     )
                                     Text(
                                         text = song.artist,
-                                        color = Color.White.copy(alpha = 0.55f),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         fontSize = 12.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -1577,7 +1714,7 @@ fun FullScreenPlayer(
                                         Icon(
                                             imageVector = Icons.Rounded.Close,
                                             contentDescription = strings.get("queue_remove"),
-                                            tint = Color.White.copy(alpha = 0.7f),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(18.dp),
                                         )
                                     }
@@ -1785,6 +1922,7 @@ private fun InlineLyricsEmpty(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlayerToolsSheet(
+    audio: AudioFile,
     player: MainActivity,
     strings: Strings,
     visualizerState: VisualizerState,
@@ -1818,26 +1956,84 @@ private fun PlayerToolsSheet(
     onAbLoopAction: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val violet = com.blackstack.beatbox.ui.settings.SettingsAccents.violet()
+    val cyan = com.blackstack.beatbox.ui.settings.SettingsAccents.cyan()
+    val emerald = com.blackstack.beatbox.ui.settings.SettingsAccents.emerald()
+    val amber = com.blackstack.beatbox.ui.settings.SettingsAccents.amber()
+    val magenta = com.blackstack.beatbox.ui.settings.SettingsAccents.magenta()
+    val cobalt = com.blackstack.beatbox.ui.settings.SettingsAccents.cobalt()
+    val coral = com.blackstack.beatbox.ui.settings.SettingsAccents.coral()
+    val teal = com.blackstack.beatbox.ui.settings.SettingsAccents.teal()
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Color(0xFF141622),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.30f)) },
+        containerColor = scheme.surfaceContainerLow,
+        contentColor = scheme.onSurface,
+        dragHandle = {
+            BottomSheetDefaults.DragHandle(color = scheme.onSurfaceVariant.copy(alpha = 0.42f))
+        },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
-                .padding(bottom = 16.dp),
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = strings.get("tools_title"),
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
-                color = Color.White,
-                modifier = Modifier.padding(bottom = 12.dp),
-            )
+            // Modern Song Header Card
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = scheme.surfaceContainer,
+                border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AlbumArtImage(
+                        a = audio,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(12.dp)),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = audio.title,
+                            color = scheme.onSurface,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = audio.artist.takeIf { it.isNotBlank() && it != "<unknown>" }
+                                ?: strings.get("unknown_artist"),
+                            color = scheme.onSurfaceVariant,
+                            fontSize = 12.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = scheme.primary.copy(alpha = 0.14f),
+                    ) {
+                        Text(
+                            text = strings.get("tools_title"),
+                            color = scheme.primary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
+                    }
+                }
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1876,8 +2072,6 @@ private fun PlayerToolsSheet(
                 )
             }
 
-            Spacer(Modifier.height(12.dp))
-
             PlayerVolumePanel(
                 volume = currentVolume,
                 maxVolume = maxVolume,
@@ -1885,133 +2079,185 @@ private fun PlayerToolsSheet(
                 onVolumeChange = onVolumeChange,
             )
 
-            Spacer(Modifier.height(8.dp))
+            // Group 1: Appearance & Canvas Clips
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = scheme.surfaceContainer,
+                border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.35f)),
+            ) {
+                Column {
+                    ToolActionRow(
+                        icon = Icons.Rounded.Tune,
+                        title = strings.get("appearance_player_style"),
+                        iconTint = violet,
+                        trailing = playerStyleSummary,
+                        onClick = {
+                            onDismiss()
+                            onOpenPlayerStyle()
+                        },
+                    )
+                    HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(start = 60.dp))
+                    ToolActionRow(
+                        icon = Icons.Rounded.Movie,
+                        title = strings.get("canvas_pick_clip"),
+                        iconTint = magenta,
+                        trailing = if (hasLocalCanvas) strings.get("canvas_custom_active") else canvasSourceLabel,
+                        onClick = {
+                            onDismiss()
+                            onPickCanvasClip()
+                        },
+                    )
+                    if (canSearchCanvasOnline) {
+                        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(start = 60.dp))
+                        ToolActionRow(
+                            icon = Icons.Rounded.AutoAwesome,
+                            title = strings.get("canvas_search_online"),
+                            iconTint = cyan,
+                            trailing = canvasSourceLabel,
+                            onClick = {
+                                onDismiss()
+                                onSearchCanvasOnline()
+                            },
+                        )
+                    }
+                    if (hasLocalCanvas) {
+                        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(start = 60.dp))
+                        ToolActionRow(
+                            icon = Icons.Rounded.DeleteOutline,
+                            title = strings.get("canvas_remove_clip"),
+                            iconTint = coral,
+                            onClick = {
+                                onDismiss()
+                                onRemoveCanvasClip()
+                            },
+                        )
+                    } else if (hasAnyCanvas || isCanvasHidden) {
+                        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(start = 60.dp))
+                        ToolActionRow(
+                            icon = if (isCanvasHidden) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                            title = strings.get(if (isCanvasHidden) "canvas_show_for_song" else "canvas_hide_for_song"),
+                            iconTint = cobalt,
+                            onClick = {
+                                onDismiss()
+                                onToggleCanvasHidden()
+                            },
+                        )
+                    }
+                }
+            }
 
-            ToolActionRow(
-                icon = Icons.Rounded.Tune,
-                title = strings.get("appearance_player_style"),
-                trailing = playerStyleSummary,
-                onClick = {
-                    onDismiss()
-                    onOpenPlayerStyle()
-                },
-            )
-            ToolActionRow(
-                icon = Icons.Rounded.Movie,
-                title = strings.get("canvas_pick_clip"),
-                trailing = if (hasLocalCanvas) strings.get("canvas_custom_active") else canvasSourceLabel,
-                onClick = {
-                    onDismiss()
-                    onPickCanvasClip()
-                },
-            )
-            if (canSearchCanvasOnline) {
-                ToolActionRow(
-                    icon = Icons.Rounded.AutoAwesome,
-                    title = strings.get("canvas_search_online"),
-                    trailing = canvasSourceLabel,
-                    onClick = {
-                        onDismiss()
-                        onSearchCanvasOnline()
-                    },
-                )
+            // Group 2: Share & Cards & Song Actions
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = scheme.surfaceContainer,
+                border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.35f)),
+            ) {
+                Column {
+                    ToolActionRow(
+                        icon = Icons.Rounded.Album,
+                        title = strings.get("share_song_card_title"),
+                        iconTint = magenta,
+                        onClick = {
+                            onDismiss()
+                            onSongCard()
+                        },
+                    )
+                    HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(start = 60.dp))
+                    ToolActionRow(
+                        icon = Icons.Rounded.Image,
+                        title = strings.get("share_card_title"),
+                        iconTint = violet,
+                        onClick = {
+                            onDismiss()
+                            onShareCard()
+                        },
+                    )
+                    HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(start = 60.dp))
+                    ToolActionRow(
+                        icon = Icons.Rounded.Share,
+                        title = strings.get("share"),
+                        iconTint = emerald,
+                        onClick = {
+                            onDismiss()
+                            onShare()
+                        },
+                    )
+                    HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(start = 60.dp))
+                    ToolActionRow(
+                        icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                        title = strings.get("add_to_playlist"),
+                        iconTint = cobalt,
+                        onClick = {
+                            onDismiss()
+                            onAdd()
+                        },
+                    )
+                    HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(start = 60.dp))
+                    ToolActionRow(
+                        icon = Icons.Rounded.Info,
+                        title = strings.get("song_info"),
+                        iconTint = teal,
+                        onClick = {
+                            onDismiss()
+                            onSongInfo()
+                        },
+                    )
+                }
             }
-            if (hasLocalCanvas) {
-                ToolActionRow(
-                    icon = Icons.Rounded.DeleteOutline,
-                    title = strings.get("canvas_remove_clip"),
-                    onClick = {
-                        onDismiss()
-                        onRemoveCanvasClip()
-                    },
-                )
-            } else if (hasAnyCanvas || isCanvasHidden) {
-                ToolActionRow(
-                    icon = if (isCanvasHidden) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
-                    title = strings.get(if (isCanvasHidden) "canvas_show_for_song" else "canvas_hide_for_song"),
-                    onClick = {
-                        onDismiss()
-                        onToggleCanvasHidden()
-                    },
-                )
-            }
-            ToolActionRow(
-                icon = Icons.Rounded.Speed,
-                title = strings.get("speed"),
-                trailing = "${currentSpeed}x",
-                onClick = {
-                    onDismiss()
-                    onSpeed()
-                },
-            )
-            ToolActionRow(
-                icon = Icons.Rounded.Image,
-                title = strings.get("share_card_title"),
-                onClick = {
-                    onDismiss()
-                    onShareCard()
-                },
-            )
-            ToolActionRow(
-                icon = Icons.Rounded.Album,
-                title = strings.get("share_song_card_title"),
-                onClick = {
-                    onDismiss()
-                    onSongCard()
-                },
-            )
-            ToolActionRow(
-                icon = Icons.Rounded.Share,
-                title = strings.get("share"),
-                onClick = {
-                    onDismiss()
-                    onShare()
-                },
-            )
-            ToolActionRow(
-                icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
-                title = strings.get("add_to_playlist"),
-                onClick = {
-                    onDismiss()
-                    onAdd()
-                },
-            )
-            ToolActionRow(
-                icon = Icons.Rounded.Info,
-                title = strings.get("song_info"),
-                onClick = {
-                    onDismiss()
-                    onSongInfo()
-                },
-            )
-            ToolActionRow(
-                icon = Icons.Rounded.Repeat,
-                title = abLoopLabel,
-                trailing = abLoopDetail ?: strings.get("ab_loop"),
-                onClick = {
-                    onAbLoopAction()
-                    onDismiss()
-                },
-            )
-            ToolActionRow(
-                icon = Icons.Rounded.DirectionsCar,
-                title = strings.get("car_mode"),
-                onClick = {
-                    onDismiss()
-                    onCarMode()
-                },
-            )
-            if (onOpenListenTogether != null) {
-                val ltActive = ListenTogetherManager.uiState.collectAsState().value.isActive
-                ToolActionRow(
-                    icon = Icons.Rounded.Podcasts,
-                    title = strings.get("listen_together_title"),
-                    trailing = if (ltActive) strings.get("listen_together_live") else null,
-                    onClick = {
-                        onDismiss()
-                        onOpenListenTogether()
-                    },
-                )
+
+            // Group 3: Playback Controls & Modes
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = scheme.surfaceContainer,
+                border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.35f)),
+            ) {
+                Column {
+                    ToolActionRow(
+                        icon = Icons.Rounded.Speed,
+                        title = strings.get("speed"),
+                        iconTint = amber,
+                        trailing = "${currentSpeed}x",
+                        onClick = {
+                            onDismiss()
+                            onSpeed()
+                        },
+                    )
+                    HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(start = 60.dp))
+                    ToolActionRow(
+                        icon = Icons.Rounded.Repeat,
+                        title = abLoopLabel,
+                        iconTint = cyan,
+                        trailing = abLoopDetail ?: strings.get("ab_loop"),
+                        onClick = {
+                            onAbLoopAction()
+                            onDismiss()
+                        },
+                    )
+                    HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(start = 60.dp))
+                    ToolActionRow(
+                        icon = Icons.Rounded.DirectionsCar,
+                        title = strings.get("car_mode"),
+                        iconTint = coral,
+                        onClick = {
+                            onDismiss()
+                            onCarMode()
+                        },
+                    )
+                    if (onOpenListenTogether != null) {
+                        val ltActive = ListenTogetherManager.uiState.collectAsState().value.isActive
+                        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(start = 60.dp))
+                        ToolActionRow(
+                            icon = Icons.Rounded.Podcasts,
+                            title = strings.get("listen_together_title"),
+                            iconTint = emerald,
+                            trailing = if (ltActive) strings.get("listen_together_live") else null,
+                            onClick = {
+                                onDismiss()
+                                onOpenListenTogether()
+                            },
+                        )
+                    }
+                }
             }
         }
     }
@@ -2023,6 +2269,7 @@ private fun ToolCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(20.dp)
     val interaction = remember { MutableInteractionSource() }
     val tapHaptic = rememberNavigationHaptic()
@@ -2030,8 +2277,8 @@ private fun ToolCard(
         modifier = modifier
             .then(if (onClick != null) Modifier.pressSpring(interaction, 0.97f) else Modifier)
             .clip(shape)
-            .background(Color.White.copy(alpha = 0.07f))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
+            .background(scheme.surfaceContainerHigh)
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.45f), shape)
             .then(
                 if (onClick != null) {
                     Modifier.clickable(interactionSource = interaction, indication = null) {
@@ -2056,17 +2303,27 @@ private fun EqToolCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val primary = MaterialTheme.colorScheme.primary
+    val scheme = MaterialTheme.colorScheme
+    val primary = scheme.primary
+    val eqTint = com.blackstack.beatbox.ui.settings.SettingsAccents.violet()
     ToolCard(
         modifier = modifier,
         onClick = if (enabled) onClick else null,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Equalizer, contentDescription = null, tint = primary, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(eqTint.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.Equalizer, contentDescription = null, tint = eqTint, modifier = Modifier.size(16.dp))
+            }
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = strings.get("equalizer"),
-                color = Color.White,
+                color = scheme.onSurface,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -2075,7 +2332,7 @@ private fun EqToolCard(
         }
         Spacer(Modifier.height(8.dp))
         val waveform = visualizerState.waveform
-        val secondary = MaterialTheme.colorScheme.secondary
+        val secondary = scheme.secondary
         Canvas(modifier = Modifier.fillMaxWidth().height(34.dp)) {
             val barCount = 16
             val gap = 2.dp.toPx()
@@ -2104,7 +2361,7 @@ private fun EqToolCard(
         Spacer(Modifier.height(6.dp))
         Text(
             text = presetLabel,
-            color = Color.White.copy(alpha = 0.62f),
+            color = scheme.onSurfaceVariant,
             fontSize = 11.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -2126,14 +2383,24 @@ private fun SleepToolCard(
     onCustom: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val primary = MaterialTheme.colorScheme.primary
+    val scheme = MaterialTheme.colorScheme
+    val primary = scheme.primary
+    val sleepTint = com.blackstack.beatbox.ui.settings.SettingsAccents.amber()
     ToolCard(modifier = modifier, onClick = onCustom) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Nightlight, contentDescription = null, tint = primary, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(sleepTint.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.Nightlight, contentDescription = null, tint = sleepTint, modifier = Modifier.size(16.dp))
+            }
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = strings.get("sleep_timer"),
-                color = Color.White,
+                color = scheme.onSurface,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -2145,14 +2412,14 @@ private fun SleepToolCard(
             val remaining = minutes * 60 + seconds
             val total = totalSeconds.coerceAtLeast(remaining).coerceAtLeast(1)
             val fraction = (remaining.toFloat() / total).coerceIn(0f, 1f)
-            val secondary = MaterialTheme.colorScheme.secondary
+            val secondary = scheme.secondary
             Box(modifier = Modifier.align(Alignment.CenterHorizontally).size(88.dp), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize()) {
                     val stroke = 5.dp.toPx()
                     val inset = stroke / 2f
                     val arcSize = Size(size.width - stroke, size.height - stroke)
                     drawArc(
-                        color = Color.White.copy(alpha = 0.12f),
+                        color = scheme.onSurface.copy(alpha = 0.12f),
                         startAngle = -90f,
                         sweepAngle = 360f,
                         useCenter = false,
@@ -2173,13 +2440,13 @@ private fun SleepToolCard(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = String.format(Locale.ROOT, "%02d:%02d", minutes, seconds),
-                        color = Color.White,
+                        color = scheme.onSurface,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
                         text = strings.get("sleep_timer"),
-                        color = Color.White.copy(alpha = 0.55f),
+                        color = scheme.onSurfaceVariant,
                         fontSize = 9.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -2189,7 +2456,7 @@ private fun SleepToolCard(
             Spacer(Modifier.height(6.dp))
             Text(
                 text = strings.get("tools_sleep_stop"),
-                color = Color.White.copy(alpha = 0.78f),
+                color = scheme.onSurface,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -2197,7 +2464,7 @@ private fun SleepToolCard(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White.copy(alpha = 0.10f))
+                    .background(scheme.surfaceContainerHighest)
                     .clickable(onClick = onStop)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             )
@@ -2213,7 +2480,7 @@ private fun SleepToolCard(
             Spacer(Modifier.height(8.dp))
             Text(
                 text = strings.get("tools_sleep_stop"),
-                color = Color.White.copy(alpha = 0.78f),
+                color = scheme.onSurface,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -2221,7 +2488,7 @@ private fun SleepToolCard(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White.copy(alpha = 0.10f))
+                    .background(scheme.surfaceContainerHighest)
                     .clickable(onClick = onStop)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             )
@@ -2230,12 +2497,12 @@ private fun SleepToolCard(
                 listOf(15, 30, 60).forEach { m ->
                     Text(
                         text = "$m",
-                        color = Color.White,
+                        color = scheme.onSurface,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(primary.copy(alpha = 0.18f))
+                            .background(sleepTint.copy(alpha = 0.18f))
                             .clickable { onStart(m) }
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                     )
@@ -2244,21 +2511,21 @@ private fun SleepToolCard(
             Spacer(Modifier.height(6.dp))
             Text(
                 text = strings.get("sleep_after_song_short"),
-                color = primary,
+                color = sleepTint,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
-                    .background(primary.copy(alpha = 0.14f))
+                    .background(sleepTint.copy(alpha = 0.14f))
                     .clickable(onClick = onStartAfterSong)
                     .padding(horizontal = 8.dp, vertical = 4.dp),
             )
             Spacer(Modifier.height(6.dp))
             Text(
                 text = strings.get("tools_sleep_custom"),
-                color = Color.White.copy(alpha = 0.62f),
+                color = scheme.onSurfaceVariant,
                 fontSize = 11.sp,
             )
         }
@@ -2270,41 +2537,63 @@ private fun ToolActionRow(
     icon: ImageVector,
     title: String,
     onClick: () -> Unit,
+    iconTint: Color = MaterialTheme.colorScheme.primary,
     trailing: String? = null,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val tapHaptic = rememberNavigationHaptic()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .pressSpring(interaction, 0.98f)
-            .clip(RoundedCornerShape(14.dp))
             .clickable(interactionSource = interaction, indication = null) {
                 tapHaptic()
                 onClick()
             }
-            .padding(horizontal = 10.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(imageVector = icon, contentDescription = null, tint = Color.White.copy(alpha = 0.82f), modifier = Modifier.size(22.dp))
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(iconTint.copy(alpha = 0.16f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(imageVector = icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+        }
         Spacer(Modifier.width(12.dp))
         Text(
             text = title,
-            color = Color.White,
-            fontSize = 15.sp,
+            color = scheme.onSurface,
+            fontSize = 14.5.sp,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.weight(1f),
         )
         if (trailing != null) {
-            Text(
-                text = trailing,
-                color = MaterialTheme.colorScheme.primary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = iconTint.copy(alpha = 0.14f),
+                modifier = Modifier.padding(end = 4.dp),
+            ) {
+                Text(
+                    text = trailing,
+                    color = iconTint,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                )
+            }
         }
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = scheme.onSurfaceVariant.copy(alpha = 0.55f),
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
 

@@ -25,6 +25,7 @@ class LyricsMatchingTest : StringSpec({
     "stripFeatAndDecorators feat eklerini kaldırır" {
         LyricsProviderSupport.stripFeatAndDecorators("Song (feat. Someone)") shouldBe "Song"
         LyricsProviderSupport.stripFeatAndDecorators("Song feat. Someone") shouldBe "Song"
+        LyricsProviderSupport.stripFeatAndDecorators("Song (Remastered 2020) [Acoustic]") shouldBe "Song"
     }
 
     "LRCLIB doğru başlık ve sanatçıyı seçer" {

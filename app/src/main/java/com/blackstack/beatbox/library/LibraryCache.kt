@@ -6,6 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import com.blackstack.beatbox.AudioFile
+import com.blackstack.beatbox.metadata.stripParentheticals
 
 /**
  * Son taranan kütüphanenin diskteki kopyası.
@@ -114,8 +115,8 @@ object LibraryCache {
 
     private fun JSONObject.toAudioFile(): AudioFile = AudioFile(
         id = getLong("id"),
-        title = optString("title", "Unknown"),
-        artist = optString("artist", "Unknown"),
+        title = stripParentheticals(optString("title", "Unknown")),
+        artist = stripParentheticals(optString("artist", "Unknown")),
         duration = optLong("duration"),
         uri = Uri.parse(getString("uri")),
         albumId = optLong("albumId"),

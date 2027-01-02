@@ -348,8 +348,6 @@ fun BeatBoxApp(
             .collect { key -> if (key.isNotEmpty()) navHaptic() }
     }
 
-    var compactTopBarVisible by remember { mutableStateOf(false) }
-
     Box(Modifier.fillMaxSize()) {
         AuroraBackground(Modifier.fillMaxSize()) {
             // Tam ekran katman açıkken alttaki scaffold TalkBack tarafından
@@ -415,9 +413,6 @@ fun BeatBoxApp(
                     listenTogetherActive = ltState.isActive,
                     listenTogetherCount = ltState.participants.size,
                     transparentTopBar = selectedTab == 0,
-                    showCompactTopBar = selectedTab == 0 && compactTopBarVisible,
-                    onCompactProfileClick = { if (userProfile.isLoggedIn) overlays.showProfile = true else overlays.showAuth = true },
-                    onCompactSettingsClick = { overlays.showSettings = true },
                     onMiniArtBoundsChange = { miniArtBounds = it }
                 ) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) {
@@ -452,7 +447,6 @@ fun BeatBoxApp(
                                     playlists = list
                                     player.savePlaylists(list)
                                 },
-                                onHomeCompactBarVisibleChange = { compactTopBarVisible = it },
                                 isHomeSearchActive = isHomeSearchActive,
                                 onRefresh = { library.refresh() },
                                 isRefreshing = isRefreshing

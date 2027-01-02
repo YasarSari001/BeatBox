@@ -32,10 +32,13 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Person
@@ -265,6 +268,232 @@ private fun HomeSectionHeader(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false)
+        )
+    }
+}
+
+/**
+ * YouTube Music tarzı "Hızlı arama" (Speed Dial) kartlarını sıralar:
+ * önce en sık dinlenen şarkılar, eşitlikte en son çalınanlar, ardından
+ * favoriler ve en yeni eklenenler.
+ */
+internal fun buildSpeedDialSongs(
+    allAudioList: List<AudioFile>,
+    playCounts: Map<Long, Int>,
+    lastPlayedMs: Map<Long, Long>,
+    historyIds: List<Long>,
+    favoriteIds: Set<String>,
+    limit: Int = 27,
+): List<AudioFile> {
+    if (allAudioList.isEmpty() || limit <= 0) return emptyList()
+    val historyRank = historyIds.withIndex().associate { (idx, id) -> id to idx }
+    return allAudioList
+        .sortedWith(
+            compareByDescending<AudioFile> { playCounts[it.id] ?: 0 }
+                .thenByDescending { lastPlayedMs[it.id] ?: 0L }
+                .thenBy { historyRank[it.id] ?: Int.MAX_VALUE }
+                .thenByDescending { if (favoriteIds.contains(it.id.toString())) 1 else 0 }
+                .thenByDescending { it.dateAdded },
+        )
+        .take(limit)
+}
+
+/**
+ * YouTube Music tarzı 3×3 (9 şarkılık) Hızlı arama kart bölümü.
+ * 9'dan fazla şarkı varsa yatay kaydırılabilir sayfalar ve nokta göstergesi sunar.
+ */
+@Composable
+internal fun HomeSpeedDialSection(
+    songs: List<AudioFile>,
+    currentAudioId: Long?,
+    isPlaying: Boolean,
+    visualizerState: VisualizerState,
+    strings: Strings,
+    onPlaySong: (AudioFile) -> Unit,
+) {
+    val pages = remember(songs) { songs.chunked(9) }
+    if (pages.isEmpty()) return
+    val primary = MaterialTheme.colorScheme.primary
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        HomeSectionHeader(
+            icon = Icons.Rounded.Bolt,
+            title = strings.get("speed_dial"),
+            tint = primary,
+        )
+
+        if (pages.size == 1) {
+            SpeedDialGridPage(
+                pageSongs = pages.first(),
+                currentAudioId = currentAudioId,
+                isPlaying = isPlaying,
+                visualizerState = visualizerState,
+                onPlaySong = onPlaySong,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+        } else {
+            val pagerState = rememberPagerState(pageCount = { pages.size })
+            HorizontalPager(
+                state = pagerState,
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                pageSpacing = 12.dp,
+                modifier = Modifier.fillMaxWidth(),
+            ) { page ->
+                SpeedDialGridPage(
+                    pageSongs = pages[page],
+                    currentAudioId = currentAudioId,
+                    isPlaying = isPlaying,
+                    visualizerState = visualizerState,
+                    onPlaySong = onPlaySong,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                repeat(pages.size) { index ->
+                    val selected = pagerState.currentPage == index
+                    Box(
+                        modifier = Modifier
+                            .height(5.dp)
+                            .width(if (selected) 18.dp else 6.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (selected) primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
+                            ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpeedDialGridPage(
+    pageSongs: List<AudioFile>,
+    currentAudioId: Long?,
+    isPlaying: Boolean,
+    visualizerState: VisualizerState,
+    onPlaySong: (AudioFile) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        pageSongs.chunked(3).forEach { rowSongs ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                rowSongs.forEach { song ->
+                    HomeSpeedDialCard(
+                        song = song,
+                        isCurrent = song.id == currentAudioId,
+                        isPlaying = isPlaying && song.id == currentAudioId,
+                        visualizerState = visualizerState,
+                        onClick = { onPlaySong(song) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                repeat(3 - rowSongs.size) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeSpeedDialCard(
+    song: AudioFile,
+    isCurrent: Boolean,
+    isPlaying: Boolean,
+    visualizerState: VisualizerState,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val tapHaptic = rememberNavigationHaptic()
+    val pressed by interaction.collectIsPressedAsState()
+    val reducedMotion = LocalReducedMotion.current
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && !reducedMotion) 0.95f else 1f,
+        animationSpec = if (reducedMotion) tween(0) else BeatBoxMotion.Snappy,
+        label = "home_speed_dial_press",
+    )
+    val primary = MaterialTheme.colorScheme.primary
+    val shape = RoundedCornerShape(14.dp)
+
+    Box(
+        modifier = modifier
+            .aspectRatio(1f)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+            .border(
+                width = if (isCurrent) 1.8.dp else 0.8.dp,
+                color = if (isCurrent) primary else Color.White.copy(alpha = 0.12f),
+                shape = shape,
+            )
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = {
+                    tapHaptic()
+                    onClick()
+                },
+            ),
+    ) {
+        AlbumArtImage(
+            a = song,
+            modifier = Modifier.fillMaxSize(),
+            isHQ = true,
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color.Transparent,
+                            0.45f to Color.Transparent,
+                            1.0f to Color.Black.copy(alpha = 0.82f),
+                        ),
+                    ),
+                ),
+        )
+        if (isCurrent && isPlaying) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.58f))
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+            ) {
+                MusicVisualizer(
+                    isPlaying = true,
+                    state = visualizerState,
+                    modifier = Modifier.height(12.dp),
+                )
+            }
+        }
+        Text(
+            text = song.title,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Bold,
+            lineHeight = 13.5.sp,
+            color = Color.White,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(horizontal = 8.dp, vertical = 7.dp),
         )
     }
 }

@@ -53,6 +53,7 @@ import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
@@ -74,6 +75,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -128,7 +130,7 @@ import java.util.prefs.Preferences
 import javax.swing.JFileChooser
 import javax.swing.filechooser.FileNameExtensionFilter
 
-private enum class Page { HOME, LIBRARY, ALBUMS, QUEUE, LYRICS, HISTORY, SETTINGS }
+private enum class Page { HOME, LIBRARY, ALBUMS, QUEUE, LYRICS, HISTORY, CONNECT, SETTINGS }
 
 /** Tekrar modu: kapalı, tüm listeyi döngüye al, şarkıyı tekrarla. */
 private enum class RepeatMode {
@@ -545,6 +547,9 @@ private fun BeatBoxDesktop(
     var connectEnabled by remember { mutableStateOf(prefs.getBoolean("connect_enabled", false)) }
     var connectPin by remember { mutableStateOf(DesktopConnectServer.generatePin()) }
     var connectPort by remember { mutableStateOf(com.blackstack.beatbox.connect.ConnectProtocol.DEFAULT_HTTP_PORT) }
+    var connectError by remember { mutableStateOf<String?>(null) }
+    var connectClientAddress by remember { mutableStateOf<String?>(null) }
+    val ltState by DesktopListenTogetherManager.uiState.collectAsState()
     val isPlayingNow by rememberUpdatedState(isPlaying)
     val positionNow by rememberUpdatedState(position)
     val durationNow by rememberUpdatedState(duration)
@@ -906,21 +911,58 @@ private fun BeatBoxDesktop(
             if (started) {
                 connectPort = connectServer.boundPort
                 connectPin = connectServer.pin
+                connectError = null
+                while (true) {
+                    connectClientAddress = if (connectServer.isClientConnected()) {
+                        connectServer.lastClientAddress
+                    } else {
+                        null
+                    }
+                    delay(1_500L)
+                }
             } else {
+                connectError = connectServer.lastStartError ?: "start_failed"
+                connectClientAddress = null
                 connectEnabled = false
                 prefs.putBoolean("connect_enabled", false)
             }
         } else {
+            connectClientAddress = null
             connectServer.stop()
+        }
+    }
+    LaunchedEffect(outputDeviceId) {
+        DesktopListenTogetherManager.setOutputDevice(outputDeviceId)
+    }
+    LaunchedEffect(ltState.role, current?.file, isPlaying) {
+        if (ltState.role == DesktopListenRole.HOST) {
+            DesktopListenTogetherManager.publishHostPlayback(
+                track = current,
+                isPlaying = isPlaying,
+                positionMs = (position * 1000.0).toLong(),
+            )
+        }
+    }
+    LaunchedEffect(ltState.role, isPlaying) {
+        if (ltState.role != DesktopListenRole.HOST || !isPlaying) return@LaunchedEffect
+        while (true) {
+            delay(5_000L)
+            DesktopListenTogetherManager.publishHostPlayback(
+                track = currentNow,
+                isPlaying = isPlayingNow,
+                positionMs = (positionNow * 1000.0).toLong(),
+            )
         }
     }
     DisposableEffect(connectServer, videoEngine) {
         onRegisterCleanup {
             runCatching { videoEngine.stop() }
             runCatching { connectServer.stop() }
+            runCatching { DesktopListenTogetherManager.leaveOrClose() }
         }
         onDispose {
             runCatching { connectServer.stop() }
+            runCatching { DesktopListenTogetherManager.leaveOrClose() }
             onRegisterCleanup {}
         }
     }
@@ -1086,6 +1128,7 @@ private fun BeatBoxDesktop(
                 page = page,
                 onPageChange = { page = it },
                 accent = MaterialTheme.colorScheme.primary,
+                connectLive = ltState.isActive || (connectEnabled && !connectClientAddress.isNullOrBlank()),
             )
 
             Column(
@@ -1424,13 +1467,16 @@ private fun BeatBoxDesktop(
                             connectAddress = connectServer.localAddress,
                             connectPort = connectPort,
                             connectPin = connectPin,
+                            connectError = connectError,
                             onConnectEnabledChange = { enabled ->
+                                connectError = null
                                 connectEnabled = enabled
                                 prefs.putBoolean("connect_enabled", enabled)
                             },
                             onConnectPinRegenerate = {
                                 connectPin = connectServer.regeneratePin()
                             },
+                            onOpenConnectPage = { page = Page.CONNECT },
                             onExportBackup = {
                                 val chooser = JFileChooser().apply {
                                     dialogTitle = strings.get("backup_export")
@@ -1558,6 +1604,69 @@ private fun BeatBoxDesktop(
                                 }
                             },
                         )
+                        Page.CONNECT -> ConnectPage(
+                            strings = strings,
+                            ltState = ltState,
+                            defaultDisplayName = hostNameNow,
+                            currentTrack = current,
+                            isPlaying = isPlaying,
+                            positionMs = (position * 1000.0).toLong(),
+                            audioTracks = audioTracks,
+                            onPlayLocal = { track, posMs, playing ->
+                                javax.swing.SwingUtilities.invokeLater {
+                                    playTrack(track, (posMs / 1000.0).coerceAtLeast(0.0))
+                                    if (!playing) {
+                                        engine.pause()
+                                        isPlaying = false
+                                    }
+                                }
+                            },
+                            onPauseLocal = {
+                                javax.swing.SwingUtilities.invokeLater {
+                                    if (isPlayingNow) {
+                                        engine.pause()
+                                        isPlaying = false
+                                    }
+                                }
+                            },
+                            onControlLocal = { playing, targetPosMs, forceSeek ->
+                                javax.swing.SwingUtilities.invokeLater {
+                                    val active = currentNow ?: return@invokeLater
+                                    if (forceSeek) {
+                                        playTrack(active, (targetPosMs / 1000.0).coerceIn(0.0, active.durationSeconds.coerceAtLeast(0.0)))
+                                        if (!playing) {
+                                            engine.pause()
+                                            isPlaying = false
+                                        }
+                                    } else if (playing && !isPlayingNow) {
+                                        togglePlayback()
+                                    } else if (!playing && isPlayingNow) {
+                                        engine.pause()
+                                        isPlaying = false
+                                    }
+                                }
+                            },
+                            getLocalPositionMs = { (positionNow * 1000.0).toLong().coerceAtLeast(0L) },
+                            connectEnabled = connectEnabled,
+                            connectAddress = connectServer.localAddress,
+                            connectAllAddresses = connectServer.allLocalAddresses,
+                            connectPort = connectPort,
+                            connectPin = connectPin,
+                            connectClientAddress = connectClientAddress,
+                            connectError = connectError,
+                            onConnectEnabledChange = { enabled ->
+                                connectError = null
+                                connectEnabled = enabled
+                                prefs.putBoolean("connect_enabled", enabled)
+                            },
+                            onConnectPinRegenerate = {
+                                connectPin = connectServer.regeneratePin()
+                            },
+                            onNotify = { msg ->
+                                DesktopNotifications.showNotification(strings.get("app_name"), msg)
+                            },
+                        )
+
                         }
                     }
                     }
@@ -1608,7 +1717,18 @@ private fun BeatBoxDesktop(
                     repeatMode = it
                     prefs.put("repeat_mode", it.name)
                 },
-                onSeek = { target -> current?.let { playTrack(it, target) } },
+                onSeek = { target ->
+                    current?.let { track ->
+                        playTrack(track, target)
+                        if (ltState.role == DesktopListenRole.HOST) {
+                            DesktopListenTogetherManager.publishHostPlayback(
+                                track = track,
+                                isPlaying = true,
+                                positionMs = (target * 1000.0).toLong(),
+                            )
+                        }
+                    }
+                },
                 onTogglePlay = { togglePlayback() },
                 onVolume = {
                     volume = it
@@ -1677,6 +1797,7 @@ private fun NavRail(
     page: Page,
     onPageChange: (Page) -> Unit,
     accent: Color,
+    connectLive: Boolean = false,
 ) {
     Column(
         modifier = Modifier
@@ -1703,13 +1824,22 @@ private fun NavRail(
         NavItem(strings.dt("queue"), Icons.Rounded.QueueMusic, page == Page.QUEUE) { onPageChange(Page.QUEUE) }
         NavItem(strings.dt("lyrics"), Icons.Rounded.Lyrics, page == Page.LYRICS) { onPageChange(Page.LYRICS) }
         NavItem(strings.dt("history"), Icons.Rounded.History, page == Page.HISTORY) { onPageChange(Page.HISTORY) }
+        NavItem(strings.dt("connect_nav"), Icons.Rounded.Podcasts, page == Page.CONNECT, showBadge = connectLive) {
+            onPageChange(Page.CONNECT)
+        }
         Spacer(Modifier.weight(1f))
         NavItem(strings.get("settings"), Icons.Rounded.Settings, page == Page.SETTINGS) { onPageChange(Page.SETTINGS) }
     }
 }
 
 @Composable
-private fun NavItem(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
+private fun NavItem(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    showBadge: Boolean = false,
+    onClick: () -> Unit,
+) {
     val accent = MaterialTheme.colorScheme.primary
     // Seçim aniden değil, yumuşak renk ve ölçek geçişiyle belirir.
     val background by animateColorAsState(
@@ -1747,6 +1877,16 @@ private fun NavItem(label: String, icon: ImageVector, selected: Boolean, onClick
                         scaleY = iconScale
                     },
             )
+            if (showBadge) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF00E676)),
+                )
+            }
         }
         Text(
             text = label,
@@ -1783,6 +1923,7 @@ private fun HeaderBar(
                     Page.QUEUE -> strings.dt("queue")
                     Page.LYRICS -> strings.dt("lyrics")
                     Page.HISTORY -> strings.dt("history")
+                    Page.CONNECT -> strings.get("connect_title")
                     Page.SETTINGS -> strings.get("settings")
                 },
                 fontSize = 24.sp,

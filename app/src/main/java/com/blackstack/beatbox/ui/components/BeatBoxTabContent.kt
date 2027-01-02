@@ -54,8 +54,6 @@ fun BeatBoxTabContent(
     onCurrentAudioChange: (AudioFile) -> Unit,
     onFavoriteIdsChange: (Set<String>) -> Unit,
     onPlaylistsChange: (List<Playlist>) -> Unit,
-    /** Ana sayfa compact top bar görünürlüğü değiştiğinde çağrılır. */
-    onHomeCompactBarVisibleChange: ((Boolean) -> Unit)? = null,
     isHomeSearchActive: Boolean = false,
     /** Kitaplık yenilendiğinde çağrılır (aşağı çekerek yenile). */
     onRefresh: () -> Unit = {},
@@ -158,7 +156,6 @@ fun BeatBoxTabContent(
                     strings = strings,
                     ctx = ctx,
                     visualizerState = visualizerState,
-                    onCompactBarVisibleChange = onHomeCompactBarVisibleChange,
                     searchQuery = searchQuery,
                     isSearchActive = isHomeSearchActive,
                     onFavClick = { a ->

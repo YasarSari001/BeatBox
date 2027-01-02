@@ -1,7 +1,18 @@
+/*
+ * BeatBox (Neuro)
+ *
+ * Bu dosya, GPL-3.0 lisansı altında yayımlanan Metrolist projesinden
+ * (https://github.com/MetrolistGroup/Metrolist) uyarlanmıştır.
+ * Uyarlanmış bu dosya da GPL-3.0 koşulları altında dağıtılır.
+ *
+ * This file is adapted from the Metrolist project, licensed under GPL-3.0.
+ * This adapted file is distributed under the terms of GPL-3.0.
+ */
 package com.blackstack.beatbox.ui.player
 
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -10,17 +21,20 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,60 +42,76 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
-import android.os.Build
-import com.blackstack.beatbox.ui.theme.LocalReducedMotion
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.blackstack.beatbox.Strings
-import com.blackstack.beatbox.lyrics.LyricsWord
+import com.blackstack.beatbox.lyrics.LyricsAnimationStyle
+import com.blackstack.beatbox.lyrics.LyricsPreferences
+import com.blackstack.beatbox.lyrics.LyricsRomanizer
+import com.blackstack.beatbox.lyrics.LyricsTextAlignment
 import com.blackstack.beatbox.lyrics.SyncedLyricsLine
+import com.blackstack.beatbox.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 
+private val LyPlusScrollEasing = CubicBezierEasing(0.41f, 0f, 0.12f, 0.99f)
+private const val MAX_MULTI_SELECT = 5
+
 /**
- * Metrolist söz ekranı.
- *
- * Metrolist'in `LyricsView` bileşeninden uyarlanmıştır:
- * - Tüm söz satırları kayan bir listedir; aktif satır ekranın ortasındadır.
- * - Aktif satır tam beyaz, kalın ve büyüktür. Diğer satırlar %35 saydamdır
- *   ve merkezden uzaklaştıkça hafifçe küçülür (1.0 -> 0.85).
- * - Üstten 130dp, alttan 160dp kenar solması (fading edge) vardır.
- * - Satırlar arası 16dp boşluk, satır yüksekliği 1.3 kat, harf aralığı -0.5sp.
- * - Kullanıcı listeyi elle kaydırınca otomatik kaydırma durur ve altta
- *   "Otomatik kaydır" düğmesi çıkar.
- * - Satıra dokunmak o ana atlar; uzun basmak satır işlem sayfasını açar.
- * - Kelime zaman damgası varsa aktif satır kelime kelime parlar.
+ * Full Metrolist lyrics renderer:
+ * - 60/120 FPS smooth position clock for fluid word-by-word sweeps
+ * - 4 animation styles: Apple, Braccato, Expressive, Simple (+ None)
+ * - Duet singer alignment (Left/Right opposite sides + 10% inset, centered groups)
+ * - Backing vocals (`x-bg`) with smooth reveal & word animation
+ * - Animated instrumental break dots (`>= 5s` gaps)
+ * - Offline Hangul/Kana/Cyrillic/Greek romanization & Romanize-as-Main mode
+ * - Progressive blur (Android 12+) that clears immediately on scroll or selection
+ * - Two-finger pinch-to-zoom font sizing
+ * - Multi-line selection (up to 5 lines) for sharing lyric cards
+ * - Songwriter & provider credits footer
  */
 @Composable
 internal fun MetrolistLyrics(
@@ -92,8 +122,7 @@ internal fun MetrolistLyrics(
     onSeek: (Long) -> Unit,
     onLongPress: (Int, SyncedLyricsLine) -> Unit,
     modifier: Modifier = Modifier,
-    /** Metrolist söz ayarları: yazı boyutu, satır aralığı, bulanıklaştırma, çeviri. */
-    textSizeSp: Float = 36f,
+    textSizeSp: Float = LyricsPreferences.DEFAULT_TEXT_SIZE,
     lineSpacing: Float = 1.3f,
     progressiveBlur: Boolean = true,
     showTranslation: Boolean = false,
@@ -101,182 +130,333 @@ internal fun MetrolistLyrics(
     glowEnabled: Boolean = true,
     clickToSeek: Boolean = true,
     scrollSpeed: Float = 1f,
-    synced: Boolean = true
+    synced: Boolean = true,
+    isPlaying: Boolean = true,
+    playbackSpeed: Float = 1f,
+    animationStyle: LyricsAnimationStyle = LyricsAnimationStyle.APPLE,
+    textAlignment: LyricsTextAlignment = LyricsTextAlignment.CENTER,
+    respectAgentPositioning: Boolean = true,
+    alwaysShowBackgroundLines: Boolean = false,
+    neutralColor: Boolean = false,
+    autoScrollDefault: Boolean = true,
+    romanizeAsMain: Boolean = false,
+    providerName: String? = null,
+    songwriters: List<String> = emptyList(),
+    agents: Map<String, String> = emptyMap(),
+    onTextSizeChange: ((Float) -> Unit)? = null,
+    onShareSelectedLines: ((List<SyncedLyricsLine>) -> Unit)? = null,
 ) {
     if (lines.isEmpty()) return
 
     val listState = rememberLazyListState()
-    var autoScroll by remember(lines, synced) { mutableStateOf(synced) }
+    var autoScroll by remember(lines, synced, autoScrollDefault) { mutableStateOf(synced && autoScrollDefault) }
     val dragged by listState.interactionSource.collectIsDraggedAsState()
+    var selectedIndices by remember(lines) { mutableStateOf<Set<Int>>(emptySet()) }
+    val isSelectionMode = selectedIndices.isNotEmpty()
+    var liveTextSizeSp by remember(textSizeSp) { mutableFloatStateOf(textSizeSp) }
+    val latestOnTextSizeChange by rememberUpdatedState(onTextSizeChange)
 
-    // Elle kaydırma başlayınca otomatik takip durur.
+    val smoothPos by rememberSmoothLyricsPosition(
+        anchorPositionProvider = positionProvider,
+        isPlaying = isPlaying && synced,
+        playbackSpeed = playbackSpeed,
+        resetKey = lines.size,
+    )
+
+    val activeIndices = remember(lines, smoothPos, synced, activeIndex) {
+        if (!synced) emptySet() else findActiveLineIndices(lines, smoothPos)
+    }
+    val primaryActiveIndex = activeIndices.minOrNull() ?: activeIndex.coerceIn(lines.indices)
+
+    val baseTextAlign = remember(textAlignment) { textAlignment.toComposeTextAlign() }
+    val lineAlignments = remember(lines, agents, respectAgentPositioning, baseTextAlign) {
+        assignLineAlignments(lines, agents, respectAgentPositioning, baseTextAlign)
+    }
+    val hasMultipleSingers = remember(agents, lines) {
+        agents.size > 1 || lines.mapNotNull { it.agent }.distinct().size > 1
+    }
+
+    val timelineItems = remember(lines, synced, providerName, songwriters) {
+        buildLyricsTimelineItems(lines, synced, providerName, songwriters)
+    }
+
+    // Stop auto-scroll when user manually drags.
     LaunchedEffect(dragged) {
         if (dragged) autoScroll = false
     }
 
-    // Aktif satırı listenin ortasına yumuşakça getir.
-    // Çeviri veya yazı boyutu değişince satır yüksekliği de değişir; bu yüzden
-    // merkezleme yeniden hesaplanır.
+    // Find list index matching the active line (or active instrumental interval).
+    val targetListIndex = remember(timelineItems, primaryActiveIndex, smoothPos, synced) {
+        if (!synced) return@remember 0
+        val intervalIdx = timelineItems.indexOfFirst { item ->
+            item is LyricsListItem.Interval && smoothPos in item.gapStartMs until item.gapEndMs
+        }
+        if (intervalIdx >= 0) return@remember intervalIdx
+        timelineItems.indexOfFirst { item ->
+            item is LyricsListItem.Line && item.index == primaryActiveIndex
+        }.coerceAtLeast(0)
+    }
+
+    // Smoothly center the active line using Metrolist's LyPlus easing.
     LaunchedEffect(
-        activeIndex,
+        targetListIndex,
         autoScroll,
         synced,
-        lines.size,
+        isSelectionMode,
+        timelineItems.size,
         showTranslation,
         showRomanization,
-        textSizeSp,
+        romanizeAsMain,
+        liveTextSizeSp,
         lineSpacing,
-        scrollSpeed
+        scrollSpeed,
     ) {
-        if (!synced || !autoScroll) return@LaunchedEffect
-        val target = activeIndex.coerceIn(lines.indices)
+        if (!synced || !autoScroll || isSelectionMode) return@LaunchedEffect
         val viewport = snapshotFlow {
             listState.layoutInfo.viewportEndOffset - listState.layoutInfo.viewportStartOffset
         }.first { it > 0 }
 
-        var info = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
+        var info = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == targetListIndex }
         if (info == null) {
-            // Hedef satır uzakta: önce oraya taşı, sonra merkeze hizala.
-            listState.scrollToItem(target)
+            listState.scrollToItem(targetListIndex)
             for (attempt in 0 until 8) {
                 withFrameNanos { }
-                info = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
+                info = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == targetListIndex }
                 if (info != null) break
             }
         }
         val item = info ?: return@LaunchedEffect
-        val viewportCenter =
-            listState.layoutInfo.viewportStartOffset + viewport / 2f
+        val viewportCenter = listState.layoutInfo.viewportStartOffset + viewport / 2f
         val delta = (item.offset + item.size / 2f) - viewportCenter
         if (abs(delta) >= 1f) {
-            // Yumuşak yay: scrollSpeed kaydırma tepki hızını ölçekler.
-            val stiffness = (90f * scrollSpeed).coerceIn(30f, 360f)
+            val duration = (460f / scrollSpeed.coerceIn(0.5f, 2f)).toInt().coerceIn(220, 900)
             listState.animateScrollBy(
                 value = delta,
-                animationSpec = spring(dampingRatio = 1f, stiffness = stiffness)
+                animationSpec = tween(durationMillis = duration, easing = LyPlusScrollEasing),
             )
         }
     }
 
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val half = if (synced) maxHeight / 2f else 64.dp
+    val themeTint = lerp(Color.White, MaterialTheme.colorScheme.primaryContainer, 0.24f)
+    val baseTextColor = if (neutralColor) Color.White else themeTint
+    val accentColor = if (neutralColor) Color.White else MaterialTheme.colorScheme.primary
+
+    val pinchModifier = if (onTextSizeChange != null && !isSelectionMode) {
+        Modifier.pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                do {
+                    val event = awaitPointerEvent(pass = PointerEventPass.Initial)
+                    if (event.changes.size >= 2) {
+                        val zoom = event.calculateZoom()
+                        if (abs(zoom - 1f) > 0.015f) {
+                            val updated = (liveTextSizeSp * zoom)
+                                .coerceIn(LyricsPreferences.MIN_TEXT_SIZE, LyricsPreferences.MAX_TEXT_SIZE)
+                            liveTextSizeSp = updated
+                            latestOnTextSizeChange?.invoke(updated)
+                            event.changes.forEach { it.consume() }
+                        }
+                    }
+                } while (event.changes.any { it.pressed })
+            }
+        }
+    } else {
+        Modifier
+    }
+
+    BoxWithConstraints(modifier.fillMaxSize().then(pinchModifier)) {
+        val half = if (synced) maxHeight / 2f else 56.dp
         val fadeTop = minOf(130.dp, maxHeight / 4)
         val fadeBottom = minOf(160.dp, maxHeight / 4)
+        val blurActive = progressiveBlur && synced && autoScroll && !dragged && !isSelectionMode
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .lyricsFadeEdges(top = fadeTop, bottom = fadeBottom)
+                .lyricsFadeEdges(top = fadeTop, bottom = fadeBottom),
         ) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = half, bottom = half),
-                verticalArrangement = Arrangement.spacedBy(0.dp)
+                verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
-                itemsIndexed(
-                    items = lines,
-                    key = { index, line -> "${line.timestampMs}_$index" }
-                ) { index, line ->
-                    MetrolistLyricLine(
-                        line = line,
-                        isActive = synced && index == activeIndex.coerceIn(lines.indices),
-                        distance = if (synced) abs(index - activeIndex) else 0,
-                        synced = synced,
-                        positionProvider = positionProvider,
-                        clickToSeek = clickToSeek && synced,
-                        glowEnabled = glowEnabled,
-                        onClick = {
-                            autoScroll = true
-                            onSeek(line.timestampMs)
-                        },
-                        onLongClick = { onLongPress(index, line) },
-                        textSizeSp = textSizeSp,
-                        lineSpacing = lineSpacing,
-                        progressiveBlur = progressiveBlur && synced,
-                        showTranslation = showTranslation,
-                        showRomanization = showRomanization,
-                        modifier = Modifier.padding(bottom = 16.dp)
-                    )
+                items(
+                    items = timelineItems,
+                    key = { it.key },
+                ) { item ->
+                    when (item) {
+                        is LyricsListItem.Interval -> {
+                            val inGap = synced && smoothPos in item.gapStartMs until item.gapEndMs
+                            MetrolistIntervalIndicator(
+                                gapStartMs = item.gapStartMs,
+                                gapEndMs = item.gapEndMs,
+                                positionProvider = { smoothPos },
+                                visible = !isSelectionMode && inGap,
+                                isPlaying = isPlaying,
+                                color = baseTextColor,
+                            )
+                        }
+
+                        is LyricsListItem.Line -> {
+                            val idx = item.index
+                            val line = item.line
+                            val isActive = synced && idx in activeIndices
+                            val isSelected = idx in selectedIndices
+                            val distance = if (synced) abs(idx - primaryActiveIndex) else 0
+                            val align = lineAlignments[idx] ?: baseTextAlign
+
+                            MetrolistLyricLine(
+                                line = line,
+                                isActive = isActive,
+                                isSelected = isSelected,
+                                isSelectionMode = isSelectionMode,
+                                distance = distance,
+                                synced = synced,
+                                positionProvider = { smoothPos },
+                                clickToSeek = clickToSeek && synced,
+                                glowEnabled = glowEnabled,
+                                textSizeSp = liveTextSizeSp,
+                                lineSpacing = lineSpacing,
+                                progressiveBlur = blurActive,
+                                showTranslation = showTranslation,
+                                showRomanization = showRomanization,
+                                romanizeAsMain = romanizeAsMain,
+                                alwaysShowBackgroundLines = alwaysShowBackgroundLines,
+                                animationStyle = animationStyle,
+                                textAlign = align,
+                                hasMultipleSingers = hasMultipleSingers && respectAgentPositioning,
+                                textColor = baseTextColor,
+                                accentColor = accentColor,
+                                onClick = {
+                                    if (isSelectionMode) {
+                                        selectedIndices = if (idx in selectedIndices) {
+                                            selectedIndices - idx
+                                        } else if (selectedIndices.size < MAX_MULTI_SELECT) {
+                                            selectedIndices + idx
+                                        } else {
+                                            selectedIndices
+                                        }
+                                    } else {
+                                        autoScroll = true
+                                        onSeek(line.timestampMs)
+                                    }
+                                },
+                                onLongClick = {
+                                    if (onShareSelectedLines != null && !isSelectionMode) {
+                                        selectedIndices = setOf(idx)
+                                    } else {
+                                        onLongPress(idx, line)
+                                    }
+                                },
+                                modifier = Modifier.padding(bottom = 16.dp),
+                            )
+                        }
+
+                        is LyricsListItem.Credits -> {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 20.dp, bottom = 12.dp, start = 12.dp, end = 12.dp),
+                                horizontalAlignment = when (baseTextAlign) {
+                                    TextAlign.Left -> Alignment.Start
+                                    TextAlign.Right -> Alignment.End
+                                    else -> Alignment.CenterHorizontally
+                                },
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                if (item.songwriters.isNotEmpty()) {
+                                    Text(
+                                        text = strings.get("lyrics_written_by")
+                                            .replace("%s", item.songwriters.joinToString(", ")),
+                                        color = baseTextColor.copy(alpha = 0.50f),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        textAlign = baseTextAlign,
+                                    )
+                                }
+                                if (!item.provider.isNullOrBlank()) {
+                                    Text(
+                                        text = strings.get("lyrics_provided_by")
+                                            .replace("%s", item.provider),
+                                        color = baseTextColor.copy(alpha = 0.40f),
+                                        fontSize = 11.sp,
+                                        textAlign = baseTextAlign,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
 
+        // Auto-scroll resume button when user scrolls manually.
         AnimatedVisibility(
-            visible = synced && !autoScroll,
+            visible = synced && !autoScroll && !isSelectionMode,
             enter = fadeIn() + slideInVertically { it },
             exit = fadeOut() + slideOutVertically { it },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 16.dp)
+                .padding(bottom = 16.dp),
         ) {
             FilledTonalButton(
                 onClick = { autoScroll = true },
-                shape = RoundedCornerShape(24.dp)
+                shape = RoundedCornerShape(24.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Sync,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
+                Icon(Icons.Rounded.Sync, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(strings.get("lyrics_auto_scroll"))
+            }
+        }
+
+        // Multi-line selection pill bar (up to 5 lines).
+        AnimatedVisibility(
+            visible = isSelectionMode && onShareSelectedLines != null,
+            enter = fadeIn() + slideInVertically { it },
+            exit = fadeOut() + slideOutVertically { it },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 16.dp),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 6.dp,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    IconButton(onClick = { selectedIndices = emptySet() }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Rounded.Close, strings.get("cancel"), Modifier.size(20.dp))
+                    }
+                    Text(
+                        text = strings.get("lyrics_selected_count").replace("%d", selectedIndices.size.toString()),
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    FilledTonalButton(
+                        onClick = {
+                            val chosen = selectedIndices.sorted().mapNotNull { lines.getOrNull(it) }
+                            selectedIndices = emptySet()
+                            onShareSelectedLines?.invoke(chosen)
+                        },
+                        shape = RoundedCornerShape(20.dp),
+                    ) {
+                        Icon(Icons.Rounded.Share, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(strings.get("share_card_title"), fontSize = 12.sp)
+                    }
+                }
             }
         }
     }
 }
 
-/**
- * Aktif satırı kelime kelime yakar.
- *
- * Söylenen kelime kısa bir yay (spring) ile hafifçe büyüyüp parlarken
- * sıradaki kelimeler soluk kalır. Kelimeler satıra sığmazsa alt satıra
- * ortalanarak akar.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun KaraokeWords(
-    words: List<LyricsWord>,
-    positionProvider: () -> Long,
-    textStyle: TextStyle
-) {
-    val positionMs = positionProvider()
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-        verticalArrangement = Arrangement.Center
-    ) {
-        words.forEach { word ->
-            val lit = positionMs >= word.startMs
-            val glow by animateFloatAsState(
-                targetValue = if (lit) 1f else 0f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = 500f
-                ),
-                label = "lyrics_word_spring"
-            )
-            Text(
-                text = word.text,
-                style = textStyle.copy(
-                    color = Color.White.copy(alpha = 0.35f + 0.65f * glow.coerceIn(0f, 1f))
-                ),
-                modifier = Modifier.graphicsLayer {
-                    // Yay hafifçe taşabilir: kelime küçük bir pop ile oturur.
-                    val scale = 0.94f + 0.06f * glow
-                    scaleX = scale
-                    scaleY = scale
-                }
-            )
-        }
-    }
-}
-
-/** Bütün söz alanının üstten ve alttan saydamlaşması. */
-private fun Modifier.lyricsFadeEdges(
-    top: androidx.compose.ui.unit.Dp,
-    bottom: androidx.compose.ui.unit.Dp
-): Modifier = this
+private fun Modifier.lyricsFadeEdges(top: Dp, bottom: Dp): Modifier = this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
@@ -288,9 +468,9 @@ private fun Modifier.lyricsFadeEdges(
                 0f to Color.Black,
                 topFraction to Color.Transparent,
                 bottomFraction to Color.Transparent,
-                1f to Color.Black
+                1f to Color.Black,
             ),
-            blendMode = BlendMode.DstOut
+            blendMode = BlendMode.DstOut,
         )
     }
 
@@ -299,34 +479,45 @@ private fun Modifier.lyricsFadeEdges(
 private fun MetrolistLyricLine(
     line: SyncedLyricsLine,
     isActive: Boolean,
+    isSelected: Boolean,
+    isSelectionMode: Boolean,
     distance: Int,
     synced: Boolean,
     positionProvider: () -> Long,
     clickToSeek: Boolean,
     glowEnabled: Boolean,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
     textSizeSp: Float,
     lineSpacing: Float,
     progressiveBlur: Boolean,
     showTranslation: Boolean,
     showRomanization: Boolean,
-    modifier: Modifier = Modifier
+    romanizeAsMain: Boolean,
+    alwaysShowBackgroundLines: Boolean,
+    animationStyle: LyricsAnimationStyle,
+    textAlign: TextAlign,
+    hasMultipleSingers: Boolean,
+    textColor: Color,
+    accentColor: Color,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    // Metrolist: etkin satır %100 beyaz, diğerleri %35 beyaz.
-    // Zaman damgasız (unsynced) sözlerde tüm satırlar okunaklı kalır.
+    val reducedMotion = LocalReducedMotion.current
+    val effectiveSize = if (line.isBackground) textSizeSp * 0.68f else textSizeSp
     val targetAlpha = when {
+        isSelected -> 1f
         !synced -> 0.88f
         isActive -> 1f
+        line.isBackground && !alwaysShowBackgroundLines -> 0.25f
         else -> 0.35f
     }
     val alpha by animateFloatAsState(
         targetValue = targetAlpha,
-        animationSpec = tween(durationMillis = 650),
-        label = "lyrics_line_alpha"
+        animationSpec = tween(durationMillis = if (reducedMotion) 120 else 650),
+        label = "lyrics_line_alpha",
     )
-    // Metrolist: uzaklığa göre küçülen satırlar.
-    val targetScale = if (!synced || isActive) {
+
+    val targetScale = if (!synced || isActive || isSelected || reducedMotion) {
         1f
     } else {
         when (distance) {
@@ -339,119 +530,206 @@ private fun MetrolistLyricLine(
     val scale by animateFloatAsState(
         targetValue = targetScale,
         animationSpec = spring(dampingRatio = 0.85f, stiffness = 200f),
-        label = "lyrics_line_scale"
+        label = "lyrics_line_scale",
     )
 
-    // Kademeli bulanıklaştırma: aktif satırdan uzaklaşan satırlar bulanıklaşır.
-    // Bulanıklık yalnız Android 12+ ve hareket azaltma kapalıyken uygulanır.
-    val reducedMotion = LocalReducedMotion.current
     val blurAllowed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !reducedMotion
-    val blurRadius = if (progressiveBlur && !isActive && blurAllowed) {
-        ((distance - 1).coerceAtLeast(0) * 1.1f).coerceAtMost(4f).dp
+    val blurRadius = if (progressiveBlur && !isActive && !isSelected && blurAllowed) {
+        ((distance - 1).coerceAtLeast(0) * 1.15f).coerceAtMost(4.5f).dp
     } else {
         0.dp
     }
-    val primary = MaterialTheme.colorScheme.primary
-    val textStyle = remember(textSizeSp, lineSpacing, isActive, glowEnabled, primary) {
-        val shadow = if (isActive && glowEnabled) {
+
+    val pivotX = when (textAlign) {
+        TextAlign.Left, TextAlign.Start -> 0f
+        TextAlign.Right, TextAlign.End -> 1f
+        else -> 0.5f
+    }
+    val hAlign = when (textAlign) {
+        TextAlign.Left, TextAlign.Start -> Alignment.Start
+        TextAlign.Right, TextAlign.End -> Alignment.End
+        else -> Alignment.CenterHorizontally
+    }
+
+    val resolvedRoman = remember(line.romanization, line.text, showRomanization) {
+        if (!showRomanization) {
+            null
+        } else {
+            line.romanization?.takeIf { it.isNotBlank() } ?: LyricsRomanizer.romanize(line.text)
+        }
+    }
+    val useRomanAsMain = romanizeAsMain && !resolvedRoman.isNullOrBlank()
+    val primaryText = if (useRomanAsMain) resolvedRoman!! else line.text
+    val secondaryRoman = if (useRomanAsMain) line.text else resolvedRoman
+
+    val textStyle = remember(effectiveSize, lineSpacing, isActive, glowEnabled, accentColor, textAlign) {
+        val shadow = if (isActive && glowEnabled && animationStyle != LyricsAnimationStyle.SIMPLE) {
             Shadow(
-                color = primary.copy(alpha = 0.62f),
+                color = accentColor.copy(alpha = 0.55f),
                 offset = androidx.compose.ui.geometry.Offset.Zero,
-                blurRadius = 22f
+                blurRadius = 22f,
             )
         } else {
             Shadow(
                 color = Color.Black.copy(alpha = 0.35f),
                 offset = androidx.compose.ui.geometry.Offset(0f, 2f),
-                blurRadius = 8f
+                blurRadius = 8f,
             )
         }
         TextStyle(
-            fontSize = textSizeSp.sp,
+            fontSize = effectiveSize.sp,
             fontWeight = FontWeight.Bold,
-            lineHeight = (textSizeSp * lineSpacing).sp,
+            lineHeight = (effectiveSize * lineSpacing).sp,
             letterSpacing = (-0.5).sp,
-            textAlign = TextAlign.Center,
+            textAlign = textAlign,
             fontFeatureSettings = "liga 0",
             shadow = shadow,
             lineHeightStyle = LineHeightStyle(
                 alignment = LineHeightStyle.Alignment.Center,
-                trim = LineHeightStyle.Trim.Both
-            )
+                trim = LineHeightStyle.Trim.Both,
+            ),
         )
     }
+
+    // Metrolist 10% opposite-side inset for multi-singer duets
+    val startPad = if (hasMultipleSingers && textAlign == TextAlign.Right) 36.dp else 10.dp
+    val endPad = if (hasMultipleSingers && textAlign == TextAlign.Left) 36.dp else 10.dp
+
+    val inferredEndMs = line.endTimeMs?.takeIf { it > line.timestampMs }
+        ?: line.words.maxOfOrNull { it.endMs }?.takeIf { it > line.timestampMs }
+        ?: (line.timestampMs + 3_500L)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .then(
+                if (isSelected) {
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(accentColor.copy(alpha = 0.20f))
+                } else {
+                    Modifier
+                }
+            )
             .graphicsLayer {
                 this.alpha = alpha
                 scaleX = scale
                 scaleY = scale
+                transformOrigin = TransformOrigin(pivotX, 0.5f)
             }
             .then(if (blurRadius >= 1.dp) Modifier.blur(blurRadius) else Modifier)
             .combinedClickable(
-                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = { if (clickToSeek) onClick() },
-                onLongClick = onLongClick
+                onClick = { if (clickToSeek || isSelectionMode) onClick() },
+                onLongClick = onLongClick,
             )
-            .padding(horizontal = 8.dp),
-        contentAlignment = Alignment.Center
+            .padding(start = startPad, end = endPad, top = 4.dp, bottom = 4.dp),
+        contentAlignment = when (textAlign) {
+            TextAlign.Left, TextAlign.Start -> Alignment.CenterStart
+            TextAlign.Right, TextAlign.End -> Alignment.CenterEnd
+            else -> Alignment.Center
+        },
     ) {
-        val words = line.words
-        val wordsMatch = remember(line) {
-            words.isNotEmpty() &&
-                words.joinToString("") { it.text }.trim() == line.text.trim()
-        }
         Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = hAlign,
         ) {
-            if (isActive && wordsMatch) {
-                // Kelime zaman damgası varsa her kelime kendi yay animasyonuyla
-                // yanar; sıradaki kelimeler soluk kalır.
-                KaraokeWords(
-                    words = words,
+            val wordsMatch = !useRomanAsMain && line.words.isNotEmpty() &&
+                line.words.joinToString("") { it.text }.trim() == line.text.trim()
+
+            if (isActive && wordsMatch && animationStyle != LyricsAnimationStyle.NONE) {
+                MetrolistWordLyrics(
+                    lineText = primaryText,
+                    words = line.words,
+                    lineEndMs = inferredEndMs,
                     positionProvider = positionProvider,
-                    textStyle = textStyle
+                    textStyle = textStyle,
+                    litColor = textColor,
+                    unlitColor = textColor.copy(alpha = 0.34f),
+                    accentColor = accentColor,
+                    glowEnabled = glowEnabled,
+                    textAlign = textAlign,
+                    animationStyle = animationStyle,
                 )
             } else {
                 Text(
-                    text = line.text,
-                    color = Color.White,
+                    text = primaryText,
+                    color = textColor,
                     style = textStyle,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
-            // Romanizasyon ve çeviri, ana satırın altında küçük yazıyla görünür.
-            // Açılıp kapanırken yumuşakça belirir.
+
+            // Inline backing vocals (Metrolist `LyricsBgReveal`)
+            val hasBg = !line.backgroundText.isNullOrBlank()
             AnimatedVisibility(
-                visible = showRomanization && !line.romanization.isNullOrBlank(),
+                visible = hasBg && (alwaysShowBackgroundLines || isActive || isSelectionMode),
+                enter = fadeIn(tween(280)) + slideInVertically { it / 4 },
+                exit = fadeOut(tween(220)),
+            ) {
+                val bgSize = textSizeSp * 0.62f
+                val bgStyle = textStyle.copy(
+                    fontSize = bgSize.sp,
+                    lineHeight = (bgSize * lineSpacing).sp,
+                )
+                val bgWordsMatch = line.backgroundWords.isNotEmpty() &&
+                    line.backgroundWords.joinToString("") { it.text }.trim() == line.backgroundText?.trim()
+                Box(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                    if (isActive && bgWordsMatch && animationStyle != LyricsAnimationStyle.NONE) {
+                        MetrolistWordLyrics(
+                            lineText = line.backgroundText.orEmpty(),
+                            words = line.backgroundWords,
+                            lineEndMs = line.backgroundWords.maxOfOrNull { it.endMs } ?: inferredEndMs,
+                            positionProvider = positionProvider,
+                            textStyle = bgStyle,
+                            litColor = textColor.copy(alpha = 0.85f),
+                            unlitColor = textColor.copy(alpha = 0.30f),
+                            accentColor = accentColor,
+                            glowEnabled = false,
+                            textAlign = textAlign,
+                            animationStyle = animationStyle,
+                        )
+                    } else {
+                        Text(
+                            text = line.backgroundText.orEmpty(),
+                            color = textColor.copy(alpha = 0.72f),
+                            style = bgStyle,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+
+            // Secondary romanization (or original text when romanizeAsMain is ON)
+            AnimatedVisibility(
+                visible = !secondaryRoman.isNullOrBlank(),
                 enter = fadeIn() + slideInVertically { it / 3 },
-                exit = fadeOut()
+                exit = fadeOut(),
             ) {
                 Text(
-                    text = line.romanization.orEmpty(),
-                    color = Color.White.copy(alpha = 0.72f),
-                    fontSize = (textSizeSp * 0.55f).sp,
+                    text = secondaryRoman.orEmpty(),
+                    color = textColor.copy(alpha = 0.72f),
+                    fontSize = (effectiveSize * 0.54f).sp,
                     fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
+                    textAlign = textAlign,
+                    modifier = Modifier.fillMaxWidth().padding(top = 3.dp),
                 )
             }
+
+            // Translation line
             AnimatedVisibility(
                 visible = showTranslation && !line.translation.isNullOrBlank(),
                 enter = fadeIn() + slideInVertically { it / 3 },
-                exit = fadeOut()
+                exit = fadeOut(),
             ) {
                 Text(
                     text = line.translation.orEmpty(),
-                    color = Color.White.copy(alpha = 0.72f),
-                    fontSize = (textSizeSp * 0.55f).sp,
+                    color = textColor.copy(alpha = 0.68f),
+                    fontSize = (effectiveSize * 0.54f).sp,
                     fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
+                    textAlign = textAlign,
+                    modifier = Modifier.fillMaxWidth().padding(top = 3.dp),
                 )
             }
         }

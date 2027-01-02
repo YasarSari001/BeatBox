@@ -93,6 +93,9 @@ dependencies {
     // Etiket (ID3/Vorbis/MP4) okuma ve yazma.
     implementation("net.jthink:jaudiotagger:3.0.1")
 
+    // WebSocket MQTT-over-WSS (Birlikte Dinle) istemcisi.
+    implementation(libs.okhttp)
+
     testImplementation(kotlin("test"))
 }
 
@@ -107,6 +110,9 @@ compose.desktop {
             // WiX, kurulum paketinde ASCII dışı karakter kabul etmiyor (LGHT0311).
             description = "Neuro music player for Windows"
             vendor = "BlackStack Labs"
+
+            // DesktopConnectServer (jdk.httpserver), WSS/TLS (jdk.crypto.ec) ve Preferences (java.prefs).
+            modules("jdk.httpserver", "jdk.crypto.ec", "java.prefs")
 
             /*
              * Windows paket bilgileri. Simge olmadan kurulan uygulama

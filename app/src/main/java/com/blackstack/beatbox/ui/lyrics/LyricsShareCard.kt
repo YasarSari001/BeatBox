@@ -92,6 +92,7 @@ import androidx.core.content.FileProvider
 import com.blackstack.beatbox.AudioFile
 import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.metadata.ArtworkDecoder
+import com.blackstack.beatbox.metadata.stripParentheticals
 import com.blackstack.beatbox.playback.bitmapCache
 import com.blackstack.beatbox.ui.theme.AuroraBlack
 import kotlinx.coroutines.Dispatchers
@@ -113,10 +114,15 @@ import java.io.FileOutputStream
 /** Kart şablonları. [labelKey] metin anahtarıdır. */
 enum class ShareCardTemplate(val labelKey: String) {
     AURORA("card_template_aurora"),
+    GLASS("card_template_glass"),
+    NEON("card_template_neon"),
+    POLAROID("card_template_polaroid"),
+    VINYL_DISC("card_template_disc"),
+    MAGAZINE("card_template_magazine"),
+    SPOTIFY("card_template_spotify"),
     NIGHT("card_template_night"),
     PAPER("card_template_paper"),
     VINYL("card_template_vinyl"),
-    SPOTIFY("card_template_spotify"),
 }
 
 /** Kartın söz yazı tipi. [family] sistem yazı tipi ailesidir. */
@@ -230,31 +236,46 @@ fun renderShareCard(spec: ShareCardSpec, width: Int = CARD_W): Bitmap {
     // Tüm ölçüler 1080 genişliğe göre yazıldı; farklı genişlikte ölçeklenir.
     val u = width / 1080f
 
-    drawCardBackground(canvas, spec, w, h)
+    val cleanTitle = stripParentheticals(spec.title)
+    val cleanArtist = stripParentheticals(spec.artist)
+    val sanitizedSpec = if (cleanTitle == spec.title && cleanArtist == spec.artist) {
+        spec
+    } else {
+        spec.copy(title = cleanTitle, artist = cleanArtist)
+    }
 
-    val lightText = spec.template != ShareCardTemplate.PAPER || spec.photo != null
+    drawCardBackground(canvas, sanitizedSpec, w, h)
+
+    if (sanitizedSpec.lines.isEmpty()) {
+        renderHeroSongCard(canvas, sanitizedSpec, w, h, u)
+        return bitmap
+    }
+
+    val lightText = (sanitizedSpec.template != ShareCardTemplate.PAPER &&
+        sanitizedSpec.template != ShareCardTemplate.POLAROID) || sanitizedSpec.photo != null
     val textColor = if (lightText) Color.WHITE else Color.rgb(28, 26, 24)
     val mutedColor = if (lightText) 0xB3FFFFFF.toInt() else 0x991C1A18.toInt()
-    val fullSpread = spec.template == ShareCardTemplate.VINYL
-    val spotify = spec.template == ShareCardTemplate.SPOTIFY
-    val typeface = spec.font.typeface
+    val fullSpread = sanitizedSpec.template == ShareCardTemplate.VINYL ||
+        sanitizedSpec.template == ShareCardTemplate.MAGAZINE
+    val spotify = sanitizedSpec.template == ShareCardTemplate.SPOTIFY
+    val typeface = sanitizedSpec.font.typeface
 
-    // Kapak: "Kapak" şablonunda kartın tamamı kapaktır, küçük kapak çizilmez.
-    val coverSize = (if (spec.format == ShareCardFormat.STORY) 360f else 300f) * u
+    // Kapak: "Kapak" ve "Dergi" şablonlarında kartın tamamı kapaktır.
+    val coverSize = (if (sanitizedSpec.format == ShareCardFormat.STORY) 360f else 300f) * u
     val contentTop: Float
     when {
         // Spotify kartı: sol üstte küçük kapak, yanında şarkı adı ve sanatçı.
         spotify -> {
-            val art = 150f * u * spec.artScale
+            val art = 150f * u * sanitizedSpec.artScale
             val artTop = 100f * u
             drawRoundedArtwork(
                 canvas = canvas,
-                artwork = spec.artwork,
+                artwork = sanitizedSpec.artwork,
                 left = 80f * u,
                 top = artTop,
                 size = art,
                 radius = 24f * u,
-                accent = spec.accent,
+                accent = sanitizedSpec.accent,
             )
             val headerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = textColor
@@ -268,46 +289,58 @@ fun renderShareCard(spec: ShareCardSpec, width: Int = CARD_W): Bitmap {
             }
             val textLeft = 80f * u + art + 30f * u
             val maxText = w - textLeft - 80f * u
-            canvas.drawText(ellipsize(spec.title, headerPaint, maxText), textLeft, artTop + 62f * u, headerPaint)
-            canvas.drawText(ellipsize(spec.artist, headerSubPaint, maxText), textLeft, artTop + 108f * u, headerSubPaint)
+            canvas.drawText(ellipsize(sanitizedSpec.title, headerPaint, maxText), textLeft, artTop + 62f * u, headerPaint)
+            canvas.drawText(ellipsize(sanitizedSpec.artist, headerSubPaint, maxText), textLeft, artTop + 108f * u, headerSubPaint)
             contentTop = artTop + art + 110f * u
         }
         !fullSpread -> {
-            val coverTop = (if (spec.format == ShareCardFormat.STORY) 190f else 150f) * u
-            val size = coverSize * spec.artScale
-            drawRoundedArtwork(
-                canvas = canvas,
-                artwork = spec.artwork,
-                left = (w - size) / 2f,
-                top = coverTop,
-                size = size,
-                radius = 40f * u,
-                accent = spec.accent,
-            )
+            val coverTop = (if (sanitizedSpec.format == ShareCardFormat.STORY) 190f else 150f) * u
+            val size = coverSize * sanitizedSpec.artScale
+            if (sanitizedSpec.template == ShareCardTemplate.VINYL_DISC) {
+                drawVinylSleeveArtwork(
+                    canvas = canvas,
+                    artwork = sanitizedSpec.artwork,
+                    left = (w - size * 1.28f) / 2f,
+                    top = coverTop,
+                    size = size,
+                    accent = sanitizedSpec.accent,
+                    u = u,
+                )
+            } else {
+                drawRoundedArtwork(
+                    canvas = canvas,
+                    artwork = sanitizedSpec.artwork,
+                    left = (w - size) / 2f,
+                    top = coverTop,
+                    size = size,
+                    radius = if (sanitizedSpec.template == ShareCardTemplate.POLAROID) 12f * u else 40f * u,
+                    accent = sanitizedSpec.accent,
+                )
+            }
             contentTop = coverTop + size + 100f * u
         }
-        else -> contentTop = (if (spec.format == ShareCardFormat.STORY) 520f else 420f) * u
+        else -> contentTop = (if (sanitizedSpec.format == ShareCardFormat.STORY) 520f else 420f) * u
     }
 
     // Seçili sözler: alanda dikey ortalanır, taşarsa yazı küçülür.
     val titleY = h - 240f * u
     val blockBottom = titleY - 90f * u
     val blockHeight = (blockBottom - contentTop).coerceAtLeast(200f * u)
-    val text = spec.lines.joinToString("\n")
-    var textSize = when (spec.lines.size) {
+    val text = sanitizedSpec.lines.joinToString("\n")
+    var textSize = when (sanitizedSpec.lines.size) {
         0, 1 -> 76f
         2 -> 66f
         else -> 56f
     } * u
-    var layout = buildLyricsLayout(text, textSize, w - 240f * u, textColor, fullSpread, typeface, spec.align)
+    var layout = buildLyricsLayout(text, textSize, w - 240f * u, textColor, fullSpread, typeface, sanitizedSpec.align)
     var guard = 0
     while (layout.height > blockHeight && textSize > 34f * u && guard < 24) {
         textSize -= 3f * u
-        layout = buildLyricsLayout(text, textSize, w - 240f * u, textColor, fullSpread, typeface, spec.align)
+        layout = buildLyricsLayout(text, textSize, w - 240f * u, textColor, fullSpread, typeface, sanitizedSpec.align)
         guard++
     }
     // Giriş animasyonu: söz satırı aşağıdan yükselip belirir.
-    val reveal = spec.lyricReveal.coerceIn(0f, 1f)
+    val reveal = sanitizedSpec.lyricReveal.coerceIn(0f, 1f)
     canvas.save()
     canvas.translate(
         120f * u,
@@ -331,7 +364,7 @@ fun renderShareCard(spec: ShareCardSpec, width: Int = CARD_W): Bitmap {
         textAlign = Paint.Align.CENTER
     }
     val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = spec.accent or 0xFF000000.toInt()
+        color = sanitizedSpec.accent or 0xFF000000.toInt()
         this.textSize = 26f * u
         letterSpacing = 0.24f
         this.typeface = Typeface.create(typeface, Typeface.BOLD)
@@ -341,29 +374,262 @@ fun renderShareCard(spec: ShareCardSpec, width: Int = CARD_W): Bitmap {
     if (spotify) {
         // Şarkı adı üstte; altta yalnızca ince bir imza satırı kalır.
         footerPaint.textAlign = Paint.Align.LEFT
-        canvas.drawText(spec.footer.uppercase(), 80f * u, h - 110f * u, footerPaint)
+        canvas.drawText(sanitizedSpec.footer.uppercase(), 80f * u, h - 110f * u, footerPaint)
     } else {
-        canvas.drawText(ellipsize(spec.title, titlePaint, w - 200f * u), w / 2f, titleY, titlePaint)
-        canvas.drawText(ellipsize(spec.artist, artistPaint, w - 200f * u), w / 2f, titleY + 50f * u, artistPaint)
+        canvas.drawText(ellipsize(sanitizedSpec.title, titlePaint, w - 200f * u), w / 2f, titleY, titlePaint)
+        canvas.drawText(ellipsize(sanitizedSpec.artist, artistPaint, w - 200f * u), w / 2f, titleY + 50f * u, artistPaint)
 
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = mutedColor }
         canvas.drawRect(w / 2f - 40f * u, titleY + 84f * u, w / 2f + 40f * u, titleY + 86f * u, linePaint)
-        canvas.drawText(spec.footer.uppercase(), w / 2f, titleY + 130f * u, footerPaint)
+        canvas.drawText(sanitizedSpec.footer.uppercase(), w / 2f, titleY + 130f * u, footerPaint)
     }
 
     // Video karelerinde altta ince ilerleme çubuğu.
-    spec.progress?.let { value ->
+    sanitizedSpec.progress?.let { value ->
         val barLeft = 120f * u
         val barRight = w - 120f * u
         val barY = h - 60f * u
         val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33FFFFFF }
-        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = spec.accent or 0xFF000000.toInt() }
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = sanitizedSpec.accent or 0xFF000000.toInt() }
         canvas.drawRoundRect(RectF(barLeft, barY, barRight, barY + 6f * u), 3f * u, 3f * u, trackPaint)
         val filled = barLeft + (barRight - barLeft) * value.coerceIn(0f, 1f)
         canvas.drawRoundRect(RectF(barLeft, barY, filled, barY + 6f * u), 3f * u, 3f * u, fillPaint)
     }
 
     return bitmap
+}
+
+/** Şarkı kartı (söz satırı yokken) için ortalanmış, şablona özel hero düzeni. */
+private fun renderHeroSongCard(canvas: Canvas, spec: ShareCardSpec, w: Float, h: Float, u: Float) {
+    val accentSolid = spec.accent or 0xFF000000.toInt()
+    val typeface = spec.font.typeface
+    val isStory = spec.format == ShareCardFormat.STORY
+    val lightText = (spec.template != ShareCardTemplate.PAPER &&
+        spec.template != ShareCardTemplate.POLAROID) || spec.photo != null
+    val textColor = if (lightText) Color.WHITE else Color.rgb(28, 26, 24)
+    val mutedColor = if (lightText) 0xB8FFFFFF.toInt() else 0xA01C1A18.toInt()
+
+    val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = textColor
+        this.textSize = (if (spec.template == ShareCardTemplate.MAGAZINE) 64f else 52f) * u
+        this.typeface = Typeface.create(typeface, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+    }
+    val artistPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = mutedColor
+        this.textSize = 34f * u
+        this.typeface = typeface
+        textAlign = Paint.Align.CENTER
+    }
+    val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = accentSolid
+        this.textSize = 24f * u
+        letterSpacing = 0.24f
+        this.typeface = Typeface.create(typeface, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+    }
+
+    when (spec.template) {
+        ShareCardTemplate.POLAROID -> {
+            val frameW = w * 0.78f
+            val pad = 42f * u
+            val artSize = frameW - pad * 2f
+            val chinH = (if (isStory) 270f else 235f) * u
+            val frameH = pad + artSize + chinH
+            val left = (w - frameW) / 2f
+            val top = (h - frameH) / 2f
+            val rect = RectF(left, top, left + frameW, top + frameH)
+            val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFFFFFFF.toInt()
+                setShadowLayer(42f * u, 0f, 18f * u, 0x38000000)
+            }
+            canvas.drawRoundRect(rect, 18f * u, 18f * u, shadow)
+            drawRoundedArtwork(canvas, spec.artwork, left + pad, top + pad, artSize, 8f * u, spec.accent)
+
+            val darkTitle = TextPaint(titlePaint).apply {
+                color = Color.rgb(26, 24, 22)
+                textSize = 46f * u
+            }
+            val darkArtist = TextPaint(artistPaint).apply {
+                color = Color.argb(175, 28, 26, 24)
+                textSize = 31f * u
+            }
+            val textTop = top + pad + artSize + 78f * u
+            canvas.drawText(ellipsize(spec.title, darkTitle, artSize), w / 2f, textTop, darkTitle)
+            canvas.drawText(ellipsize(spec.artist, darkArtist, artSize), w / 2f, textTop + 48f * u, darkArtist)
+            drawMiniPlaybackBar(canvas, left + pad + 24f * u, left + frameW - pad - 24f * u, textTop + 90f * u, u, accentSolid, dark = false)
+            canvas.drawText(spec.footer.uppercase(), w / 2f, top + frameH - 36f * u, footerPaint)
+        }
+        ShareCardTemplate.VINYL_DISC -> {
+            val artSize = (if (isStory) 500f else 460f) * u
+            val combinedW = artSize * 1.38f
+            val startX = (w - combinedW) / 2f
+            val artTop = h * (if (isStory) 0.24f else 0.16f)
+            drawVinylSleeveArtwork(canvas, spec.artwork, startX, artTop, artSize, spec.accent, u)
+            val textTop = artTop + artSize + 110f * u
+            canvas.drawText(ellipsize(spec.title, titlePaint, w - 160f * u), w / 2f, textTop, titlePaint)
+            canvas.drawText(ellipsize(spec.artist, artistPaint, w - 160f * u), w / 2f, textTop + 52f * u, artistPaint)
+            drawMiniPlaybackBar(canvas, 180f * u, w - 180f * u, textTop + 108f * u, u, accentSolid, dark = true)
+            canvas.drawText(spec.footer.uppercase(), w / 2f, h - 92f * u, footerPaint)
+        }
+        ShareCardTemplate.GLASS -> {
+            val cardW = w * 0.80f
+            val cardH = (if (isStory) 1060f else 940f) * u
+            val left = (w - cardW) / 2f
+            val top = (h - cardH) / 2f
+            val cardRect = RectF(left, top, left + cardW, top + cardH)
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x26FFFFFF }
+            val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 3f * u
+                color = 0x52FFFFFF
+            }
+            canvas.drawRoundRect(cardRect, 48f * u, 48f * u, fill)
+            canvas.drawRoundRect(cardRect, 48f * u, 48f * u, stroke)
+            val artSize = cardW - 140f * u
+            val artTop = top + 72f * u
+            drawRoundedArtwork(canvas, spec.artwork, (w - artSize) / 2f, artTop, artSize, 36f * u, spec.accent)
+            val textTop = artTop + artSize + 86f * u
+            canvas.drawText(ellipsize(spec.title, titlePaint, cardW - 96f * u), w / 2f, textTop, titlePaint)
+            canvas.drawText(ellipsize(spec.artist, artistPaint, cardW - 96f * u), w / 2f, textTop + 50f * u, artistPaint)
+            drawMiniPlaybackBar(canvas, left + 76f * u, left + cardW - 76f * u, textTop + 104f * u, u, accentSolid, dark = true)
+            canvas.drawText(spec.footer.uppercase(), w / 2f, top + cardH - 46f * u, footerPaint)
+        }
+        ShareCardTemplate.NEON -> {
+            val artSize = (if (isStory) 560f else 500f) * u
+            val artLeft = (w - artSize) / 2f
+            val artTop = h * (if (isStory) 0.22f else 0.14f)
+            val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 10f * u
+                color = withAlpha(accentSolid, 0.85f)
+                setShadowLayer(44f * u, 0f, 0f, accentSolid)
+            }
+            val frameRect = RectF(artLeft - 10f * u, artTop - 10f * u, artLeft + artSize + 10f * u, artTop + artSize + 10f * u)
+            canvas.drawRoundRect(frameRect, 44f * u, 44f * u, glowPaint)
+            drawRoundedArtwork(canvas, spec.artwork, artLeft, artTop, artSize, 36f * u, spec.accent)
+
+            val textTop = artTop + artSize + 110f * u
+            titlePaint.setShadowLayer(18f * u, 0f, 0f, withAlpha(accentSolid, 0.7f))
+            canvas.drawText(ellipsize(spec.title, titlePaint, w - 160f * u), w / 2f, textTop, titlePaint)
+            canvas.drawText(ellipsize(spec.artist, artistPaint, w - 160f * u), w / 2f, textTop + 54f * u, artistPaint)
+            drawMiniPlaybackBar(canvas, 170f * u, w - 170f * u, textTop + 114f * u, u, accentSolid, dark = true)
+
+            val pillW = 240f * u
+            val pillH = 52f * u
+            val pillRect = RectF((w - pillW) / 2f, h - 126f * u, (w + pillW) / 2f, h - 126f * u + pillH)
+            val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = withAlpha(accentSolid, 0.22f)
+            }
+            val pillStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 2.5f * u
+                color = accentSolid
+            }
+            canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, pillPaint)
+            canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, pillStroke)
+            canvas.drawText(spec.footer.uppercase(), w / 2f, pillRect.centerY() + 9f * u, footerPaint)
+        }
+        ShareCardTemplate.MAGAZINE -> {
+            val leftMargin = 88f * u
+            val headerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xCCFFFFFF.toInt()
+                this.textSize = 24f * u
+                letterSpacing = 0.28f
+                this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            }
+            canvas.drawText("NOW PLAYING  ·  ${spec.footer.uppercase()}", leftMargin, 126f * u, headerPaint)
+            val accentBar = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accentSolid }
+            canvas.drawRect(leftMargin, 148f * u, leftMargin + 96f * u, 154f * u, accentBar)
+
+            val bottomY = h - 130f * u
+            drawMiniPlaybackBar(canvas, leftMargin, w - leftMargin, bottomY, u, accentSolid, dark = true)
+            val magArtist = TextPaint(artistPaint).apply {
+                textAlign = Paint.Align.LEFT
+                textSize = 36f * u
+                color = 0xD9FFFFFF.toInt()
+            }
+            val magTitle = TextPaint(titlePaint).apply {
+                textAlign = Paint.Align.LEFT
+                textSize = 68f * u
+                setShadowLayer(20f * u, 0f, 6f * u, 0x99000000.toInt())
+            }
+            canvas.drawText(ellipsize(spec.artist, magArtist, w - leftMargin * 2f), leftMargin, bottomY - 62f * u, magArtist)
+            canvas.drawText(ellipsize(spec.title, magTitle, w - leftMargin * 2f), leftMargin, bottomY - 122f * u, magTitle)
+            canvas.drawRect(leftMargin, bottomY - 208f * u, leftMargin + 72f * u, bottomY - 200f * u, accentBar)
+        }
+        else -> {
+            val artSize = (if (isStory) 560f else 500f) * u
+            val artTop = h * (if (isStory) 0.22f else 0.14f)
+            drawRoundedArtwork(canvas, spec.artwork, (w - artSize) / 2f, artTop, artSize, 42f * u, spec.accent)
+            val textTop = artTop + artSize + 104f * u
+            canvas.drawText(ellipsize(spec.title, titlePaint, w - 160f * u), w / 2f, textTop, titlePaint)
+            canvas.drawText(ellipsize(spec.artist, artistPaint, w - 160f * u), w / 2f, textTop + 52f * u, artistPaint)
+            drawMiniPlaybackBar(canvas, 180f * u, w - 180f * u, textTop + 108f * u, u, accentSolid, dark = lightText)
+            canvas.drawText(spec.footer.uppercase(), w / 2f, h - 94f * u, footerPaint)
+        }
+    }
+}
+
+/** Gerçekçi plak + albüm kılıfı çizimi (VINYL_DISC şablonu). */
+private fun drawVinylSleeveArtwork(
+    canvas: Canvas,
+    artwork: Bitmap?,
+    left: Float,
+    top: Float,
+    size: Float,
+    accent: Int,
+    u: Float,
+) {
+    val cx = left + size * 0.90f
+    val cy = top + size / 2f
+    val radius = size * 0.46f
+
+    // Plak gölgesi ve ana disk
+    val discPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFF101015.toInt()
+        setShadowLayer(26f * u, 0f, 10f * u, 0x88000000.toInt())
+    }
+    canvas.drawCircle(cx, cy, radius, discPaint)
+
+    // İnce plak oluk halkaları
+    val groovePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.6f * u
+        color = 0x24FFFFFF
+    }
+    for (ring in 1..6) {
+        canvas.drawCircle(cx, cy, radius * (0.48f + ring * 0.075f), groovePaint)
+    }
+
+    // Merkez etiket ve iğne deliği
+    val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent or 0xFF000000.toInt() }
+    canvas.drawCircle(cx, cy, radius * 0.34f, labelPaint)
+    val spindlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0C0C12.toInt() }
+    canvas.drawCircle(cx, cy, radius * 0.08f, spindlePaint)
+
+    // Öndeki kare albüm kılıfı
+    drawRoundedArtwork(canvas, artwork, left, top, size, 24f * u, accent)
+}
+
+/** Şarkı kartında zarif dekoratif ilerleme çubuğu ve zaman göstergesi. */
+private fun drawMiniPlaybackBar(
+    canvas: Canvas,
+    left: Float,
+    right: Float,
+    y: Float,
+    u: Float,
+    accent: Int,
+    dark: Boolean,
+) {
+    val trackColor = if (dark) 0x38FFFFFF else 0x28000000
+    val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent }
+    val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = trackColor }
+    val barH = 7f * u
+    val progressX = left + (right - left) * 0.42f
+    canvas.drawRoundRect(RectF(left, y, right, y + barH), barH / 2f, barH / 2f, trackPaint)
+    canvas.drawRoundRect(RectF(left, y, progressX, y + barH), barH / 2f, barH / 2f, fillPaint)
+    canvas.drawCircle(progressX, y + barH / 2f, 11f * u, fillPaint)
 }
 
 /** Şablona göre arka planı çizer. */
@@ -415,6 +681,100 @@ private fun drawCardBackground(canvas: Canvas, spec: ShareCardSpec, w: Float, h:
             }
             // Yazı okunurluğu için koyu perde.
             canvas.drawRect(0f, 0f, w, h, fill.apply { shader = null; color = 0xB3000000.toInt() })
+        }
+        ShareCardTemplate.GLASS -> {
+            val art = spec.artwork
+            if (art != null) {
+                drawCoverCropped(canvas, art, w, h)
+                canvas.drawRect(0f, 0f, w, h, fill.apply { color = 0x800B0E1A.toInt() })
+            } else {
+                fill.shader = LinearGradient(
+                    0f, 0f, w, h,
+                    intArrayOf(withAlpha(spec.accent, 0.72f), 0xFF101326.toInt(), 0xFF090A14.toInt()),
+                    floatArrayOf(0f, 0.5f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+                canvas.drawRect(0f, 0f, w, h, fill)
+                fill.shader = null
+            }
+            if (spec.lines.isNotEmpty()) {
+                val u = w / 1080f
+                val inset = 56f * u
+                val frame = RectF(inset, inset, w - inset, h - inset)
+                canvas.drawRoundRect(frame, 44f * u, 44f * u, fill.apply { color = 0x20FFFFFF })
+                val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 2.5f * u
+                    color = 0x45FFFFFF
+                }
+                canvas.drawRoundRect(frame, 44f * u, 44f * u, border)
+            }
+        }
+        ShareCardTemplate.NEON -> {
+            canvas.drawRect(0f, 0f, w, h, fill.apply { color = 0xFF060714.toInt() })
+            val glow1 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = android.graphics.RadialGradient(
+                    w * 0.2f, h * 0.2f, w * 0.75f,
+                    withAlpha(spec.accent, 0.52f), 0x00000000, Shader.TileMode.CLAMP,
+                )
+            }
+            val glow2 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = android.graphics.RadialGradient(
+                    w * 0.85f, h * 0.82f, w * 0.7f,
+                    0x5500E5FF, 0x00000000, Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.drawRect(0f, 0f, w, h, glow1)
+            canvas.drawRect(0f, 0f, w, h, glow2)
+        }
+        ShareCardTemplate.POLAROID -> {
+            fill.shader = LinearGradient(
+                0f, 0f, w, h,
+                0xFFEAE3D6.toInt(),
+                0xFFD8CEBD.toInt(),
+                Shader.TileMode.CLAMP,
+            )
+            canvas.drawRect(0f, 0f, w, h, fill)
+            fill.shader = null
+        }
+        ShareCardTemplate.VINYL_DISC -> {
+            fill.shader = LinearGradient(
+                0f, 0f, w, h,
+                intArrayOf(0xFF1A1628.toInt(), withAlpha(spec.accent, 0.24f), 0xFF09090F.toInt()),
+                floatArrayOf(0f, 0.5f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+            canvas.drawRect(0f, 0f, w, h, fill)
+            fill.shader = null
+        }
+        ShareCardTemplate.MAGAZINE -> {
+            val art = spec.artwork
+            if (art != null) {
+                drawCoverCropped(canvas, art, w, h)
+            } else {
+                fill.shader = LinearGradient(
+                    0f, 0f, w, h,
+                    withAlpha(spec.accent, 0.88f),
+                    0xFF0E0E18.toInt(),
+                    Shader.TileMode.CLAMP,
+                )
+                canvas.drawRect(0f, 0f, w, h, fill)
+            }
+            fill.shader = LinearGradient(
+                0f, 0f, 0f, h,
+                intArrayOf(0x66000000, 0x33000000, 0xD9000000.toInt()),
+                floatArrayOf(0f, 0.45f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+            canvas.drawRect(0f, 0f, w, h, fill)
+            fill.shader = null
+            val u = w / 1080f
+            val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 2f * u
+                color = 0x44FFFFFF
+            }
+            canvas.drawRect(36f * u, 36f * u, w - 36f * u, h - 36f * u, border)
         }
         // Spotify kartı: koyu zemin, üstte şarkı renginden ışık.
         ShareCardTemplate.SPOTIFY -> {
@@ -1508,6 +1868,21 @@ private fun TemplateChip(
         )
         ShareCardTemplate.VINYL -> Brush.linearGradient(
             listOf(accent.copy(alpha = 0.55f), ComposeColor(0xFF2A2A33))
+        )
+        ShareCardTemplate.GLASS -> Brush.linearGradient(
+            listOf(accent.copy(alpha = 0.6f), ComposeColor(0xFF20253A), ComposeColor(0xFF0D1020))
+        )
+        ShareCardTemplate.NEON -> Brush.linearGradient(
+            listOf(accent.copy(alpha = 0.88f), ComposeColor(0xFF060714), ComposeColor(0xFF00E5FF))
+        )
+        ShareCardTemplate.POLAROID -> Brush.linearGradient(
+            listOf(ComposeColor(0xFFFFFFFF), ComposeColor(0xFFEAE3D6))
+        )
+        ShareCardTemplate.VINYL_DISC -> Brush.linearGradient(
+            listOf(ComposeColor(0xFF1F1A30), ComposeColor(0xFF09090F))
+        )
+        ShareCardTemplate.MAGAZINE -> Brush.verticalGradient(
+            listOf(accent.copy(alpha = 0.72f), ComposeColor(0xFF101018))
         )
         ShareCardTemplate.SPOTIFY -> Brush.verticalGradient(
             listOf(accent.copy(alpha = 0.75f), ComposeColor(0xFF121212))

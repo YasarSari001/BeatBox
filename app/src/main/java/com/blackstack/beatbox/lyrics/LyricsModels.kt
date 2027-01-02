@@ -32,6 +32,8 @@ import android.content.Context
 data class LyricsWord(
     val text: String,
     val startMs: Long,
+    val endMs: Long = 0L,
+    val isBackground: Boolean = false,
 )
 
 /**
@@ -42,6 +44,12 @@ data class LyricsWord(
  * @property words Optional word-level timings for karaoke highlighting
  * @property translation Optional line translation (x-translation)
  * @property romanization Optional line romanization (x-romanization)
+ * @property endTimeMs Optional explicit line end timestamp in milliseconds
+ * @property agent Optional singer/agent identifier (e.g., "v1", "v2", "v1000")
+ * @property isBackground True when this entire line is a backing vocal
+ * @property backgroundText Optional inline backing vocal text
+ * @property backgroundWords Optional word-level timings for inline backing vocals
+ * @property songPart Optional section label (Verse, Chorus, Bridge, ...)
  */
 data class SyncedLyricsLine(
     val timestampMs: Long,
@@ -49,13 +57,19 @@ data class SyncedLyricsLine(
     val words: List<LyricsWord> = emptyList(),
     val translation: String? = null,
     val romanization: String? = null,
+    val endTimeMs: Long? = null,
+    val agent: String? = null,
+    val isBackground: Boolean = false,
+    val backgroundText: String? = null,
+    val backgroundWords: List<LyricsWord> = emptyList(),
+    val songPart: String? = null,
 )
 
 /**
  * Represents complete synchronized lyrics for a song
  * 
  * @property lines List of synced lyrics lines sorted by timestamp
- * @property metadata Optional metadata extracted from LRC file
+ * @property metadata Optional metadata extracted from LRC/TTML/MLX file
  */
 data class SyncedLyrics(
     val lines: List<SyncedLyricsLine>,
@@ -63,14 +77,48 @@ data class SyncedLyrics(
 )
 
 /**
- * Metadata extracted from LRC file tags
+ * Timing precision of a lyrics document, mirroring Metrolist's `LyricsTimingKind`.
+ */
+enum class LyricsTimingKind {
+    UNSYNCED,
+    LINE_SYNCED,
+    WORD_SYNCED,
+}
+
+/**
+ * Determines whether [this] lyrics document has word-level, line-level, or no timing.
+ */
+fun SyncedLyrics.timingKind(): LyricsTimingKind {
+    if (lines.any { line ->
+            val allWords = line.words + line.backgroundWords
+            allWords.any { it.endMs > it.startMs } || line.words.size >= 2
+        }
+    ) {
+        return LyricsTimingKind.WORD_SYNCED
+    }
+    val nonEmpty = lines.filter { it.text.isNotBlank() || !it.backgroundText.isNullOrBlank() || it.words.isNotEmpty() }
+    val hasLineTiming = when {
+        nonEmpty.isEmpty() -> false
+        nonEmpty.size == 1 -> nonEmpty.first().timestampMs > 0L || (nonEmpty.first().endTimeMs ?: 0L) > 0L
+        else -> {
+            val firstTs = nonEmpty.first().timestampMs
+            nonEmpty.any { it.timestampMs != firstTs }
+        }
+    }
+    return if (hasLineTiming) LyricsTimingKind.LINE_SYNCED else LyricsTimingKind.UNSYNCED
+}
+
+/**
+ * Metadata extracted from LRC/TTML/MLX file tags
  * 
  * @property title Song title from [ti:] tag
  * @property artist Artist name from [ar:] tag
  * @property album Album name from [al:] tag
  * @property by Creator/author from [by:] tag
  * @property offset Timing offset in milliseconds from [offset:] tag
- * @property source Source of the lyrics (e.g., "LRCLIB", "Lyrics.ovh", "local", "cache")
+ * @property source Source of the lyrics (e.g., "BetterLyrics", "LRCLIB", "Paxsenix", "local")
+ * @property songwriters Optional songwriter credits
+ * @property agents Optional agent ID -> type map ("person", "group", "other")
  */
 data class LyricsMetadata(
     val title: String? = null,
@@ -79,6 +127,8 @@ data class LyricsMetadata(
     val by: String? = null,
     val offset: Long = 0L,
     val source: String? = null,
+    val songwriters: List<String> = emptyList(),
+    val agents: Map<String, String> = emptyMap(),
 )
 
 /**

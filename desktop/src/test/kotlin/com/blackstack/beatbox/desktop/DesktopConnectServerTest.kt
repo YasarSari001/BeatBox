@@ -51,8 +51,27 @@ class DesktopConnectServerTest {
             assertEquals(200, post.responseCode)
             post.disconnect()
             assertEquals(ConnectAction.NEXT, received?.action)
+            assertTrue(server.isClientConnected())
+            assertNotNull(server.lastClientAddress)
         } finally {
             server.stop()
         }
+    }
+
+    @Test
+    fun `arayuz onceliklendirmesi gercek ag adaptoru sanal adaptorlerin ustunde tutar`() {
+        val wifi = DesktopConnectServer.interfacePriority("wlan0", "Intel(R) Wi-Fi 6 AX201", "192.168.1.25")
+        val ethernet = DesktopConnectServer.interfacePriority("eth0", "Realtek PCIe GbE Family Controller Ethernet", "192.168.1.50")
+        val wsl = DesktopConnectServer.interfacePriority("eth1", "vEthernet (WSL)", "172.24.0.1")
+        val vbox = DesktopConnectServer.interfacePriority("eth2", "VirtualBox Host-Only Ethernet Adapter", "192.168.56.1")
+        val vmware = DesktopConnectServer.interfacePriority("eth3", "VMware Network Adapter VMnet8", "192.168.152.1")
+        val tailscale = DesktopConnectServer.interfacePriority("tun0", "Tailscale Tunnel", "100.64.0.1")
+
+        assertTrue(wifi > wsl)
+        assertTrue(wifi > vbox)
+        assertTrue(wifi > vmware)
+        assertTrue(wifi > tailscale)
+        assertTrue(ethernet > wsl)
+        assertTrue(ethernet > vbox)
     }
 }

@@ -128,16 +128,26 @@ internal fun findLyricsLineIndex(lines: List<SyncedLyricsLine>, positionMs: Long
     return result
 }
 
-/** Tüm satır ve kelime zamanlarını eşit miktarda kaydırır. */
+/** Tüm satır, bitiş, arka vokal ve kelime zamanlarını eşit miktarda kaydırır. */
 internal fun shiftLyrics(lyrics: SyncedLyrics, offsetMs: Long): SyncedLyrics {
     if (offsetMs == 0L) return lyrics
     return lyrics.copy(
         lines = lyrics.lines.map { line ->
             line.copy(
                 timestampMs = (line.timestampMs + offsetMs).coerceAtLeast(0L),
+                endTimeMs = line.endTimeMs?.let { (it + offsetMs).coerceAtLeast(0L) },
                 words = line.words.map { word ->
-                    word.copy(startMs = (word.startMs + offsetMs).coerceAtLeast(0L))
-                }
+                    word.copy(
+                        startMs = (word.startMs + offsetMs).coerceAtLeast(0L),
+                        endMs = if (word.endMs > 0L) (word.endMs + offsetMs).coerceAtLeast(0L) else 0L,
+                    )
+                },
+                backgroundWords = line.backgroundWords.map { word ->
+                    word.copy(
+                        startMs = (word.startMs + offsetMs).coerceAtLeast(0L),
+                        endMs = if (word.endMs > 0L) (word.endMs + offsetMs).coerceAtLeast(0L) else 0L,
+                    )
+                },
             )
         }
     )

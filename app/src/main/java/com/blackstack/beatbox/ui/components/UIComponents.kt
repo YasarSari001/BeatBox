@@ -32,6 +32,7 @@ import com.blackstack.beatbox.AudioFile
 import com.blackstack.beatbox.AuthProvider
 import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.UserProfile
+import com.blackstack.beatbox.metadata.stripParentheticals
 
 // ═══════════════════════════════════════════
 // UI COMPONENTS
@@ -206,8 +207,8 @@ fun loadAudioFilesAndFolders(ctx: Context, minSec: Int, selected: Set<String>): 
                     
                     val audioFile = AudioFile(
                         id = id,
-                        title = cursor.getString(1) ?: "Unknown",
-                        artist = cursor.getString(2) ?: "Unknown",
+                        title = stripParentheticals(cursor.getString(1) ?: "Unknown"),
+                        artist = stripParentheticals(cursor.getString(2) ?: "Unknown"),
                         duration = cursor.getLong(3),
                         uri = audioUri,
                         albumId = cursor.getLong(4),

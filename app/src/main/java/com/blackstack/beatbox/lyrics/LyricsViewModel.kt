@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.blackstack.beatbox.AudioFile
 import com.blackstack.beatbox.Strings
+import com.blackstack.beatbox.metadata.stripParentheticals
 
 /**
  * ViewModel for managing lyrics state and playback synchronization
@@ -67,40 +68,37 @@ class LyricsViewModel(
     /**
      * Allows searching for lyrics manually with custom track/artist search query
      */
-    fun searchLyricsManually(trackName: String, artistName: String, songId: Long? = null) {
+    fun searchLyricsManually(
+        trackName: String,
+        artistName: String,
+        songId: Long? = null,
+        prefs: LyricsPreferences? = null,
+    ) {
         loadJob?.cancel()
+        val cleanTrack = stripParentheticals(trackName)
+        val cleanArtist = stripParentheticals(artistName)
+        val effectivePrefs = prefs ?: LyricsPreferences(
+            enabledProviders = LyricsPreferences.DEFAULT_ENABLED,
+            textSizeSp = LyricsPreferences.DEFAULT_TEXT_SIZE,
+            glowEnabled = true,
+            clickToSeek = true,
+        )
         loadJob = viewModelScope.launch {
             _lyricsState.value = LyricsState.Loading
             try {
-                val result = withContext(Dispatchers.IO) {
-                    MultiProviderLyricsClient.fetchLyricsFromAllProviders(
-                        trackName = trackName,
-                        artistName = artistName,
-                        duration = 0,
-                        skipCache = true
+                val lyrics = withContext(Dispatchers.IO) {
+                    MultiProviderLyricsClient.fetchBestSyncedLyrics(
+                        originalTrack = cleanTrack,
+                        originalArtist = cleanArtist,
+                        durationMs = 0L,
+                        album = null,
+                        prefs = effectivePrefs,
+                        skipCache = true,
+                        preferredLang = strings.lang.code,
                     )
                 }
-                if (result != null && !result.first.isNullOrBlank()) {
-                    val lyricsText = result.first!!
-                    val source = result.second
-                    val parseResult = LRCParser.parse(lyricsText)
-                    val parsed = parseResult.getOrNull()
-                    val lyrics = if (parsed != null) {
-                        parsed.copy(metadata = parsed.metadata.copy(source = source))
-                    } else {
-                        val rawLines = lyricsText.lines().map { it.trim() }.filter { it.isNotBlank() }
-                        val lines = if (rawLines.isNotEmpty()) {
-                            rawLines.mapIndexed { index, lineText -> SyncedLyricsLine(index * 3000L, lineText) }
-                        } else {
-                            listOf(SyncedLyricsLine(0, lyricsText))
-                        }
-                        SyncedLyrics(
-                            lines = lines,
-                            metadata = LyricsMetadata(title = trackName, artist = artistName, source = source)
-                        )
-                    }
-                    // Elle bulunan sözler de cihaza kaydedilir; internet
-                    // yokken aynı şarkıda sözler yine görünür.
+                if (lyrics != null) {
+                    val source = lyrics.metadata.source ?: "api"
                     if (songId != null) {
                         withContext(Dispatchers.IO) {
                             runCatching { lyricsProvider?.cacheLyrics(songId, lyrics, source) }
@@ -114,6 +112,39 @@ class LyricsViewModel(
                 _lyricsState.value = LyricsState.Error(e.message ?: strings.get("lyrics_search_error"))
             }
         }
+    }
+
+    /** Saves user-edited raw LRC/MLX/plain lyrics with source `"User"`. */
+    fun saveEditedLyrics(audio: AudioFile, rawText: String): Boolean {
+        val trimmed = rawText.trim()
+        if (trimmed.isEmpty()) return false
+        val parsed = LRCParser.parse(trimmed).getOrNull()?.let {
+            it.copy(
+                metadata = it.metadata.copy(
+                    title = it.metadata.title ?: audio.title,
+                    artist = it.metadata.artist ?: audio.artist,
+                    album = it.metadata.album ?: audio.albumName,
+                    source = "User",
+                ),
+            )
+        } ?: run {
+            val plainLines = trimmed.lines().map { it.trim() }.filter { it.isNotEmpty() }
+            if (plainLines.isEmpty()) return false
+            SyncedLyrics(
+                lines = plainLines.mapIndexed { idx, text -> SyncedLyricsLine(idx * 3000L, text) },
+                metadata = LyricsMetadata(
+                    title = audio.title,
+                    artist = audio.artist,
+                    album = audio.albumName,
+                    source = "User",
+                ),
+            )
+        }
+        _lyricsState.value = LyricsState.Success(parsed)
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { lyricsProvider?.cacheLyrics(audio.id, parsed, "User") }
+        }
+        return true
     }
 
     /**

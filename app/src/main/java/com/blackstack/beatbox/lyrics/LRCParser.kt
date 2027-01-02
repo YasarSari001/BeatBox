@@ -48,6 +48,14 @@ object LRCParser {
      * @return Result containing SyncedLyrics on success, or error on failure
      */
     fun parse(lrcContent: String): Result<SyncedLyrics> {
+        if (MetrolistMlxCodec.isMlxFormat(lrcContent)) {
+            val decoded = MetrolistMlxCodec.decode(lrcContent)
+            return if (decoded != null) {
+                Result.success(decoded)
+            } else {
+                Result.failure(IllegalArgumentException("MLX lyrics content is empty"))
+            }
+        }
         return try {
             val lines = mutableListOf<SyncedLyricsLine>()
             val metadataMap = mutableMapOf<String, String>()
@@ -284,7 +292,13 @@ object LRCParser {
             }
         }
 
-        val nonEmptyWords = words.filter { it.text.isNotEmpty() }
+        val nonEmptyWords = mutableListOf<LyricsWord>()
+        for (i in words.indices) {
+            val w = words[i]
+            if (w.text.isEmpty()) continue
+            val inferredEnd = words.getOrNull(i + 1)?.startMs?.takeIf { it >= w.startMs } ?: 0L
+            nonEmptyWords += if (w.endMs > 0L) w else w.copy(endMs = inferredEnd)
+        }
         if (nonEmptyWords.isEmpty()) {
             return ParsedLine("", emptyList())
         }

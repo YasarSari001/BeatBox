@@ -63,9 +63,32 @@ import androidx.core.content.edit
 import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.integrations.ListenBrainzClient
 import com.blackstack.beatbox.integrations.ListenBrainzSettings
+import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.FormatAlignCenter
+import androidx.compose.material.icons.rounded.FormatLineSpacing
+import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material3.FilterChip
+import com.blackstack.beatbox.lyrics.LyricsAnimationStyle
+import com.blackstack.beatbox.lyrics.LyricsDatabase
 import com.blackstack.beatbox.lyrics.LyricsPreferences
+import com.blackstack.beatbox.lyrics.LyricsTextAlignment
 import com.blackstack.beatbox.ui.components.iconButtonShadow
+import com.blackstack.beatbox.ui.player.LyricsAnimationPreviewCard
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
@@ -76,7 +99,7 @@ import kotlinx.coroutines.launch
  * servisler bilinçli olarak yok; yalnızca burada yapılandırılabilen ve gerçekten
  * çalışan entegrasyonlar gösterilir.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun IntegrationsScreen(
     strings: Strings,
@@ -89,7 +112,8 @@ fun IntegrationsScreen(
     var token by remember { mutableStateOf(stringsToken(prefs)) }
     var enabled by remember { mutableStateOf(ListenBrainzSettings.load(prefs).enabled) }
     var nowPlaying by remember { mutableStateOf(ListenBrainzSettings.load(prefs).nowPlaying) }
-    var providers by remember { mutableStateOf(LyricsPreferences.load(prefs).enabledProviders) }
+    var lyricsPrefs by remember { mutableStateOf(LyricsPreferences.load(prefs)) }
+    var providers by remember { mutableStateOf(lyricsPrefs.enabledProviders) }
     var showTokenDialog by remember { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
     var testResult by remember { mutableStateOf<String?>(null) }
@@ -199,36 +223,94 @@ fun IntegrationsScreen(
                     accentColor = SettingsAccents.violet(),
                 ) {
                     Text(
-                        text = strings.get("lyrics_providers_desc"),
+                        text = strings.get("lyrics_provider_order_hint"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                    )
+                    SettingsToggleRow(
+                        icon = Icons.Rounded.AutoAwesome,
+                        title = strings.get("lyrics_prefer_word_sync"),
+                        subtitle = strings.get("lyrics_prefer_word_sync_desc"),
+                        checked = lyricsPrefs.preferWordSynced,
+                        iconTint = SettingsAccents.cyan(),
+                        onCheckedChange = {
+                            lyricsPrefs = lyricsPrefs.copy(preferWordSynced = it)
+                            LyricsPreferences.savePreferWordSynced(prefs, it)
+                        },
                     )
                     val providerIcons = listOf(
-                        Icons.Rounded.Public to SettingsAccents.cyan(),
+                        Icons.Rounded.AutoAwesome to SettingsAccents.magenta(),
                         Icons.Rounded.MusicNote to SettingsAccents.violet(),
-                        Icons.AutoMirrored.Rounded.QueueMusic to SettingsAccents.magenta(),
                         Icons.Rounded.LibraryMusic to SettingsAccents.amber(),
+                        Icons.Rounded.Public to SettingsAccents.cyan(),
+                        Icons.AutoMirrored.Rounded.QueueMusic to SettingsAccents.emerald(),
+                        Icons.Rounded.Lyrics to SettingsAccents.cobalt(),
+                        Icons.Rounded.CloudQueue to SettingsAccents.violet(),
                     )
-                    LyricsPreferences.PROVIDERS.forEachIndexed { index, provider ->
+                    lyricsPrefs.providerOrder.forEachIndexed { index, provider ->
                         val (providerIcon, providerTint) = providerIcons[index % providerIcons.size]
                         SettingsDivider()
-                        SettingsToggleRow(
-                            icon = providerIcon,
-                            title = provider,
-                            checked = provider in providers,
-                            iconTint = providerTint,
-                            onCheckedChange = { checked ->
-                                val updated = if (checked) providers + provider else providers - provider
-                                // En az bir sağlayıcı açık kalmalı; aksi halde
-                                // söz araması hiçbir zaman çalışmaz.
-                                if (updated.isNotEmpty()) {
-                                    providers = updated
-                                    LyricsPreferences.saveProviders(prefs, updated)
-                                }
-                            },
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        ) {
+                            Icon(providerIcon, null, tint = providerTint, modifier = Modifier.size(20.dp))
+                            androidx.compose.foundation.layout.Spacer(Modifier.size(12.dp))
+                            Text(
+                                text = "${index + 1}. $provider",
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(
+                                onClick = {
+                                    if (index > 0) {
+                                        val mutable = lyricsPrefs.providerOrder.toMutableList()
+                                        mutable[index] = mutable[index - 1].also { mutable[index - 1] = mutable[index] }
+                                        LyricsPreferences.saveProviderOrder(prefs, mutable)
+                                        lyricsPrefs = lyricsPrefs.copy(providerOrder = mutable)
+                                    }
+                                },
+                                enabled = index > 0,
+                                modifier = Modifier.size(34.dp),
+                            ) { Icon(Icons.Rounded.ArrowUpward, strings.get("lyrics_move_up"), Modifier.size(18.dp)) }
+                            IconButton(
+                                onClick = {
+                                    if (index < lyricsPrefs.providerOrder.lastIndex) {
+                                        val mutable = lyricsPrefs.providerOrder.toMutableList()
+                                        mutable[index] = mutable[index + 1].also { mutable[index + 1] = mutable[index] }
+                                        LyricsPreferences.saveProviderOrder(prefs, mutable)
+                                        lyricsPrefs = lyricsPrefs.copy(providerOrder = mutable)
+                                    }
+                                },
+                                enabled = index < lyricsPrefs.providerOrder.lastIndex,
+                                modifier = Modifier.size(34.dp),
+                            ) { Icon(Icons.Rounded.ArrowDownward, strings.get("lyrics_move_down"), Modifier.size(18.dp)) }
+                            androidx.compose.material3.Switch(
+                                checked = provider in providers,
+                                onCheckedChange = { checked ->
+                                    val updated = if (checked) providers + provider else providers - provider
+                                    if (updated.isNotEmpty()) {
+                                        providers = updated
+                                        lyricsPrefs = lyricsPrefs.copy(enabledProviders = updated)
+                                        LyricsPreferences.saveProviders(prefs, updated)
+                                    }
+                                },
+                            )
+                        }
                     }
+                    SettingsDivider()
+                    SettingsActionRow(
+                        icon = Icons.Rounded.DeleteOutline,
+                        title = strings.get("lyrics_clear_cache"),
+                        iconTint = SettingsAccents.coral(),
+                        onClick = {
+                            scope.launch(Dispatchers.IO) {
+                                runCatching { LyricsDatabase.getDatabase(ctx).lyricsCacheDao().clearAll() }
+                            }
+                            Toast.makeText(ctx, strings.get("lyrics_cache_cleared"), Toast.LENGTH_SHORT).show()
+                        },
+                    )
                 }
             }
             item {
@@ -237,46 +319,212 @@ fun IntegrationsScreen(
                     headerIcon = Icons.Rounded.Lyrics,
                     accentColor = SettingsAccents.magenta(),
                 ) {
-                    var size by remember {
-                        mutableStateOf(LyricsPreferences.load(prefs).textSizeSp)
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        LyricsAnimationPreviewCard(
+                            style = lyricsPrefs.animationStyle,
+                            textColor = if (lyricsPrefs.neutralColor) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.primaryContainer,
+                            accentColor = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = strings.get("lyrics_anim_style"),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            LyricsAnimationStyle.entries.forEach { style ->
+                                val label = when (style) {
+                                    LyricsAnimationStyle.APPLE -> strings.get("lyrics_anim_apple")
+                                    LyricsAnimationStyle.BRACCATO -> strings.get("lyrics_anim_braccato")
+                                    LyricsAnimationStyle.EXPRESSIVE -> strings.get("lyrics_anim_expressive")
+                                    LyricsAnimationStyle.SIMPLE -> strings.get("lyrics_anim_simple")
+                                    LyricsAnimationStyle.NONE -> strings.get("lyrics_anim_none")
+                                }
+                                FilterChip(
+                                    selected = lyricsPrefs.animationStyle == style,
+                                    onClick = {
+                                        lyricsPrefs = lyricsPrefs.copy(animationStyle = style)
+                                        LyricsPreferences.saveAnimationStyle(prefs, style)
+                                    },
+                                    label = { Text(label) },
+                                )
+                            }
+                        }
+                        Text(
+                            text = strings.get("lyrics_alignment"),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LyricsTextAlignment.entries.forEach { align ->
+                                val label = when (align) {
+                                    LyricsTextAlignment.LEFT -> strings.get("lyrics_align_left")
+                                    LyricsTextAlignment.CENTER -> strings.get("lyrics_align_center")
+                                    LyricsTextAlignment.RIGHT -> strings.get("lyrics_align_right")
+                                }
+                                FilterChip(
+                                    selected = lyricsPrefs.textAlignment == align,
+                                    onClick = {
+                                        lyricsPrefs = lyricsPrefs.copy(textAlignment = align)
+                                        LyricsPreferences.saveTextAlignment(prefs, align)
+                                    },
+                                    label = { Text(label) },
+                                )
+                            }
+                        }
                     }
+                    SettingsDivider()
                     SettingsSliderRow(
                         icon = Icons.Rounded.FormatSize,
-                        title = strings.get("lyrics_size_hint").replace("%s", size.toInt().toString()),
-                        valueLabel = "${size.roundToInt()} sp",
-                        value = size,
-                        defaultValue = 24f,
+                        title = strings.get("lyrics_size_hint").replace("%s", lyricsPrefs.textSizeSp.toInt().toString()),
+                        valueLabel = "${lyricsPrefs.textSizeSp.roundToInt()} sp",
+                        value = lyricsPrefs.textSizeSp,
+                        defaultValue = LyricsPreferences.DEFAULT_TEXT_SIZE,
                         range = LyricsPreferences.MIN_TEXT_SIZE..LyricsPreferences.MAX_TEXT_SIZE,
-                        steps = 8,
+                        steps = 14,
                         resetLabel = strings.get("reset_default"),
                         iconTint = SettingsAccents.cyan(),
                         onValueChange = { updated ->
-                            size = updated
+                            lyricsPrefs = lyricsPrefs.copy(textSizeSp = updated)
                             LyricsPreferences.saveTextSize(prefs, updated)
                         },
                     )
                     SettingsDivider()
-                    var glow by remember { mutableStateOf(LyricsPreferences.load(prefs).glowEnabled) }
+                    SettingsSliderRow(
+                        icon = Icons.Rounded.FormatLineSpacing,
+                        title = strings.get("lyrics_line_spacing").replace("%s", String.format(java.util.Locale.ROOT, "%.2f", lyricsPrefs.lineSpacing)),
+                        valueLabel = String.format(java.util.Locale.ROOT, "%.2fx", lyricsPrefs.lineSpacing),
+                        value = lyricsPrefs.lineSpacing,
+                        defaultValue = LyricsPreferences.DEFAULT_LINE_SPACING,
+                        range = LyricsPreferences.MIN_LINE_SPACING..LyricsPreferences.MAX_LINE_SPACING,
+                        steps = 9,
+                        resetLabel = strings.get("reset_default"),
+                        iconTint = SettingsAccents.violet(),
+                        onValueChange = { updated ->
+                            lyricsPrefs = lyricsPrefs.copy(lineSpacing = updated)
+                            LyricsPreferences.saveLineSpacing(prefs, updated)
+                        },
+                    )
+                    SettingsDivider()
+                    SettingsSliderRow(
+                        icon = Icons.Rounded.Schedule,
+                        title = strings.get("lyrics_global_offset").replace("%s", lyricsPrefs.globalSyncOffsetMs.toString()),
+                        valueLabel = "${lyricsPrefs.globalSyncOffsetMs} ms",
+                        value = lyricsPrefs.globalSyncOffsetMs.toFloat(),
+                        defaultValue = 0f,
+                        range = -2000f..2000f,
+                        steps = 39,
+                        resetLabel = strings.get("reset_default"),
+                        iconTint = SettingsAccents.amber(),
+                        onValueChange = { v ->
+                            val snapped = ((v / 50f).toInt() * 50L)
+                            lyricsPrefs = lyricsPrefs.copy(globalSyncOffsetMs = snapped)
+                            LyricsPreferences.saveGlobalSyncOffset(prefs, snapped)
+                        },
+                    )
+                    SettingsDivider()
+                    SettingsToggleRow(
+                        icon = Icons.Rounded.Group,
+                        title = strings.get("lyrics_duet_positioning"),
+                        subtitle = strings.get("lyrics_duet_positioning_desc"),
+                        checked = lyricsPrefs.respectAgentPositioning,
+                        iconTint = SettingsAccents.cyan(),
+                        onCheckedChange = {
+                            lyricsPrefs = lyricsPrefs.copy(respectAgentPositioning = it)
+                            LyricsPreferences.saveRespectAgentPositioning(prefs, it)
+                        },
+                    )
+                    SettingsDivider()
+                    SettingsToggleRow(
+                        icon = Icons.Rounded.FormatAlignCenter,
+                        title = strings.get("lyrics_always_show_bg"),
+                        checked = lyricsPrefs.alwaysShowBackgroundLines,
+                        iconTint = SettingsAccents.violet(),
+                        onCheckedChange = {
+                            lyricsPrefs = lyricsPrefs.copy(alwaysShowBackgroundLines = it)
+                            LyricsPreferences.saveAlwaysShowBackgroundLines(prefs, it)
+                        },
+                    )
+                    SettingsDivider()
+                    SettingsToggleRow(
+                        icon = Icons.Rounded.Palette,
+                        title = strings.get("lyrics_color_neutral"),
+                        checked = lyricsPrefs.neutralColor,
+                        iconTint = SettingsAccents.magenta(),
+                        onCheckedChange = {
+                            lyricsPrefs = lyricsPrefs.copy(neutralColor = it)
+                            LyricsPreferences.saveNeutralColor(prefs, it)
+                        },
+                    )
+                    SettingsDivider()
                     SettingsToggleRow(
                         icon = Icons.Rounded.AutoAwesome,
                         title = strings.get("lyrics_glow"),
-                        checked = glow,
+                        checked = lyricsPrefs.glowEnabled,
                         iconTint = SettingsAccents.magenta(),
                         onCheckedChange = {
-                            glow = it
+                            lyricsPrefs = lyricsPrefs.copy(glowEnabled = it)
                             LyricsPreferences.saveGlow(prefs, it)
                         },
                     )
                     SettingsDivider()
-                    var clickSeek by remember { mutableStateOf(LyricsPreferences.load(prefs).clickToSeek) }
                     SettingsToggleRow(
                         icon = Icons.Rounded.TouchApp,
                         title = strings.get("lyrics_click_seek"),
-                        checked = clickSeek,
+                        checked = lyricsPrefs.clickToSeek,
                         iconTint = SettingsAccents.emerald(),
                         onCheckedChange = {
-                            clickSeek = it
+                            lyricsPrefs = lyricsPrefs.copy(clickToSeek = it)
                             LyricsPreferences.saveClickToSeek(prefs, it)
+                        },
+                    )
+                    SettingsDivider()
+                    SettingsToggleRow(
+                        icon = Icons.Rounded.Sync,
+                        title = strings.get("lyrics_auto_scroll"),
+                        checked = lyricsPrefs.autoScrollEnabled,
+                        iconTint = SettingsAccents.cobalt(),
+                        onCheckedChange = {
+                            lyricsPrefs = lyricsPrefs.copy(autoScrollEnabled = it)
+                            LyricsPreferences.saveAutoScroll(prefs, it)
+                        },
+                    )
+                    SettingsDivider()
+                    SettingsToggleRow(
+                        icon = Icons.Rounded.Translate,
+                        title = strings.get("lyrics_show_translation"),
+                        checked = lyricsPrefs.showTranslation,
+                        iconTint = SettingsAccents.emerald(),
+                        onCheckedChange = {
+                            lyricsPrefs = lyricsPrefs.copy(showTranslation = it)
+                            LyricsPreferences.saveShowTranslation(prefs, it)
+                        },
+                    )
+                    SettingsDivider()
+                    SettingsToggleRow(
+                        icon = Icons.Rounded.Subtitles,
+                        title = strings.get("lyrics_show_romanization"),
+                        checked = lyricsPrefs.showRomanization,
+                        iconTint = SettingsAccents.amber(),
+                        onCheckedChange = {
+                            lyricsPrefs = lyricsPrefs.copy(showRomanization = it)
+                            LyricsPreferences.saveShowRomanization(prefs, it)
+                        },
+                    )
+                    SettingsDivider()
+                    SettingsToggleRow(
+                        icon = Icons.Rounded.Subtitles,
+                        title = strings.get("lyrics_romanize_as_main"),
+                        checked = lyricsPrefs.romanizeAsMain,
+                        iconTint = SettingsAccents.amber(),
+                        onCheckedChange = {
+                            lyricsPrefs = lyricsPrefs.copy(romanizeAsMain = it)
+                            LyricsPreferences.saveRomanizeAsMain(prefs, it)
                         },
                     )
                 }

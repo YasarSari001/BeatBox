@@ -16,11 +16,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -39,7 +37,6 @@ import com.blackstack.beatbox.ui.theme.entranceAnimation
 import com.blackstack.beatbox.ui.theme.scrollMotionBlur
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
 
 /**
@@ -67,8 +64,6 @@ fun HomeScreen(
     strings: Strings,
     ctx: Context,
     visualizerState: VisualizerState,
-    /** Compact top bar görünürlüğü değişikliklerinde çağrılır. */
-    onCompactBarVisibleChange: ((Boolean) -> Unit)? = null,
     /** Ana ekran araması etkin mi ve arama sorgusu nedir? */
     searchQuery: String = "",
     isSearchActive: Boolean = false,
@@ -83,18 +78,6 @@ fun HomeScreen(
     }
     val listState = rememberLazyListState()
 
-    // Compact top bar görünürlüğü: LazyListState alanları snapshot ile
-    // gözlemlenebilir. Selamlama 120 px'den fazla yukarı kaydığında veya
-    // tamamen görünümden çıktığında çubuk görünür. Polling yok.
-    LaunchedEffect(listState, onCompactBarVisibleChange) {
-        snapshotFlow {
-            listState.firstVisibleItemIndex > 0 ||
-                listState.firstVisibleItemScrollOffset > 120
-        }
-            .distinctUntilChanged()
-            .collect { visible -> onCompactBarVisibleChange?.invoke(visible) }
-    }
-
     // Kitaplık etiket geçişi sırasında 25'lik parçalarla yenilenir. Rafları her
     // parçada ana iş parçacığında yeniden sıralamak kaydırmayı kilitler; bu
     // yüzden hesaplama arka planda yapılır ve parçalar kısa bir gecikmeyle
@@ -103,16 +86,31 @@ fun HomeScreen(
         initialValue = HomeSections.EMPTY,
         allAudioList,
         currentAudioId,
+        favoriteIds,
         strings,
         prefs
     ) {
         value = withContext(Dispatchers.Default) {
             delay(200)
             val stats = prefs.all
+            val playCounts = mutableMapOf<Long, Int>()
+            val lastPlayedMs = mutableMapOf<Long, Long>()
+            for ((k, v) in stats) {
+                when {
+                    k.startsWith("stats_count_") -> {
+                        val id = k.removePrefix("stats_count_").toLongOrNull() ?: continue
+                        playCounts[id] = (v as? Number)?.toInt() ?: 0
+                    }
+                    k.startsWith("stats_last_") -> {
+                        val id = k.removePrefix("stats_last_").toLongOrNull() ?: continue
+                        lastPlayedMs[id] = (v as? Number)?.toLong() ?: 0L
+                    }
+                }
+            }
             val top = allAudioList
                 .sortedWith(
                     compareByDescending<AudioFile> {
-                        (stats["stats_count_${it.id}"] as? Number)?.toInt() ?: 0
+                        playCounts[it.id] ?: 0
                     }.thenByDescending { it.dateAdded }
                 )
                 .take(10)
@@ -122,16 +120,20 @@ fun HomeScreen(
             // Dinleme geçmişi en yeniden eskiye sıralıdır; "Yeniden dinleyin"
             // rafı aynı geçmişten albüm bazında gruplanır.
             val byId = allAudioList.associateBy { it.id }
-            val history = run {
-                prefs.getString("stats_history", "")
-                    .orEmpty()
-                    .split(',')
-                    .asSequence()
-                    .mapNotNull { it.trim().toLongOrNull() }
-                    .mapNotNull { byId[it] }
-                    .distinctBy { it.id }
-                    .toList()
-            }
+            val historyIds = prefs.getString("stats_history", "")
+                .orEmpty()
+                .split(',')
+                .mapNotNull { it.trim().toLongOrNull() }
+                .distinct()
+            val history = historyIds.mapNotNull { byId[it] }
+            val speedDial = buildSpeedDialSongs(
+                allAudioList = allAudioList,
+                playCounts = playCounts,
+                lastPlayedMs = lastPlayedMs,
+                historyIds = historyIds,
+                favoriteIds = favoriteIds,
+                limit = 27,
+            )
             val recentlyPlayed = history.take(8)
             val listenAgain = history
                 .groupBy { song ->
@@ -182,10 +184,11 @@ fun HomeScreen(
                 .entries
                 .sortedByDescending { it.value.size }
                 .take(12)
-            HomeSections(top, recentlyAdded, recentlyPlayed, listenAgain, artists, resume)
+            HomeSections(speedDial, top, recentlyAdded, recentlyPlayed, listenAgain, artists, resume)
         }
     }
     val resume = sections.resume
+    val speedDial = sections.speedDial
     val topSongs = sections.topSongs
     val recentlyAdded = sections.recentlyAdded
     val recentlyPlayed = sections.recentlyPlayed
@@ -217,8 +220,8 @@ fun HomeScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().scrollMotionBlur(listState),
-            contentPadding = PaddingValues(top = 8.dp, bottom = 148.dp),
-            verticalArrangement = Arrangement.spacedBy(if (isSearchActive && trimmedSearch.isNotBlank()) 8.dp else 24.dp)
+            contentPadding = PaddingValues(top = 8.dp, bottom = 132.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isSearchActive && trimmedSearch.isNotBlank()) 8.dp else 20.dp)
         ) {
             if (isSearchActive && trimmedSearch.isNotBlank()) {
                 item(key = "search_header") {
@@ -278,26 +281,6 @@ fun HomeScreen(
             // kez görünmez. Şarkı yüklü ve duraklatılmışken kart burada kalır.
             val resumeIsCurrent = resume != null && currentAudio?.id == resume.song.id
 
-            if (resume != null) {
-                item(key = "resume") {
-                    HomeResumeCard(
-                        point = resume,
-                        strings = strings,
-                        liveProgress = if (resumeIsCurrent) progress else null,
-                        isPlaying = resumeIsCurrent && isPlaying,
-                        onResume = {
-                            when {
-                                // Yüklü ve duraklatılmış: tek dokunuş devam eder.
-                                resumeIsCurrent && !isPlaying -> onPlayPause()
-                                // Zaten çalıyor: kart oynatıcıyı açar.
-                                resumeIsCurrent -> onOpenPlayer()
-                                else -> onResumeSong(resume.song, resume.positionMs.toInt())
-                            }
-                        }
-                    )
-                }
-            }
-
             item(key = "greeting") {
                 HomeGreeting(
                     strings = strings,
@@ -308,18 +291,19 @@ fun HomeScreen(
                 )
             }
 
-            if (!resumeIsCurrent) item(key = "hero") {
-                HomeHero(
-                    currentAudio = currentAudio,
-                    isPlaying = isPlaying,
-                    isFavorite = currentAudio?.let { favoriteIds.contains(it.id.toString()) } == true,
-                    progress = progress,
-                    onPlayPause = onPlayPause,
-                    onOpenPlayer = onOpenPlayer,
-                    onShuffleAll = onShuffleAll,
-                    songCount = allAudioList.size,
-                    strings = strings
-                )
+            if (speedDial.isNotEmpty()) {
+                item(key = "speed_dial") {
+                    Box(Modifier.entranceAnimation(index = 0)) {
+                        HomeSpeedDialSection(
+                            songs = speedDial,
+                            currentAudioId = currentAudioId,
+                            isPlaying = isPlaying,
+                            visualizerState = visualizerState,
+                            strings = strings,
+                            onPlaySong = onPlaySong
+                        )
+                    }
+                }
             }
 
             if (listenAgain.isNotEmpty()) {
@@ -348,6 +332,40 @@ fun HomeScreen(
                         )
                     }
                 }
+            }
+
+            if (resume != null) {
+                item(key = "resume") {
+                    HomeResumeCard(
+                        point = resume,
+                        strings = strings,
+                        liveProgress = if (resumeIsCurrent) progress else null,
+                        isPlaying = resumeIsCurrent && isPlaying,
+                        onResume = {
+                            when {
+                                // Yüklü ve duraklatılmış: tek dokunuş devam eder.
+                                resumeIsCurrent && !isPlaying -> onPlayPause()
+                                // Zaten çalıyor: kart oynatıcıyı açar.
+                                resumeIsCurrent -> onOpenPlayer()
+                                else -> onResumeSong(resume.song, resume.positionMs.toInt())
+                            }
+                        }
+                    )
+                }
+            }
+
+            if (!resumeIsCurrent) item(key = "hero") {
+                HomeHero(
+                    currentAudio = currentAudio,
+                    isPlaying = isPlaying,
+                    isFavorite = currentAudio?.let { favoriteIds.contains(it.id.toString()) } == true,
+                    progress = progress,
+                    onPlayPause = onPlayPause,
+                    onOpenPlayer = onOpenPlayer,
+                    onShuffleAll = onShuffleAll,
+                    songCount = allAudioList.size,
+                    strings = strings
+                )
             }
 
             if (recentlyPlayed.size >= 2) {
@@ -412,6 +430,7 @@ internal fun greetingKeyForHour(hour: Int): String = when (hour) {
 
 /** Ana sayfa raflarının arka planda hesaplanmış hali. */
 private data class HomeSections(
+    val speedDial: List<AudioFile>,
     val topSongs: List<AudioFile>,
     val recentlyAdded: List<AudioFile>,
     val recentlyPlayed: List<AudioFile>,
@@ -420,6 +439,6 @@ private data class HomeSections(
     val resume: HomeResumePoint? = null
 ) {
     companion object {
-        val EMPTY = HomeSections(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), null)
+        val EMPTY = HomeSections(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), null)
     }
 }

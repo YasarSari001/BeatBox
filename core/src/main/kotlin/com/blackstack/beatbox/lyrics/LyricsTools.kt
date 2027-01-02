@@ -13,6 +13,7 @@ data class LyricsCandidateItem(
     val source: String = "",
     val rawContent: String = "",
     val lyricsUrl: String? = null,
+    val wordSynced: Boolean = false,
 )
 
 /**

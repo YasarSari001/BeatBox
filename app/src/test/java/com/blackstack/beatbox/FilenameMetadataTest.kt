@@ -4,6 +4,7 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import com.blackstack.beatbox.metadata.cleanDisplayTitle
 import com.blackstack.beatbox.metadata.parseFilenameMetadata
+import com.blackstack.beatbox.metadata.stripParentheticals
 
 /**
  * Dosya adı çözümlemesinin ve gereksiz ID3 yazımını engelleyen karşılaştırmanın
@@ -90,5 +91,17 @@ class FilenameMetadataTest : StringSpec({
 
     "temiz başlık değişmeden kalır" {
         cleanDisplayTitle("Get Lucky") shouldBe "Get Lucky"
+    }
+
+    "stripParentheticals tüm parantez ve köşeli parantez içeriklerini kaldırır" {
+        stripParentheticals("Song (Official Video)") shouldBe "Song"
+        stripParentheticals("Song [Remix 2024]") shouldBe "Song"
+        stripParentheticals("Song {Acoustic}") shouldBe "Song"
+        stripParentheticals("Song （Live）") shouldBe "Song"
+        stripParentheticals("Song 【HD】") shouldBe "Song"
+        stripParentheticals("Song (Live (2024)) [Remastered]") shouldBe "Song"
+        stripParentheticals("Song - (feat. Guest)") shouldBe "Song"
+        stripParentheticals("(Intro)") shouldBe "Intro"
+        stripParentheticals("<unknown>") shouldBe "<unknown>"
     }
 })

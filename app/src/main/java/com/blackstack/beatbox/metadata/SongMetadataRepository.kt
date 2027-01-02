@@ -194,10 +194,15 @@ object SongMetadataRepository {
 
             var updated = song
             if (!cachedTitle.isNullOrBlank() && (isOverride || SongMetadataMatcher.needsTitleCleanup(song.title, song.artist))) {
-                updated = updated.copy(title = cachedTitle)
+                updated = updated.copy(title = stripParentheticals(cachedTitle))
             }
             if (!cachedArtist.isNullOrBlank() && (isOverride || SongMetadataMatcher.isUnknownArtist(song.artist))) {
-                updated = updated.copy(artist = cachedArtist)
+                updated = updated.copy(artist = stripParentheticals(cachedArtist))
+            }
+            val cleanTitle = stripParentheticals(updated.title)
+            val cleanArtist = stripParentheticals(updated.artist)
+            if (cleanTitle != updated.title || cleanArtist != updated.artist) {
+                updated = updated.copy(title = cleanTitle, artist = cleanArtist)
             }
             if (!cachedAlbum.isNullOrBlank() && (isOverride || SongMetadataMatcher.isMissingAlbum(song.albumName, song.folderName))) {
                 updated = updated.copy(albumName = cachedAlbum)
@@ -226,12 +231,16 @@ object SongMetadataRepository {
             song
         } else {
             song.copy(
-                title = if (!title.isNullOrBlank() && SongMetadataMatcher.needsTitleCleanup(song.title, song.artist)) {
-                    title
-                } else {
-                    song.title
-                },
-                artist = if (SongMetadataMatcher.isUnknownArtist(song.artist)) artist else song.artist,
+                title = stripParentheticals(
+                    if (!title.isNullOrBlank() && SongMetadataMatcher.needsTitleCleanup(song.title, song.artist)) {
+                        title
+                    } else {
+                        song.title
+                    }
+                ),
+                artist = stripParentheticals(
+                    if (SongMetadataMatcher.isUnknownArtist(song.artist)) artist else song.artist
+                ),
                 artworkPath = song.artworkPath ?: artworkPath,
                 albumName = if (SongMetadataMatcher.isMissingAlbum(song.albumName, song.folderName)) {
                     album?.takeIf { it.isNotBlank() } ?: song.albumName
@@ -462,8 +471,8 @@ object SongMetadataRepository {
             ?.substringBeforeLast('.', fileName)
             ?.let(::parseFilenameMetadata)
 
-        val title = cleanDisplayTitle(parsed?.title ?: audio.title)
-        val artist = parsed?.artist ?: audio.artist
+        val title = stripParentheticals(cleanDisplayTitle(parsed?.title ?: audio.title))
+        val artist = stripParentheticals(parsed?.artist ?: audio.artist)
         if (title == audio.title && artist == audio.artist) return null
 
         return audio.copy(title = title, artist = artist)

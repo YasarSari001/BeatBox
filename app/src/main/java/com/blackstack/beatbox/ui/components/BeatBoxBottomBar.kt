@@ -131,35 +131,35 @@ fun BeatBoxBottomBar(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = 24.dp, vertical = 4.dp)
             .border(
                 width = 1.dp,
                 brush = Brush.linearGradient(
                     listOf(
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.42f),
-                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.24f),
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.40f),
+                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f),
                         Color.White.copy(alpha = 0.12f)
                     )
                 ),
-                shape = RoundedCornerShape(32.dp)
+                shape = RoundedCornerShape(26.dp)
             ),
-        shape = RoundedCornerShape(32.dp),
+        shape = RoundedCornerShape(26.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.80f),
-        shadowElevation = 18.dp,
+        shadowElevation = 14.dp,
         tonalElevation = 2.dp
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(76.dp)
-                .padding(6.dp)
+                .height(56.dp)
+                .padding(horizontal = 5.dp, vertical = 4.dp)
                 // Tek bir pill tüm sekmeler arasında kayar; her sekmede ayrı
                 // beliren soluk bir arka plan yerine tek sürekli gösterge.
                 // Çizim aşamasında çizildiği için kare başına recomposition yok.
                 .drawBehind {
                     val alpha = pillAlpha.value
                     if (alpha <= 0.01f) return@drawBehind
-                    val insetX = 2.dp.toPx()
+                    val insetX = 6.dp.toPx()
                     val insetY = 2.dp.toPx()
                     val width = (pillWidth.value - insetX * 2f).coerceAtLeast(0f)
                     val height = (pillHeight.value - insetY * 2f).coerceAtLeast(0f)
@@ -167,8 +167,8 @@ fun BeatBoxBottomBar(
                     val left = pillLeft.value + insetX
                     val top = pillTop.value + insetY
                     // Yumuşak dış parıltı: blur maliyeti olmadan iki katman.
-                    val glow = 5.dp.toPx()
-                    val radius = CornerRadius(24.dp.toPx())
+                    val glow = 2.dp.toPx()
+                    val radius = CornerRadius(19.dp.toPx())
                     drawRoundRect(
                         color = primary.copy(alpha = 0.10f * alpha),
                         topLeft = Offset(left - glow, top - glow),
@@ -180,8 +180,8 @@ fun BeatBoxBottomBar(
                     drawRoundRect(
                         brush = Brush.linearGradient(
                             colors = listOf(
-                                primary.copy(alpha = 0.30f * alpha),
-                                secondary.copy(alpha = 0.18f * alpha)
+                                primary.copy(alpha = 0.28f * alpha),
+                                secondary.copy(alpha = 0.16f * alpha)
                             ),
                             start = Offset(left, top),
                             end = Offset(left + width, top + height)
@@ -192,19 +192,19 @@ fun BeatBoxBottomBar(
                     )
                     // Üst kenardaki ince ışık çizgisi cam hissini tamamlar.
                     drawRoundRect(
-                        color = Color.White.copy(alpha = 0.20f * alpha),
+                        color = Color.White.copy(alpha = 0.18f * alpha),
                         topLeft = Offset(left, top),
                         size = Size(width, height),
                         cornerRadius = radius,
-                        style = Stroke(width = 1.dp.toPx())
+                        style = Stroke(width = 0.8.dp.toPx())
                     )
                 }
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(64.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    .height(48.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 items.forEachIndexed { index, item ->
@@ -310,13 +310,13 @@ private fun BeatBoxNavItemView(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
         ) {
-            // İkon rozeti: hale, renk geçişli kapsül ve ince halka.
+            // İkon alanı: kayan pill ile çakışmayan ince aktif parıltı.
             Box(
                 modifier = Modifier
-                    .width(52.dp)
-                    .height(36.dp)
+                    .width(34.dp)
+                    .height(24.dp)
                     .drawBehind {
                         val progress = badgeProgress
                         if (progress <= 0.01f) return@drawBehind
@@ -324,29 +324,13 @@ private fun BeatBoxNavItemView(
                         drawRoundRect(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    primary.copy(alpha = 0.24f * progress),
+                                    primary.copy(alpha = 0.20f * progress),
                                     Color.Transparent
                                 ),
                                 center = Offset(size.width / 2f, size.height / 2f),
-                                radius = size.width * 0.62f
+                                radius = size.width * 0.65f
                             ),
                             cornerRadius = CornerRadius(r)
-                        )
-                        drawRoundRect(
-                            brush = Brush.linearGradient(
-                                colors = listOf(
-                                    primary.copy(alpha = 0.34f * progress),
-                                    secondary.copy(alpha = 0.18f * progress)
-                                ),
-                                start = Offset(0f, 0f),
-                                end = Offset(size.width, size.height)
-                            ),
-                            cornerRadius = CornerRadius(r)
-                        )
-                        drawRoundRect(
-                            color = Color.White.copy(alpha = 0.22f * progress),
-                            cornerRadius = CornerRadius(r),
-                            style = Stroke(width = 1.dp.toPx())
                         )
                     },
                 contentAlignment = Alignment.Center
@@ -368,7 +352,7 @@ private fun BeatBoxNavItemView(
                         contentDescription = null,
                         tint = if (isSelected) primary else idle,
                         modifier = Modifier
-                            .size(26.dp)
+                            .size(21.dp)
                             .graphicsLayer {
                                 scaleX = iconScale
                                 scaleY = iconScale
@@ -377,12 +361,12 @@ private fun BeatBoxNavItemView(
                 }
             }
 
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(1.dp))
             Text(
                 text = item.label,
-                fontSize = 12.sp,
-                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                letterSpacing = 0.2.sp,
+                fontSize = 10.5.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                letterSpacing = 0.15.sp,
                 color = if (selected) primary else idle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

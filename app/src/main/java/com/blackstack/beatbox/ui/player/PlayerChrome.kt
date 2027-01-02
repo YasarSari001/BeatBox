@@ -1427,50 +1427,60 @@ internal fun PlayerVolumePanel(
 ) {
     val safeMax = maxVolume.coerceAtLeast(1)
     val volumeLabel = strings.get("volume")
+    val scheme = MaterialTheme.colorScheme
+    val iconTint = com.blackstack.beatbox.ui.settings.SettingsAccents.cyan()
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = Color.White.copy(alpha = 0.08f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
+        shape = RoundedCornerShape(20.dp),
+        color = scheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.4f)),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = if (volume == 0) {
-                    Icons.AutoMirrored.Rounded.VolumeOff
-                } else {
-                    Icons.AutoMirrored.Rounded.VolumeUp
-                },
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.72f),
-                modifier = Modifier.size(18.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(iconTint.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (volume == 0) {
+                        Icons.AutoMirrored.Rounded.VolumeOff
+                    } else {
+                        Icons.AutoMirrored.Rounded.VolumeUp
+                    },
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
             Spacer(Modifier.width(10.dp))
             Slider(
                 value = volume.toFloat(),
                 onValueChange = { onVolumeChange(it.toInt()) },
                 valueRange = 0f..safeMax.toFloat(),
                 colors = SliderDefaults.colors(
-                    thumbColor = Color.White,
-                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                    inactiveTrackColor = Color.White.copy(alpha = 0.18f),
+                    thumbColor = scheme.primary,
+                    activeTrackColor = scheme.primary,
+                    inactiveTrackColor = scheme.onSurface.copy(alpha = 0.16f),
                 ),
                 thumb = {
                     Box(
                         Modifier
                             .size(14.dp)
                             .clip(CircleShape)
-                            .background(Color.White),
+                            .background(scheme.primary),
                     )
                 },
                 track = { sliderState ->
                     SliderDefaults.Track(
                         sliderState = sliderState,
                         colors = SliderDefaults.colors(
-                            activeTrackColor = MaterialTheme.colorScheme.primary,
-                            inactiveTrackColor = Color.White.copy(alpha = 0.18f),
+                            activeTrackColor = scheme.primary,
+                            inactiveTrackColor = scheme.onSurface.copy(alpha = 0.16f),
                             activeTickColor = Color.Transparent,
                             inactiveTickColor = Color.Transparent,
                         ),
@@ -1484,8 +1494,8 @@ internal fun PlayerVolumePanel(
             Spacer(Modifier.width(10.dp))
             Text(
                 text = "${volume * 100 / safeMax}%",
-                color = Color.White.copy(alpha = 0.8f),
-                fontSize = 11.sp,
+                color = scheme.onSurfaceVariant,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
             )
         }

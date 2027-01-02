@@ -32,6 +32,27 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.rememberCoroutineScope
+import com.blackstack.beatbox.lyrics.LyricsAnimationStyle
+import com.blackstack.beatbox.lyrics.LyricsDatabase
+import com.blackstack.beatbox.lyrics.LyricsTextAlignment
+import com.blackstack.beatbox.lyrics.MetrolistMlxCodec
+import com.blackstack.beatbox.ui.player.LyricsAnimationPreviewCard
+import com.blackstack.beatbox.ui.settings.SettingsAccents
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.FullscreenExit
@@ -84,6 +105,7 @@ import androidx.compose.ui.unit.sp
 import com.blackstack.beatbox.ui.theme.AuroraBlack
 import com.blackstack.beatbox.AudioFile
 import com.blackstack.beatbox.auth.findActivity
+import com.blackstack.beatbox.metadata.stripParentheticals
 import com.blackstack.beatbox.lyrics.IntroSilenceEstimator
 import com.blackstack.beatbox.lyrics.LrcSerializer
 import com.blackstack.beatbox.lyrics.LyricsPreferences
@@ -149,10 +171,12 @@ fun LyricsScreen(
     val positionState = rememberUpdatedState(currentPositionMs)
 
     var showManualSearchDialog by remember { mutableStateOf(false) }
-    var searchTrackQuery by remember(audio.id) { mutableStateOf(audio.title) }
+    var searchTrackQuery by remember(audio.id) { mutableStateOf(stripParentheticals(audio.title)) }
     var searchArtistQuery by remember(audio.id) {
         mutableStateOf(
-            audio.artist.takeIf { it.isNotBlank() && it != "<unknown>" }.orEmpty()
+            stripParentheticals(
+                audio.artist.takeIf { it.isNotBlank() && it != "<unknown>" }.orEmpty()
+            )
         )
     }
 
@@ -167,22 +191,25 @@ fun LyricsScreen(
     var showLineSearch by remember { mutableStateOf(false) }
     var showVersionPicker by remember { mutableStateOf(false) }
     var showTapToSync by remember { mutableStateOf(false) }
+    var showEditor by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     var silenceHintDismissed by remember(audio.id) { mutableStateOf(false) }
     var suggestedIntroOffsetMs by remember(audio.id) { mutableStateOf(0L) }
     var fullScreen by remember { mutableStateOf(initialFullScreen || lyricsPrefs.fullScreen) }
     var syncOffsetMs by remember(audio.id) {
         mutableStateOf(LyricsPreferences.loadSyncOffset(prefs, audio.id))
     }
+    val effectiveOffsetMs = syncOffsetMs + lyricsPrefs.globalSyncOffsetMs
     // Uzun basılan satır için işlem sayfası (indeks ve satır birlikte tutulur;
     // aynı zaman damgalı satırlarda doğru paylaşım kartı satırı açılır).
     var lineAction by remember { mutableStateOf<Pair<Int, SyncedLyricsLine>?>(null) }
     // Paylaşım kartının açılacağı satır; null ise aktif satır kullanılır.
     var shareCardLineIndex by remember { mutableStateOf<Int?>(null) }
 
-    // Şarkıya özel senkron kayması uygulanmış sözler.
+    // Şarkıya özel + genel senkron kayması uygulanmış sözler.
     val baseLyrics = (lyricsState as? LyricsState.Success)?.lyrics
-    val displayLyrics = remember(baseLyrics, syncOffsetMs) {
-        baseLyrics?.let { shiftLyrics(it, syncOffsetMs) }
+    val displayLyrics = remember(baseLyrics, effectiveOffsetMs) {
+        baseLyrics?.let { shiftLyrics(it, effectiveOffsetMs) }
     }
     val isSyncedLyrics = remember(displayLyrics) {
         displayLyrics?.lines?.let { lines ->
@@ -322,7 +349,28 @@ fun LyricsScreen(
                                         glowEnabled = lyricsPrefs.glowEnabled,
                                         clickToSeek = lyricsPrefs.clickToSeek,
                                         scrollSpeed = lyricsPrefs.scrollSpeed,
-                                        synced = isSyncedLyrics
+                                        synced = isSyncedLyrics,
+                                        isPlaying = isPlaying,
+                                        animationStyle = lyricsPrefs.animationStyle,
+                                        textAlignment = lyricsPrefs.textAlignment,
+                                        respectAgentPositioning = lyricsPrefs.respectAgentPositioning,
+                                        alwaysShowBackgroundLines = lyricsPrefs.alwaysShowBackgroundLines,
+                                        neutralColor = lyricsPrefs.neutralColor,
+                                        autoScrollDefault = lyricsPrefs.autoScrollEnabled,
+                                        romanizeAsMain = lyricsPrefs.romanizeAsMain,
+                                        providerName = displayLyrics?.metadata?.source,
+                                        songwriters = displayLyrics?.metadata?.songwriters.orEmpty(),
+                                        agents = displayLyrics?.metadata?.agents.orEmpty(),
+                                        onTextSizeChange = { updated ->
+                                            LyricsPreferences.saveTextSize(prefs, updated)
+                                            lyricsPrefs = lyricsPrefs.copy(textSizeSp = updated)
+                                        },
+                                        onShareSelectedLines = { chosen ->
+                                            val firstLine = chosen.firstOrNull()
+                                            val idx = displayLyrics?.lines?.indexOfFirst { it === firstLine }?.takeIf { it >= 0 } ?: 0
+                                            shareCardLineIndex = idx
+                                            showShareCard = true
+                                        },
                                     )
                                 }
                             }
@@ -611,6 +659,17 @@ fun LyricsScreen(
                 showOptions = false
                 showTapToSync = true
             },
+            onEditLyrics = {
+                showOptions = false
+                showEditor = true
+            },
+            onClearCache = {
+                showOptions = false
+                scope.launch(Dispatchers.IO) {
+                    runCatching { LyricsDatabase.getDatabase(ctx).lyricsCacheDao().clearAll() }
+                }
+                Toast.makeText(ctx, strings.get("lyrics_cache_cleared"), Toast.LENGTH_SHORT).show()
+            },
             onExportLrc = {
                 showOptions = false
                 val safeName = audio.title.replace(Regex("""[\\/:*?"<>|]"""), "_").ifBlank { "lyrics" }
@@ -702,6 +761,23 @@ fun LyricsScreen(
         )
     }
 
+    if (showEditor) {
+        val rawText = remember(baseLyrics) {
+            baseLyrics?.let { MetrolistMlxCodec.encode(it) }.orEmpty()
+        }
+        LyricsEditorDialog(
+            initialText = rawText,
+            strings = strings,
+            onSave = { updated ->
+                showEditor = false
+                if (viewModel.saveEditedLyrics(audio, updated)) {
+                    Toast.makeText(ctx, strings.get("lyrics_edit_saved"), Toast.LENGTH_SHORT).show()
+                }
+            },
+            onDismiss = { showEditor = false },
+        )
+    }
+
     if (showManualSearchDialog) {
         ManualLyricsSearchDialog(
             trackQuery = searchTrackQuery,
@@ -713,7 +789,12 @@ fun LyricsScreen(
             onDismiss = { showManualSearchDialog = false },
             onConfirm = {
                 showManualSearchDialog = false
-                viewModel.searchLyricsManually(searchTrackQuery, searchArtistQuery, audio.id)
+                viewModel.searchLyricsManually(
+                    stripParentheticals(searchTrackQuery),
+                    stripParentheticals(searchArtistQuery),
+                    audio.id,
+                    prefs = lyricsPrefs,
+                )
             }
         )
     }
@@ -734,8 +815,16 @@ private fun LyricsLineActionSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = AuroraBlack
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        dragHandle = {
+            BottomSheetDefaults.DragHandle(
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.42f),
+            )
+        },
     ) {
+        val scheme = MaterialTheme.colorScheme
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -746,7 +835,7 @@ private fun LyricsLineActionSheet(
         ) {
             Text(
                 text = lineText,
-                color = Color.White.copy(alpha = 0.72f),
+                color = scheme.onSurfaceVariant,
                 fontSize = 14.sp,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis
@@ -763,13 +852,13 @@ private fun LyricsLineActionSheet(
                 Icon(
                     imageVector = Icons.Rounded.ContentCopy,
                     contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.9f),
+                    tint = scheme.onSurface,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(
                     text = strings.get("lyrics_copy_line"),
-                    color = Color.White,
+                    color = scheme.onSurface,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -785,13 +874,13 @@ private fun LyricsLineActionSheet(
                 Icon(
                     imageVector = Icons.Rounded.Share,
                     contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.9f),
+                    tint = scheme.onSurface,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(
                     text = strings.get("lyrics_share_text"),
-                    color = Color.White,
+                    color = scheme.onSurface,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -807,13 +896,13 @@ private fun LyricsLineActionSheet(
                 Icon(
                     imageVector = Icons.Rounded.Share,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = scheme.primary,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(
                     text = strings.get("lyrics_share_card_line"),
-                    color = MaterialTheme.colorScheme.primary,
+                    color = scheme.primary,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -898,7 +987,7 @@ private fun ManualLyricsSearchDialog(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun LyricsOptionsSheet(
     strings: Strings,
@@ -911,6 +1000,8 @@ private fun LyricsOptionsSheet(
     onSearchLines: () -> Unit,
     onPickVersion: () -> Unit,
     onTapToSync: () -> Unit,
+    onEditLyrics: () -> Unit,
+    onClearCache: () -> Unit,
     onExportLrc: () -> Unit,
     syncOffsetMs: Long,
     onSyncOffsetChange: (Long) -> Unit,
@@ -918,395 +1009,414 @@ private fun LyricsOptionsSheet(
     onToggleFullScreen: (Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val scheme = MaterialTheme.colorScheme
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = AuroraBlack
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = scheme.surfaceContainerLow,
+        contentColor = scheme.onSurface,
+        dragHandle = {
+            BottomSheetDefaults.DragHandle(
+                color = scheme.onSurfaceVariant.copy(alpha = 0.42f),
+            )
+        },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
                 .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
                 text = strings.get("lyrics_options"),
-                color = Color.White,
+                color = scheme.onSurface,
                 fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 4.dp)
             )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = strings.get("lyrics_providers"),
-                color = Color.White.copy(alpha = 0.72f),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.8.sp
-            )
-            LyricsPreferences.PROVIDERS.forEach { provider ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
+
+            // Live animation style preview + picker
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = scheme.surfaceContainer,
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
-                        text = provider,
-                        color = Color.White.copy(alpha = 0.9f),
-                        fontSize = 14.sp,
-                        modifier = Modifier.weight(1f)
+                        text = strings.get("lyrics_anim_style"),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurfaceVariant,
                     )
-                    Switch(
-                        checked = provider in current.enabledProviders,
-                        onCheckedChange = { checked ->
-                            val updated = if (checked) {
-                                current.enabledProviders + provider
-                            } else {
-                                current.enabledProviders - provider
+                    LyricsAnimationPreviewCard(
+                        style = current.animationStyle,
+                        textColor = if (current.neutralColor) Color.White else scheme.primaryContainer,
+                        accentColor = scheme.primary,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        LyricsAnimationStyle.entries.forEach { style ->
+                            val label = when (style) {
+                                LyricsAnimationStyle.APPLE -> strings.get("lyrics_anim_apple")
+                                LyricsAnimationStyle.BRACCATO -> strings.get("lyrics_anim_braccato")
+                                LyricsAnimationStyle.EXPRESSIVE -> strings.get("lyrics_anim_expressive")
+                                LyricsAnimationStyle.SIMPLE -> strings.get("lyrics_anim_simple")
+                                LyricsAnimationStyle.NONE -> strings.get("lyrics_anim_none")
                             }
-                            // En az bir kaynak açık kalmalı.
-                            if (updated.isNotEmpty()) {
-                                LyricsPreferences.saveProviders(prefs, updated)
-                                onPrefsChange(current.copy(enabledProviders = updated))
-                            }
+                            FilterChip(
+                                selected = current.animationStyle == style,
+                                onClick = {
+                                    LyricsPreferences.saveAnimationStyle(prefs, style)
+                                    onPrefsChange(current.copy(animationStyle = style))
+                                },
+                                label = { Text(label, fontSize = 12.sp) },
+                            )
                         }
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = strings.get("lyrics_size_hint")
-                    .replace("%s", current.textSizeSp.toInt().toString()),
-                color = Color.White.copy(alpha = 0.72f),
-                fontSize = 13.sp
-            )
-            Slider(
-                value = current.textSizeSp,
-                onValueChange = { size ->
-                    // Sürükleme sırasında hem ekran hem tercih güncellenir;
-                    // "finished" anında eski composition değeri yakalanmaz.
-                    LyricsPreferences.saveTextSize(prefs, size)
-                    onPrefsChange(current.copy(textSizeSp = size))
-                },
-                valueRange = LyricsPreferences.MIN_TEXT_SIZE..LyricsPreferences.MAX_TEXT_SIZE,
-                steps = 8,
-                colors = SliderDefaults.colors(
-                    thumbColor = Color.White,
-                    activeTrackColor = MaterialTheme.colorScheme.primary
-                )
-            )
-            Text(
-                text = strings.get("lyrics_line_spacing")
-                    .replace("%s", String.format(Locale.ROOT, "%.2f", current.lineSpacing)),
-                color = Color.White.copy(alpha = 0.72f),
-                fontSize = 13.sp
-            )
-            Slider(
-                value = current.lineSpacing,
-                onValueChange = { value ->
-                    LyricsPreferences.saveLineSpacing(prefs, value)
-                    onPrefsChange(current.copy(lineSpacing = value))
-                },
-                valueRange = LyricsPreferences.MIN_LINE_SPACING..LyricsPreferences.MAX_LINE_SPACING,
-                steps = 9,
-                colors = SliderDefaults.colors(
-                    thumbColor = Color.White,
-                    activeTrackColor = MaterialTheme.colorScheme.primary
-                )
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = strings.get("lyrics_progressive_blur"),
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 14.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                Switch(
-                    checked = current.progressiveBlur,
-                    onCheckedChange = { checked ->
-                        LyricsPreferences.saveProgressiveBlur(prefs, checked)
-                        onPrefsChange(current.copy(progressiveBlur = checked))
                     }
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = strings.get("lyrics_show_translation"),
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 14.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                Switch(
-                    checked = current.showTranslation,
-                    onCheckedChange = { checked ->
-                        LyricsPreferences.saveShowTranslation(prefs, checked)
-                        onPrefsChange(current.copy(showTranslation = checked))
+                    Text(
+                        text = strings.get("lyrics_alignment"),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurfaceVariant,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LyricsTextAlignment.entries.forEach { align ->
+                            val label = when (align) {
+                                LyricsTextAlignment.LEFT -> strings.get("lyrics_align_left")
+                                LyricsTextAlignment.CENTER -> strings.get("lyrics_align_center")
+                                LyricsTextAlignment.RIGHT -> strings.get("lyrics_align_right")
+                            }
+                            FilterChip(
+                                selected = current.textAlignment == align,
+                                onClick = {
+                                    LyricsPreferences.saveTextAlignment(prefs, align)
+                                    onPrefsChange(current.copy(textAlignment = align))
+                                },
+                                label = { Text(label, fontSize = 12.sp) },
+                            )
+                        }
                     }
-                )
+                }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+
+            // Quick Actions Card
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = scheme.surfaceContainer,
             ) {
-                Text(
-                    text = strings.get("lyrics_show_romanization"),
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 14.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                Switch(
-                    checked = current.showRomanization,
-                    onCheckedChange = { checked ->
-                        LyricsPreferences.saveShowRomanization(prefs, checked)
-                        onPrefsChange(current.copy(showRomanization = checked))
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = onReload, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Rounded.Refresh, null, Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(strings.get("lyrics_reload"), fontSize = 12.sp, maxLines = 1)
+                        }
+                        OutlinedButton(onClick = onPickVersion, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Rounded.LibraryMusic, null, Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(strings.get("lyrics_pick_version"), fontSize = 12.sp, maxLines = 1)
+                        }
                     }
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = strings.get("lyrics_glow"),
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 14.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                Switch(
-                    checked = current.glowEnabled,
-                    onCheckedChange = { checked ->
-                        LyricsPreferences.saveGlow(prefs, checked)
-                        onPrefsChange(current.copy(glowEnabled = checked))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = onEditLyrics, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Rounded.Edit, null, Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(strings.get("lyrics_edit"), fontSize = 12.sp, maxLines = 1)
+                        }
+                        OutlinedButton(onClick = onTapToSync, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Rounded.TouchApp, null, Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(strings.get("lyrics_tap_sync"), fontSize = 12.sp, maxLines = 1)
+                        }
                     }
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = strings.get("lyrics_click_seek"),
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 14.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                Switch(
-                    checked = current.clickToSeek,
-                    onCheckedChange = { checked ->
-                        LyricsPreferences.saveClickToSeek(prefs, checked)
-                        onPrefsChange(current.copy(clickToSeek = checked))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = onShareCard, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Rounded.Share, null, Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(strings.get("share_card_title"), fontSize = 12.sp, maxLines = 1)
+                        }
+                        OutlinedButton(onClick = onCopy, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Rounded.ContentCopy, null, Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(strings.get("lyrics_copy"), fontSize = 12.sp, maxLines = 1)
+                        }
                     }
-                )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = onSearchLines, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Rounded.Search, null, Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(strings.get("lyrics_search_in"), fontSize = 12.sp, maxLines = 1)
+                        }
+                        OutlinedButton(onClick = onExportLrc, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Rounded.SaveAlt, null, Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(strings.get("lyrics_export_lrc"), fontSize = 12.sp, maxLines = 1)
+                        }
+                    }
+                }
             }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = strings.get("lyrics_scroll_speed")
-                    .replace("%s", String.format(Locale.ROOT, "%.1f", current.scrollSpeed)),
-                color = Color.White.copy(alpha = 0.72f),
-                fontSize = 13.sp
-            )
-            Slider(
-                value = current.scrollSpeed,
-                onValueChange = { speed ->
-                    LyricsPreferences.saveScrollSpeed(prefs, speed)
-                    onPrefsChange(current.copy(scrollSpeed = speed))
-                },
-                valueRange = LyricsPreferences.MIN_SCROLL_SPEED..LyricsPreferences.MAX_SCROLL_SPEED,
-                steps = 2,
-                colors = SliderDefaults.colors(
-                    thumbColor = Color.White,
-                    activeTrackColor = MaterialTheme.colorScheme.primary
-                )
-            )
-            Spacer(Modifier.height(8.dp))
-            // Söz senkronu: şarkıya özel kayma, cihazda saklanır.
-            Text(
-                text = strings.get("lyrics_sync_title"),
-                color = Color.White.copy(alpha = 0.9f),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = strings.get("lyrics_sync_hint"),
-                color = Color.White.copy(alpha = 0.6f),
-                fontSize = 12.sp
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+
+            // Display Toggles & Sliders
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = scheme.surfaceContainer,
             ) {
-                OutlinedButton(
-                    onClick = { onSyncOffsetChange(syncOffsetMs - SYNC_OFFSET_STEP_MS) },
-                    contentPadding = PaddingValues(horizontal = 6.dp),
-                    modifier = Modifier.weight(1f)
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text("-0,25", fontSize = 11.sp, maxLines = 1)
-                }
-                OutlinedButton(
-                    onClick = { onSyncOffsetChange(syncOffsetMs - 100L) },
-                    contentPadding = PaddingValues(horizontal = 6.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("-0,10", fontSize = 11.sp, maxLines = 1)
-                }
-                Text(
-                    text = strings.get("lyrics_sync_value")
-                        .replace("%s", String.format(java.util.Locale.US, "%+.2f", syncOffsetMs / 1000f)),
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1.3f)
-                )
-                OutlinedButton(
-                    onClick = { onSyncOffsetChange(syncOffsetMs + 100L) },
-                    contentPadding = PaddingValues(horizontal = 6.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("+0,10", fontSize = 11.sp, maxLines = 1)
-                }
-                OutlinedButton(
-                    onClick = { onSyncOffsetChange(syncOffsetMs + SYNC_OFFSET_STEP_MS) },
-                    contentPadding = PaddingValues(horizontal = 6.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("+0,25", fontSize = 11.sp, maxLines = 1)
+                    LyricsOptionSwitchRow(strings.get("lyrics_show_translation"), current.showTranslation) {
+                        LyricsPreferences.saveShowTranslation(prefs, it)
+                        onPrefsChange(current.copy(showTranslation = it))
+                    }
+                    LyricsOptionSwitchRow(strings.get("lyrics_show_romanization"), current.showRomanization) {
+                        LyricsPreferences.saveShowRomanization(prefs, it)
+                        onPrefsChange(current.copy(showRomanization = it))
+                    }
+                    LyricsOptionSwitchRow(strings.get("lyrics_romanize_as_main"), current.romanizeAsMain) {
+                        LyricsPreferences.saveRomanizeAsMain(prefs, it)
+                        onPrefsChange(current.copy(romanizeAsMain = it))
+                    }
+                    LyricsOptionSwitchRow(strings.get("lyrics_duet_positioning"), current.respectAgentPositioning) {
+                        LyricsPreferences.saveRespectAgentPositioning(prefs, it)
+                        onPrefsChange(current.copy(respectAgentPositioning = it))
+                    }
+                    LyricsOptionSwitchRow(strings.get("lyrics_always_show_bg"), current.alwaysShowBackgroundLines) {
+                        LyricsPreferences.saveAlwaysShowBackgroundLines(prefs, it)
+                        onPrefsChange(current.copy(alwaysShowBackgroundLines = it))
+                    }
+                    LyricsOptionSwitchRow(strings.get("lyrics_prefer_word_sync"), current.preferWordSynced) {
+                        LyricsPreferences.savePreferWordSynced(prefs, it)
+                        onPrefsChange(current.copy(preferWordSynced = it))
+                    }
+                    LyricsOptionSwitchRow(strings.get("lyrics_progressive_blur"), current.progressiveBlur) {
+                        LyricsPreferences.saveProgressiveBlur(prefs, it)
+                        onPrefsChange(current.copy(progressiveBlur = it))
+                    }
+                    LyricsOptionSwitchRow(strings.get("lyrics_glow"), current.glowEnabled) {
+                        LyricsPreferences.saveGlow(prefs, it)
+                        onPrefsChange(current.copy(glowEnabled = it))
+                    }
+                    LyricsOptionSwitchRow(strings.get("lyrics_color_neutral"), current.neutralColor) {
+                        LyricsPreferences.saveNeutralColor(prefs, it)
+                        onPrefsChange(current.copy(neutralColor = it))
+                    }
+                    LyricsOptionSwitchRow(strings.get("lyrics_click_seek"), current.clickToSeek) {
+                        LyricsPreferences.saveClickToSeek(prefs, it)
+                        onPrefsChange(current.copy(clickToSeek = it))
+                    }
+                    LyricsOptionSwitchRow(strings.get("lyrics_auto_scroll"), current.autoScrollEnabled) {
+                        LyricsPreferences.saveAutoScroll(prefs, it)
+                        onPrefsChange(current.copy(autoScrollEnabled = it))
+                    }
+                    LyricsOptionSwitchRow(strings.get("lyrics_fullscreen"), fullScreen, onToggleFullScreen)
+
+                    HorizontalDivider(Modifier.padding(vertical = 6.dp), color = scheme.outlineVariant.copy(alpha = 0.35f))
+
+                    Text(
+                        text = strings.get("lyrics_size_hint").replace("%s", current.textSizeSp.toInt().toString()),
+                        color = scheme.onSurfaceVariant,
+                        fontSize = 12.sp,
+                    )
+                    Slider(
+                        value = current.textSizeSp,
+                        onValueChange = { size ->
+                            LyricsPreferences.saveTextSize(prefs, size)
+                            onPrefsChange(current.copy(textSizeSp = size))
+                        },
+                        valueRange = LyricsPreferences.MIN_TEXT_SIZE..LyricsPreferences.MAX_TEXT_SIZE,
+                        steps = 14,
+                    )
+                    Text(
+                        text = strings.get("lyrics_line_spacing").replace("%s", String.format(Locale.ROOT, "%.2f", current.lineSpacing)),
+                        color = scheme.onSurfaceVariant,
+                        fontSize = 12.sp,
+                    )
+                    Slider(
+                        value = current.lineSpacing,
+                        onValueChange = { value ->
+                            LyricsPreferences.saveLineSpacing(prefs, value)
+                            onPrefsChange(current.copy(lineSpacing = value))
+                        },
+                        valueRange = LyricsPreferences.MIN_LINE_SPACING..LyricsPreferences.MAX_LINE_SPACING,
+                        steps = 9,
+                    )
+                    Text(
+                        text = strings.get("lyrics_scroll_speed").replace("%s", String.format(Locale.ROOT, "%.1f", current.scrollSpeed)),
+                        color = scheme.onSurfaceVariant,
+                        fontSize = 12.sp,
+                    )
+                    Slider(
+                        value = current.scrollSpeed,
+                        onValueChange = { speed ->
+                            LyricsPreferences.saveScrollSpeed(prefs, speed)
+                            onPrefsChange(current.copy(scrollSpeed = speed))
+                        },
+                        valueRange = LyricsPreferences.MIN_SCROLL_SPEED..LyricsPreferences.MAX_SCROLL_SPEED,
+                        steps = 2,
+                    )
                 }
             }
-            if (syncOffsetMs != 0L) {
-                TextButton(
-                    onClick = { onSyncOffsetChange(0L) },
-                    modifier = Modifier.align(Alignment.End)
-                ) {
-                    Text(strings.get("lyrics_sync_reset"), fontSize = 12.sp)
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+
+            // Sync Offset Card (per-song + global)
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = scheme.surfaceContainer,
             ) {
-                Text(
-                    text = strings.get("lyrics_fullscreen"),
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 14.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                Switch(
-                    checked = fullScreen,
-                    onCheckedChange = onToggleFullScreen
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onReload,
-                    modifier = Modifier.weight(1f)
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                    Text(strings.get("lyrics_sync_title"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text(strings.get("lyrics_sync_hint"), color = scheme.onSurfaceVariant, fontSize = 12.sp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        OutlinedButton(onClick = { onSyncOffsetChange(syncOffsetMs - SYNC_OFFSET_STEP_MS) }, contentPadding = PaddingValues(horizontal = 6.dp), modifier = Modifier.weight(1f)) {
+                            Text("-0,25", fontSize = 11.sp, maxLines = 1)
+                        }
+                        OutlinedButton(onClick = { onSyncOffsetChange(syncOffsetMs - 100L) }, contentPadding = PaddingValues(horizontal = 6.dp), modifier = Modifier.weight(1f)) {
+                            Text("-0,10", fontSize = 11.sp, maxLines = 1)
+                        }
+                        Text(
+                            text = strings.get("lyrics_sync_value").replace("%s", String.format(Locale.US, "%+.2f", syncOffsetMs / 1000f)),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1.3f),
+                        )
+                        OutlinedButton(onClick = { onSyncOffsetChange(syncOffsetMs + 100L) }, contentPadding = PaddingValues(horizontal = 6.dp), modifier = Modifier.weight(1f)) {
+                            Text("+0,10", fontSize = 11.sp, maxLines = 1)
+                        }
+                        OutlinedButton(onClick = { onSyncOffsetChange(syncOffsetMs + SYNC_OFFSET_STEP_MS) }, contentPadding = PaddingValues(horizontal = 6.dp), modifier = Modifier.weight(1f)) {
+                            Text("+0,25", fontSize = 11.sp, maxLines = 1)
+                        }
+                    }
+                    if (syncOffsetMs != 0L) {
+                        TextButton(onClick = { onSyncOffsetChange(0L) }, modifier = Modifier.align(Alignment.End)) {
+                            Text(strings.get("lyrics_sync_reset"), fontSize = 12.sp)
+                        }
+                    }
+                    Text(
+                        text = strings.get("lyrics_global_offset").replace("%s", current.globalSyncOffsetMs.toString()),
+                        color = scheme.onSurfaceVariant,
+                        fontSize = 12.sp,
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Text(strings.get("lyrics_reload"), fontSize = 12.sp, maxLines = 1)
-                }
-                OutlinedButton(
-                    onClick = onCopy,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ContentCopy,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                    Slider(
+                        value = current.globalSyncOffsetMs.toFloat(),
+                        onValueChange = { v ->
+                            val snapped = ((v / 50f).toInt() * 50L)
+                            LyricsPreferences.saveGlobalSyncOffset(prefs, snapped)
+                            onPrefsChange(current.copy(globalSyncOffsetMs = snapped))
+                        },
+                        valueRange = -2000f..2000f,
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Text(strings.get("lyrics_copy"), fontSize = 12.sp, maxLines = 1)
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onShareCard,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Share,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(strings.get("share_card_title"), fontSize = 12.sp, maxLines = 1)
-                }
-                OutlinedButton(
-                    onClick = onSearchLines,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Search,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(strings.get("lyrics_search_in"), fontSize = 12.sp, maxLines = 1)
                 }
             }
-            Spacer(Modifier.height(6.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+
+            // Provider Priority & Toggles (all 7 Metrolist providers)
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = scheme.surfaceContainer,
             ) {
-                OutlinedButton(
-                    onClick = onPickVersion,
-                    modifier = Modifier.weight(1f)
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.LibraryMusic,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(strings.get("lyrics_pick_version"), fontSize = 11.sp, maxLines = 1)
+                    Text(strings.get("lyrics_providers"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text(strings.get("lyrics_provider_order_hint"), color = scheme.onSurfaceVariant, fontSize = 12.sp)
+                    current.providerOrder.forEachIndexed { idx, provider ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "${idx + 1}. $provider",
+                                color = scheme.onSurface,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(
+                                onClick = {
+                                    if (idx > 0) {
+                                        val mutable = current.providerOrder.toMutableList()
+                                        mutable[idx] = mutable[idx - 1].also { mutable[idx - 1] = mutable[idx] }
+                                        LyricsPreferences.saveProviderOrder(prefs, mutable)
+                                        onPrefsChange(current.copy(providerOrder = mutable))
+                                    }
+                                },
+                                enabled = idx > 0,
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Icon(Icons.Rounded.ArrowUpward, strings.get("lyrics_move_up"), Modifier.size(16.dp))
+                            }
+                            IconButton(
+                                onClick = {
+                                    if (idx < current.providerOrder.lastIndex) {
+                                        val mutable = current.providerOrder.toMutableList()
+                                        mutable[idx] = mutable[idx + 1].also { mutable[idx + 1] = mutable[idx] }
+                                        LyricsPreferences.saveProviderOrder(prefs, mutable)
+                                        onPrefsChange(current.copy(providerOrder = mutable))
+                                    }
+                                },
+                                enabled = idx < current.providerOrder.lastIndex,
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Icon(Icons.Rounded.ArrowDownward, strings.get("lyrics_move_down"), Modifier.size(16.dp))
+                            }
+                            Switch(
+                                checked = provider in current.enabledProviders,
+                                onCheckedChange = { checked ->
+                                    val updated = if (checked) current.enabledProviders + provider else current.enabledProviders - provider
+                                    if (updated.isNotEmpty()) {
+                                        LyricsPreferences.saveProviders(prefs, updated)
+                                        onPrefsChange(current.copy(enabledProviders = updated))
+                                    }
+                                },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedButton(onClick = onClearCache, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Rounded.DeleteOutline, null, Modifier.size(16.dp), tint = SettingsAccents.coral())
+                        Spacer(Modifier.width(6.dp))
+                        Text(strings.get("lyrics_clear_cache"), fontSize = 12.sp)
+                    }
                 }
-                OutlinedButton(
-                    onClick = onTapToSync,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.TouchApp,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(strings.get("lyrics_tap_sync"), fontSize = 11.sp, maxLines = 1)
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            OutlinedButton(
-                onClick = onExportLrc,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.SaveAlt,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(strings.get("lyrics_export_lrc"), fontSize = 12.sp, maxLines = 1)
             }
         }
+    }
+}
+
+@Composable
+private fun LyricsOptionSwitchRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = 14.sp,
+            modifier = Modifier.weight(1f),
+        )
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

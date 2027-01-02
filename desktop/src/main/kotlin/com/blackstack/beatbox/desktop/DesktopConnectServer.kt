@@ -41,9 +41,28 @@ class DesktopConnectServer(
     @Volatile var boundPort: Int = ConnectProtocol.DEFAULT_HTTP_PORT
         private set
 
+    @Volatile var lastClientAddress: String? = null
+        private set
+
+    @Volatile var lastClientSeenMs: Long = 0L
+        private set
+
+    @Volatile var lastStartError: String? = null
+        private set
+
     val isRunning: Boolean get() = httpServer != null
 
-    val localAddress: String get() = findLocalLanIp() ?: "127.0.0.1"
+    val allLocalAddresses: List<String> get() = findAllLocalLanIps().ifEmpty { listOf("127.0.0.1") }
+
+    val localAddress: String get() = allLocalAddresses.first()
+
+    fun isClientConnected(nowMs: Long = System.currentTimeMillis()): Boolean =
+        isRunning && lastClientSeenMs > 0L && (nowMs - lastClientSeenMs) <= 6_000L
+
+    private fun recordClientActivity(exchange: HttpExchange) {
+        lastClientAddress = exchange.remoteAddress?.address?.hostAddress
+        lastClientSeenMs = System.currentTimeMillis()
+    }
 
     fun regeneratePin(): String {
         val next = generatePin()
@@ -68,9 +87,11 @@ class DesktopConnectServer(
             server.createContext("/backup") { exchange -> handleBackup(exchange) }
             server.start()
             httpServer = server
+            lastStartError = null
             startDiscoveryResponder()
             true
-        }.getOrElse {
+        }.getOrElse { err ->
+            lastStartError = err.message ?: err.javaClass.simpleName
             stop()
             false
         }
@@ -78,6 +99,8 @@ class DesktopConnectServer(
 
     fun stop() {
         discoveryRunning = false
+        lastClientAddress = null
+        lastClientSeenMs = 0L
         runCatching { discoverySocket?.close() }
         discoverySocket = null
         discoveryThread = null
@@ -91,6 +114,7 @@ class DesktopConnectServer(
                 send(exchange, 401, """{"error":"unauthorized"}""")
                 return
             }
+            recordClientActivity(exchange)
             if (!exchange.requestMethod.equals("GET", ignoreCase = true)) {
                 send(exchange, 405, """{"error":"method_not_allowed"}""")
                 return
@@ -107,6 +131,7 @@ class DesktopConnectServer(
                 send(exchange, 401, """{"error":"unauthorized"}""")
                 return
             }
+            recordClientActivity(exchange)
             if (!exchange.requestMethod.equals("POST", ignoreCase = true)) {
                 send(exchange, 405, """{"error":"method_not_allowed"}""")
                 return
@@ -134,6 +159,7 @@ class DesktopConnectServer(
                 send(exchange, 401, """{"error":"unauthorized"}""")
                 return
             }
+            recordClientActivity(exchange)
             when {
                 exchange.requestMethod.equals("GET", ignoreCase = true) -> {
                     val exporter = backupExporter
@@ -220,17 +246,59 @@ class DesktopConnectServer(
 
         fun generatePin(): String = "%06d".format(random.nextInt(1_000_000))
 
-        fun findLocalLanIp(): String? = runCatching {
-            val interfaces = NetworkInterface.getNetworkInterfaces() ?: return@runCatching null
-            for (iface in interfaces) {
-                if (!iface.isUp || iface.isLoopback || iface.isVirtual) continue
-                for (addr in iface.inetAddresses) {
-                    if (addr is Inet4Address && !addr.isLoopbackAddress && ConnectProtocol.isPrivateLanHost(addr.hostAddress.orEmpty())) {
-                        return@runCatching addr.hostAddress
+        private val VIRTUAL_KEYWORDS = listOf(
+            "vethernet", "wsl", "hyper-v", "virtual", "vmware", "vbox", "docker",
+            "tailscale", "zerotier", "hamachi", "radmin", "tap", "tun",
+            "bluetooth", "npcap", "loopback",
+        )
+
+        internal fun interfacePriority(name: String, displayName: String, ip: String): Int {
+            val label = "$name $displayName".lowercase()
+            var score = 0
+            if (VIRTUAL_KEYWORDS.any { it in label }) score -= 100
+            if ("wi-fi" in label || "wifi" in label || "wlan" in label || "wireless" in label) score += 50
+            if ("ethernet" in label || "eth" in label || "en0" in label || "en1" in label) score += 40
+            score += when {
+                ip.startsWith("192.168.56.") -> -80 // VirtualBox host-only
+                ip.startsWith("192.168.") -> 20
+                ip.startsWith("10.") -> 10
+                ip.startsWith("172.") -> 5
+                else -> 0
+            }
+            return score
+        }
+
+        private fun probeOutboundLanIp(): String? = runCatching {
+            DatagramSocket().use { socket ->
+                socket.connect(InetAddress.getByName("1.1.1.1"), 53)
+                val ip = (socket.localAddress as? Inet4Address)?.hostAddress.orEmpty()
+                if (ip.isNotBlank() && ConnectProtocol.isPrivateLanHost(ip)) ip else null
+            }
+        }.getOrNull()
+
+        fun findAllLocalLanIps(): List<String> = runCatching {
+            val ordered = LinkedHashSet<String>()
+            val candidates = mutableListOf<Pair<Int, String>>()
+            val interfaces = NetworkInterface.getNetworkInterfaces()
+            if (interfaces != null) {
+                for (iface in interfaces) {
+                    if (!iface.isUp || iface.isLoopback || iface.isVirtual) continue
+                    for (addr in iface.inetAddresses) {
+                        val ip = addr.hostAddress.orEmpty()
+                        if (addr is Inet4Address && !addr.isLoopbackAddress && ConnectProtocol.isPrivateLanHost(ip)) {
+                            candidates.add(interfacePriority(iface.name.orEmpty(), iface.displayName.orEmpty(), ip) to ip)
+                        }
                     }
                 }
             }
-            null
-        }.getOrNull()
+            probeOutboundLanIp()?.let { probed ->
+                val score = candidates.firstOrNull { it.second == probed }?.first ?: 0
+                if (score >= 0) ordered.add(probed)
+            }
+            candidates.sortedByDescending { it.first }.forEach { (_, ip) -> ordered.add(ip) }
+            ordered.toList()
+        }.getOrDefault(emptyList())
+
+        fun findLocalLanIp(): String? = findAllLocalLanIps().firstOrNull()
     }
 }

@@ -319,6 +319,398 @@ object TTMLParser {
         }
     }
 
+    /**
+     * Parses a TTML document directly into a rich [SyncedLyrics] preserving Metrolist
+     * metadata: word start/end timings, duet `ttm:agent` IDs, inline/standalone `x-bg`
+     * backing vocals, `itunes:songPart`, songwriters, translations, and transliterations.
+     */
+    fun parseToSyncedLyrics(
+        ttmlContent: String,
+        source: String? = null,
+        title: String? = null,
+        artist: String? = null,
+        preferredLang: String? = null,
+    ): SyncedLyrics? {
+        if (ttmlContent.isBlank() || ttmlContent.length > MAX_TTML_CHARS) return null
+        val root = runCatching { parseXml(ttmlContent) }.getOrNull() ?: return null
+        if (!root.localName.equals("tt", ignoreCase = true)) return null
+
+        var globalOffsetSec = 0.0
+        val agentTypes = mutableMapOf<String, String>()
+        val songwriters = mutableListOf<String>()
+        val headTranslations = mutableMapOf<String, String>()
+        val headTransliterations = mutableMapOf<String, String>()
+
+        val head = findChildEl(root, "head")
+        val metadata = head?.let { findChildEl(it, "metadata") }
+        if (metadata != null) {
+            findChildEl(metadata, "audio")?.let { audio ->
+                globalOffsetSec = audio.getAttribute("lyricOffset").toDoubleOrNull() ?: 0.0
+            }
+            for (child in metadata.children) {
+                when (child.localName.lowercase()) {
+                    "agent" -> {
+                        val id = child.getAttribute("xml:id").ifEmpty { child.getAttribute("id") }
+                        if (id.isNotEmpty()) {
+                            agentTypes[id] = getTtmlAttr(child, "type").lowercase().ifEmpty { "person" }
+                        }
+                    }
+                    "itunesmetadata", "songwriters", "sourcemetadata" -> {
+                        extractSongwriters(child, songwriters)
+                        extractHeadTranslations(child, preferredLang, headTranslations)
+                        extractHeadTransliterations(child, headTransliterations)
+                    }
+                }
+            }
+        }
+
+        val body = findChildEl(root, "body") ?: return null
+        val lines = mutableListOf<SyncedLyricsLine>()
+
+        fun walkDiv(el: XmlElement, inheritedAgent: String?, inheritedPart: String?) {
+            val agent = getTtmlAttr(el, "agent").ifEmpty { inheritedAgent.orEmpty() }.takeIf { it.isNotEmpty() }
+            val songPart = getTtmlAttr(el, "songPart")
+                .ifEmpty { getTtmlAttr(el, "song-part") }
+                .ifEmpty { inheritedPart.orEmpty() }
+                .takeIf { it.isNotEmpty() }
+
+            for (child in el.children) {
+                when (child.localName.lowercase()) {
+                    "div" -> walkDiv(child, agent, songPart)
+                    "p" -> {
+                        val p = child
+                        val pAgent = getTtmlAttr(p, "agent").ifEmpty { agent.orEmpty() }.takeIf { it.isNotEmpty() }
+                        val pPart = getTtmlAttr(p, "songPart")
+                            .ifEmpty { getTtmlAttr(p, "song-part") }
+                            .ifEmpty { songPart.orEmpty() }
+                            .takeIf { it.isNotEmpty() }
+                        val pKey = getTtmlAttr(p, "key")
+                            .ifEmpty { getTtmlAttr(p, "for") }
+                            .ifEmpty { getTtmlAttr(p, "id") }
+                            .takeIf { it.isNotEmpty() }
+                        val isPBackground = getTtmlAttr(p, "role").equals("x-bg", ignoreCase = true)
+
+                        val wordSpans = mutableListOf<XmlElement>()
+                        val bgSpans = mutableListOf<XmlElement>()
+                        for (sub in p.children) {
+                            if (!sub.localName.equals("span", ignoreCase = true)) continue
+                            val role = getTtmlAttr(sub, "role").lowercase()
+                            when {
+                                role == "x-bg" -> {
+                                    if (isPBackground) {
+                                        wordSpans.addAll(sub.children.filter { it.localName.equals("span", true) }.ifEmpty { listOf(sub) })
+                                    } else {
+                                        bgSpans.add(sub)
+                                    }
+                                }
+                                role == "x-translation" || role == "x-roman" || role == "x-romanization" -> Unit
+                                else -> wordSpans.add(sub)
+                            }
+                        }
+
+                        val pBegin = parseOffsetTime(timingAttrOf(p, "begin"), globalOffsetSec)
+                        val pEnd = parseEndAttr(p, pBegin, globalOffsetSec)
+                        val mainWords = parseRichWords(wordSpans, pEnd, globalOffsetSec, isBackground = isPBackground)
+
+                        val lineStart = pBegin
+                            ?: mainWords.minOfOrNull { it.startMs }
+                            ?: wordSpans.mapNotNull { parseOffsetTime(timingAttrOf(it, "begin"), globalOffsetSec) }.minOrNull()
+                            ?: bgSpans.mapNotNull { parseOffsetTime(timingAttrOf(it, "begin"), globalOffsetSec) }.minOrNull()
+                            ?: continue
+
+                        val lineEnd = pEnd?.takeIf { it > lineStart }
+                            ?: mainWords.maxOfOrNull { it.endMs }?.takeIf { it > lineStart }
+
+                        val mainText = if (mainWords.isNotEmpty()) {
+                            mainWords.joinToString("") { it.text }.replace(MULTI_WS, " ").trim()
+                        } else {
+                            visibleTextOf(p).replace(MULTI_WS, " ").trim()
+                        }
+
+                        val inlineTrans = extractInlineRole(p, "x-translation")
+                            ?: pKey?.let { headTranslations[it] }
+                        val inlineRoman = extractInlineRole(p, "x-roman")
+                            ?: extractInlineRole(p, "x-romanization")
+                            ?: pKey?.let { headTransliterations[it] }
+
+                        var bgText: String? = null
+                        var bgWords: List<LyricsWord> = emptyList()
+                        val extraBgLines = mutableListOf<SyncedLyricsLine>()
+
+                        if (!isPBackground && bgSpans.isNotEmpty()) {
+                            val firstBg = bgSpans.first()
+                            val parsedBgEnd = parseEndAttr(firstBg, parseOffsetTime(timingAttrOf(firstBg, "begin"), globalOffsetSec), globalOffsetSec) ?: lineEnd
+                            val parsedBgWords = parseRichWords(listOf(firstBg), parsedBgEnd, globalOffsetSec, isBackground = true)
+                            val parsedBgText = if (parsedBgWords.isNotEmpty()) {
+                                parsedBgWords.joinToString("") { it.text }.replace(MULTI_WS, " ").trim()
+                            } else {
+                                visibleTextOf(firstBg).replace(MULTI_WS, " ").trim()
+                            }
+                            if (parsedBgText.isNotEmpty()) {
+                                bgText = parsedBgText
+                                bgWords = parsedBgWords
+                            }
+                            bgSpans.drop(1).forEach { span ->
+                                val bBegin = parseOffsetTime(timingAttrOf(span, "begin"), globalOffsetSec) ?: lineStart
+                                val bEnd = parseEndAttr(span, bBegin, globalOffsetSec) ?: lineEnd
+                                val bWords = parseRichWords(listOf(span), bEnd, globalOffsetSec, isBackground = true)
+                                val bText = if (bWords.isNotEmpty()) {
+                                    bWords.joinToString("") { it.text }.replace(MULTI_WS, " ").trim()
+                                } else {
+                                    visibleTextOf(span).replace(MULTI_WS, " ").trim()
+                                }
+                                if (bText.isNotEmpty()) {
+                                    extraBgLines += SyncedLyricsLine(
+                                        timestampMs = bBegin,
+                                        text = bText,
+                                        words = bWords,
+                                        endTimeMs = bEnd,
+                                        agent = pAgent,
+                                        isBackground = true,
+                                        songPart = pPart,
+                                    )
+                                }
+                            }
+                        }
+
+                        if (mainText.isNotEmpty()) {
+                            lines += SyncedLyricsLine(
+                                timestampMs = lineStart,
+                                text = mainText,
+                                words = mainWords,
+                                translation = inlineTrans,
+                                romanization = inlineRoman,
+                                endTimeMs = lineEnd,
+                                agent = pAgent,
+                                isBackground = isPBackground,
+                                backgroundText = bgText,
+                                backgroundWords = bgWords,
+                                songPart = pPart,
+                            )
+                        }
+                        lines.addAll(extraBgLines)
+                    }
+                }
+            }
+        }
+
+        walkDiv(body, null, null)
+        if (lines.isEmpty()) return null
+
+        // Normalize agent IDs consistently (v1, v2, ..., v1000 for group, v2000 for other)
+        lines.forEach { line ->
+            val id = line.agent.orEmpty()
+            if (id.isNotEmpty() && id !in agentTypes) {
+                agentTypes[id] = when (id) {
+                    "v1000" -> "group"
+                    "v2000" -> "other"
+                    else -> "person"
+                }
+            }
+        }
+        val normalizedAgents = mutableMapOf<String, String>()
+        val agentIdMap = mutableMapOf<String, String>()
+        var personCount = 0
+        var groupCount = 0
+        var otherCount = 0
+        agentTypes.forEach { (rawId, type) ->
+            val mapped = when (type) {
+                "group" -> "v${1000 + groupCount++}"
+                "other" -> "v${2000 + otherCount++}"
+                else -> "v${++personCount}"
+            }
+            agentIdMap[rawId] = mapped
+            normalizedAgents[mapped] = type
+        }
+
+        val sorted = lines.sortedBy { it.timestampMs }.map { line ->
+            val mappedAgent = line.agent?.let { agentIdMap[it] }
+            line.copy(agent = if (normalizedAgents.size > 1) mappedAgent else null)
+        }
+
+        return SyncedLyrics(
+            lines = sorted,
+            metadata = LyricsMetadata(
+                title = title,
+                artist = artist,
+                source = source,
+                songwriters = songwriters.distinct(),
+                agents = if (normalizedAgents.size > 1) normalizedAgents else emptyMap(),
+            ),
+        )
+    }
+
+    private const val MAX_TTML_CHARS = 512 * 1024
+    private val MULTI_WS = Regex("""\s+""")
+
+    private fun findChildEl(parent: XmlElement, localName: String): XmlElement? =
+        parent.children.firstOrNull { it.localName.equals(localName, ignoreCase = true) }
+
+    private fun getTtmlAttr(el: XmlElement, localName: String): String {
+        val candidates = listOf(
+            "itunes:$localName",
+            "lrc:$localName",
+            "ttm:$localName",
+            localName,
+        )
+        for (c in candidates) {
+            val v = el.getAttribute(c)
+            if (v.isNotEmpty()) return v
+        }
+        el.getAttributeNS("http://music.apple.com/lyric-ttml-internal", localName).takeIf { it.isNotEmpty() }?.let { return it }
+        el.getAttributeNS("http://lrc.red/lyric-ttml-internal", localName).takeIf { it.isNotEmpty() }?.let { return it }
+        el.getAttributeNS("http://www.w3.org/ns/ttml#metadata", localName).takeIf { it.isNotEmpty() }?.let { return it }
+        return el.attributes.entries
+            .firstOrNull { (k, _) -> k.substringAfter(':', "") == localName && !k.startsWith("xml") }
+            ?.value
+            .orEmpty()
+    }
+
+    private fun timingAttrOf(el: XmlElement, localName: String): String =
+        el.getAttribute(localName).ifEmpty { getTtmlAttr(el, localName) }
+
+    private fun parseOffsetTime(raw: String?, offsetSec: Double): Long? {
+        val baseMs = parseTime(raw) ?: return null
+        return (baseMs + (offsetSec * 1000.0).roundToLong()).coerceAtLeast(0L)
+    }
+
+    private fun parseEndAttr(el: XmlElement, startMs: Long?, offsetSec: Double): Long? {
+        parseOffsetTime(timingAttrOf(el, "end"), offsetSec)?.let { return it }
+        val durMs = parseTime(timingAttrOf(el, "dur")) ?: return null
+        val beginMs = parseTime(timingAttrOf(el, "begin")) ?: return startMs?.plus(durMs)
+        return (beginMs + durMs + (offsetSec * 1000.0).roundToLong()).coerceAtLeast(0L)
+    }
+
+    private fun isAsideElement(el: XmlElement): Boolean {
+        val role = getTtmlAttr(el, "role").lowercase()
+        if (role == "x-bg" || role == "x-translation" || role == "x-roman" || role == "x-romanization") return true
+        val ruby = el.getAttribute("tts:ruby").lowercase()
+        return ruby == "text" || ruby == "textcontainer" || ruby == "delimiter"
+    }
+
+    private fun visibleTextOf(el: XmlElement): String = buildString {
+        for (child in el.childNodes) {
+            when (child) {
+                is XmlText -> append(child.value)
+                is XmlElement -> {
+                    if (child.localName.equals("br", ignoreCase = true)) append(' ')
+                    else if (!isAsideElement(child)) append(visibleTextOf(child))
+                }
+            }
+        }
+    }
+
+    private fun extractInlineRole(el: XmlElement, roleName: String): String? {
+        for (child in el.children) {
+            if (getTtmlAttr(child, "role").equals(roleName, ignoreCase = true)) {
+                val text = child.textContent.replace(MULTI_WS, " ").trim()
+                if (text.isNotEmpty()) return text
+            }
+        }
+        return null
+    }
+
+    private fun extractSongwriters(node: XmlElement, out: MutableList<String>) {
+        if (node.localName.equals("songwriter", ignoreCase = true)) {
+            val name = node.textContent.trim()
+            if (name.isNotEmpty() && name !in out) out += name
+            return
+        }
+        node.children.forEach { extractSongwriters(it, out) }
+    }
+
+    private fun extractHeadTranslations(
+        node: XmlElement,
+        preferredLang: String?,
+        out: MutableMap<String, String>,
+    ) {
+        val translationsContainer = node.children.firstOrNull { it.localName.equals("translations", true) } ?: return
+        val candidates = translationsContainer.children.filter { it.localName.equals("translation", true) }
+        if (candidates.isEmpty()) return
+        val target = preferredLang?.lowercase()?.trim().orEmpty()
+        val chosen = if (target.isNotEmpty()) {
+            candidates.firstOrNull { el ->
+                val lang = el.getAttribute("xml:lang").ifEmpty { el.getAttribute("lang") }.lowercase()
+                lang == target || lang.startsWith("$target-")
+            } ?: candidates.first()
+        } else {
+            candidates.first()
+        }
+        chosen.children.filter { it.localName.equals("text", true) }.forEach { textEl ->
+            val key = textEl.getAttribute("for").ifEmpty { getTtmlAttr(textEl, "for") }
+            val value = visibleTextOf(textEl).replace(MULTI_WS, " ").trim()
+            if (key.isNotEmpty() && value.isNotEmpty()) out[key] = value
+        }
+    }
+
+    private fun extractHeadTransliterations(
+        node: XmlElement,
+        out: MutableMap<String, String>,
+    ) {
+        val container = node.children.firstOrNull { it.localName.equals("transliterations", true) } ?: return
+        val first = container.children.firstOrNull { it.localName.equals("transliteration", true) } ?: return
+        first.children.filter { it.localName.equals("text", true) }.forEach { textEl ->
+            val key = textEl.getAttribute("for").ifEmpty { getTtmlAttr(textEl, "for") }
+            val value = visibleTextOf(textEl).replace(MULTI_WS, " ").trim()
+            if (key.isNotEmpty() && value.isNotEmpty()) out[key] = value
+        }
+    }
+
+    private fun parseRichWords(
+        spans: List<XmlElement>,
+        containerEndMs: Long?,
+        offsetSec: Double,
+        isBackground: Boolean,
+    ): List<LyricsWord> {
+        val words = mutableListOf<LyricsWord>()
+
+        fun visit(span: XmlElement, parentEndMs: Long?) {
+            val startMs = parseOffsetTime(timingAttrOf(span, "begin"), offsetSec)
+            val explicitEnd = parseEndAttr(span, startMs, offsetSec)
+            val childSpans = span.children.filter { it.localName.equals("span", true) && !isAsideElement(it) }
+
+            if (startMs == null && childSpans.isNotEmpty()) {
+                childSpans.forEach { visit(it, explicitEnd ?: parentEndMs) }
+                return
+            }
+            if (startMs == null) return
+
+            // If this span wraps timed child spans, recurse so we get leaf word timings.
+            if (childSpans.any { timingAttrOf(it, "begin").isNotEmpty() }) {
+                childSpans.forEach { visit(it, explicitEnd ?: parentEndMs) }
+                return
+            }
+
+            val nextBegin = generateSequence(span.nextSibling) { it.nextSibling }
+                .filterIsInstance<XmlElement>()
+                .filterNot(::isAsideElement)
+                .firstNotNullOfOrNull { parseOffsetTime(timingAttrOf(it, "begin"), offsetSec) }
+            val endMs = (explicitEnd ?: nextBegin ?: parentEndMs ?: startMs).coerceAtLeast(startMs)
+
+            val rawText = visibleTextOf(span).replace(MULTI_WS, " ")
+            if (rawText.isBlank()) return
+
+            val nextSep = span.nextSibling as? XmlText
+            val needsTrailingSpace = !rawText.endsWith(' ') &&
+                nextSep != null && nextSep.value.any { it == ' ' || it == '\t' }
+            val finalText = if (needsTrailingSpace) "$rawText " else rawText
+
+            words += LyricsWord(
+                text = finalText,
+                startMs = startMs,
+                endMs = endMs,
+                isBackground = isBackground,
+            )
+        }
+
+        spans.forEach { visit(it, containerEndMs) }
+        if (words.isNotEmpty() && words.last().text.endsWith(' ')) {
+            val last = words.removeAt(words.lastIndex)
+            words += last.copy(text = last.text.trimEnd(' '))
+        }
+        return words
+    }
+
     private fun formatTimestamp(timestampMs: Long): String {
         val totalSeconds = timestampMs / 1000
         val minutes = totalSeconds / 60

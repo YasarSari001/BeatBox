@@ -50,6 +50,7 @@ import androidx.compose.material.icons.rounded.Minimize
 import androidx.compose.material.icons.rounded.Nightlight
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
@@ -189,8 +190,10 @@ fun SettingsPage(
     connectAddress: String = "127.0.0.1",
     connectPort: Int = 47821,
     connectPin: String = "",
+    connectError: String? = null,
     onConnectEnabledChange: (Boolean) -> Unit = {},
     onConnectPinRegenerate: () -> Unit = {},
+    onOpenConnectPage: () -> Unit = {},
     onExportBackup: () -> Unit = {},
     onImportBackup: () -> Unit = {},
     sleepRemaining: Long?,
@@ -726,9 +729,23 @@ fun SettingsPage(
 
         val showConnectSection = showSection(DesktopSettingsCategory.CONNECT_BACKUP) && matches(
             strings.get("connect_title"), strings.get("connect_enable"), strings.get("connect_desc"),
+            strings.get("listen_together_title"), strings.get("listen_together_desc"),
         )
         if (showConnectSection) {
         SettingsGroup(strings.get("connect_title"), icon = Icons.Rounded.Devices, accentColor = cobalt) {
+            SettingsRow(
+                icon = Icons.Rounded.Podcasts,
+                title = strings.get("listen_together_title"),
+                subtitle = strings.get("listen_together_desc"),
+                iconTint = violet,
+            ) {
+                Chip(
+                    text = strings.dt("connect_open_panel"),
+                    selected = false,
+                    onClick = onOpenConnectPage,
+                )
+            }
+            SettingsDivider()
             SettingsRow(
                 icon = Icons.Rounded.Devices,
                 title = strings.get("connect_enable"),
@@ -736,6 +753,15 @@ fun SettingsPage(
                 iconTint = cobalt,
             ) {
                 Switch(checked = connectEnabled, onCheckedChange = onConnectEnabledChange)
+            }
+            if (!connectError.isNullOrBlank()) {
+                SettingsDivider()
+                Text(
+                    text = strings.dt("connect_start_failed").replace("%s", connectError),
+                    color = MaterialTheme.colorScheme.error,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                )
             }
             if (connectEnabled) {
                 SettingsDivider()
