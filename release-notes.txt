@@ -1,5 +1,6 @@
-Neuro 3.9.58
+Neuro 3.9.59
 
+- Güncelleyici Yarış Durumu Düzeltildi: Android ve masaüstü güncelleyicileri artık `releases/latest` yerine sürüme özel yayın adresini (`releases/download/v<sürüm>/...`) kullanır ve paket henüz GitHub Releases'te derlenirken güncellemeyi erken göstermez; başarısız kurulum sonrası bildirim kilidi otomatik sıfırlanır.
 - Canlı Arayüz ve Ayar Önizlemeleri: Görünüm ve Oynatıcı Stili ayarlarının en üstüne canlı mini arayüz ve mini oynatıcı önizleme kartları eklendi; oynatıcı türü, kapak modu, arka plan, ilerleme çubuğu, görselleştirici ve hareket bulanıklığı seçim pencerelerinde görsel önizlemeler gösterilir.
 - Şarkı Bilgilerini Otomatik Düzeltme İyileştirildi: Android klasör-adı albümleri (Download, Music, SnapTube Audio, WhatsApp Audio vb.) ve kirli başlıklar (Official Video, bitrate, dosya uzantısı) artık tespit edilip düzeltilir. Deezer ve iTunes paralel taranır, sanatçı etiketi hatalıysa başlık-only yedek arama yapılır, olumsuz önbellek süresi 2 saate indirildi ve LibraryCache yazma yarışı giderildi.
 - Dünya Çapında Şifreli Birlikte Dinle: AES-256-GCM uçtan uca şifrelemeyle dünyanın her yerinden oda koduyla canlı senkron dinleme, yerel kütüphane eşleştirme ve kademeli ses yayını eklendi.

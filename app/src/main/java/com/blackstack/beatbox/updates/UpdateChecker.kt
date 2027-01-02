@@ -65,6 +65,11 @@ object UpdateChecker {
         .readTimeout(8, TimeUnit.SECONDS)
         .build()
 
+    private val headClient = client.newBuilder()
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .build()
+
     /** JSON gövdesini ayrıştırır; zorunlu alanlar yoksa `null` döner. */
     fun parse(body: String): UpdateInfo? = try {
         val json = JSONObject(body)
@@ -89,8 +94,49 @@ object UpdateChecker {
     /** Kontrolün sonucu; elle yapılan kontrolde kullanıcıya gösterilir. */
     sealed interface CheckResult {
         data class Available(val info: UpdateInfo) : CheckResult
+        data object PendingRelease : CheckResult
         data object UpToDate : CheckResult
         data object Failed : CheckResult
+    }
+
+    private enum class AssetStatus { PUBLISHED, NOT_PUBLISHED, ERROR }
+
+    /**
+     * Manifest `releases/latest/download/` içeriyorsa sürüme özel etiket
+     * adresine çevirir; böylece yeni yayın derlenirken eski APK indirilemez.
+     */
+    fun resolveDownloadUrl(info: UpdateInfo): String {
+        val tag = info.versionName.trim().removePrefix("v")
+        return if (tag.isNotBlank() && "/releases/latest/download/" in info.apkUrl) {
+            info.apkUrl.replace("/releases/latest/download/", "/releases/download/v$tag/")
+        } else {
+            info.apkUrl
+        }
+    }
+
+    internal fun isRedirectOrOk(code: Int): Boolean =
+        code in 200..299 || code == 301 || code == 302 || code == 303 || code == 307 || code == 308
+
+    private fun checkAssetStatus(url: String): AssetStatus = try {
+        val request = Request.Builder()
+            .url(url)
+            .head()
+            .header("Cache-Control", "no-cache, no-store")
+            .header("Pragma", "no-cache")
+            .build()
+        headClient.newCall(request).execute().use { response ->
+            when {
+                isRedirectOrOk(response.code) -> AssetStatus.PUBLISHED
+                response.code == 404 || response.code == 410 -> AssetStatus.NOT_PUBLISHED
+                else -> {
+                    Log.w(TAG, "asset HEAD HTTP ${response.code}")
+                    AssetStatus.ERROR
+                }
+            }
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "asset HEAD okunamadi", e)
+        AssetStatus.ERROR
     }
 
     /** Ağdan sürüm dosyasını okur; hata/bağlantı yoksa `null`. */
@@ -151,7 +197,17 @@ object UpdateChecker {
             return@withContext CheckResult.Failed
         }
         Log.d(TAG, "update.json=${info.versionCode} current=${BuildConfig.VERSION_CODE}")
-        if (isNewer(info)) CheckResult.Available(info) else CheckResult.UpToDate
+        if (!isNewer(info)) return@withContext CheckResult.UpToDate
+        val resolvedUrl = resolveDownloadUrl(info)
+        val resolvedInfo = if (resolvedUrl == info.apkUrl) info else info.copy(apkUrl = resolvedUrl)
+        when (checkAssetStatus(resolvedUrl)) {
+            AssetStatus.PUBLISHED -> CheckResult.Available(resolvedInfo)
+            AssetStatus.NOT_PUBLISHED -> {
+                Log.i(TAG, "Sürüm ${info.versionName} APK henüz yayında değil")
+                CheckResult.PendingRelease
+            }
+            AssetStatus.ERROR -> CheckResult.Failed
+        }
     }
 
     /** Otomatik kontrol için kısa yol: yalnızca yeni sürüm varsa döner. */

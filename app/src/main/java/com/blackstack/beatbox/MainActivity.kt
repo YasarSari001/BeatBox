@@ -327,17 +327,32 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         val now = System.currentTimeMillis()
         val lastCheck = prefs.getLong("update_last_auto_check_ms", 0L)
         if (now - lastCheck < AUTO_UPDATE_CHECK_INTERVAL_MS) return
-        prefs.edit { putLong("update_last_auto_check_ms", now) }
         updateCheckRunning = true
         lifecycleScope.launch {
-            val info = UpdateChecker.fetch()
+            val result = UpdateChecker.check()
             updateCheckRunning = false
-            if (info == null || !UpdateChecker.isNewer(info)) return@launch
-            // Bu sürüm daha önce bildirildi: diyalog yeniden açılmaz.
-            if (info.versionCode <= prefs.getInt("update_notified_version", 0)) return@launch
-            if (info.versionCode == prefs.getInt("update_skipped_version", 0)) return@launch
-            prefs.edit { putInt("update_notified_version", info.versionCode) }
-            pendingUpdate = info
+            when (result) {
+                UpdateChecker.CheckResult.PendingRelease,
+                UpdateChecker.CheckResult.Failed -> {
+                    // Henüz yayında olmayan sürüm veya geçici ağ hatası: 5 dk sonra yeniden dene.
+                    prefs.edit {
+                        putLong("update_last_auto_check_ms", now - AUTO_UPDATE_CHECK_INTERVAL_MS + 5L * 60L * 1000L)
+                    }
+                }
+                UpdateChecker.CheckResult.UpToDate -> {
+                    prefs.edit { putLong("update_last_auto_check_ms", now) }
+                }
+                is UpdateChecker.CheckResult.Available -> {
+                    prefs.edit { putLong("update_last_auto_check_ms", now) }
+                    val info = result.info
+                    if (!UpdateChecker.isNewer(info)) return@launch
+                    // Bu sürüm daha önce bildirildi: diyalog yeniden açılmaz.
+                    if (info.versionCode <= prefs.getInt("update_notified_version", 0)) return@launch
+                    if (info.versionCode == prefs.getInt("update_skipped_version", 0)) return@launch
+                    prefs.edit { putInt("update_notified_version", info.versionCode) }
+                    pendingUpdate = info
+                }
+            }
         }
     }
 
@@ -361,7 +376,8 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                     updateError = null
                     pendingUpdate = result.info
                 }
-                UpdateChecker.CheckResult.UpToDate ->
+                UpdateChecker.CheckResult.UpToDate,
+                UpdateChecker.CheckResult.PendingRelease ->
                     Toast.makeText(
                         this@MainActivity,
                         Strings(appLanguageOf(this@MainActivity)).get("update_up_to_date"),
@@ -389,6 +405,12 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     /** İndirme başladığında sürümü işaretler; diyalog bir daha açılmaz. */
     private fun markUpdateDownloaded(info: UpdateInfo) {
         prefs.edit { putInt("update_notified_version", info.versionCode) }
+    }
+
+    private fun resetUpdateNotifiedIfFailed() {
+        if (prefs.getInt("update_notified_version", 0) > BuildConfig.VERSION_CODE) {
+            prefs.edit { putInt("update_notified_version", BuildConfig.VERSION_CODE) }
+        }
     }
 
     fun setKeepScreenOn(enabled: Boolean) {
@@ -625,7 +647,10 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                                 activity = this@MainActivity,
                                 info = update,
                                 isForeground = { activityResumed },
-                            ) { message -> updateError = message }
+                            ) { message ->
+                                resetUpdateNotifiedIfFailed()
+                                updateError = message
+                            }
                             if (started) {
                                 markUpdateDownloaded(update)
                             }
@@ -931,12 +956,18 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                 updateError = null
                 markUpdateDownloaded(started)
             },
-            onError = { message -> updateError = message },
+            onError = { message ->
+                resetUpdateNotifiedIfFailed()
+                updateError = message
+            },
         )
 
         // Yarım kalmış bir güncelleme indirmesi varsa önce o tamamlanır:
         // kurulum ekranı açılır ya da neden açılamadığı açıkça gösterilir.
-        UpdateInstaller.checkPendingDownload(this, canLaunchUi = true) { message -> updateError = message }
+        UpdateInstaller.checkPendingDownload(this, canLaunchUi = true) { message ->
+            resetUpdateNotifiedIfFailed()
+            updateError = message
+        }
 
         // Her öne gelişte güncelleme denetlenir (açılış da buradan geçer).
         checkForUpdates()

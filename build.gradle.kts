@@ -69,7 +69,7 @@ tasks.register("generateUpdateManifest") {
             |{
             |  "versionCode": $beatboxVersionCode,
             |  "versionName": "${jsonEscape(beatboxVersionName)}",
-            |  "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/latest/download/BeatBox.apk",
+            |  "apkUrl": "https://github.com/YasarSari001/BeatBox/releases/download/v${jsonEscape(beatboxVersionName)}/BeatBox.apk",
             |  "changelog": "${jsonEscape(notes)}"
             |}
             |

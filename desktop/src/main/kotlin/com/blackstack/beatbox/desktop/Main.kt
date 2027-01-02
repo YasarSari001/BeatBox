@@ -816,14 +816,17 @@ private fun BeatBoxDesktop(
         val result = DesktopUpdateChecker.check()
         updateState = when (result) {
             is DesktopUpdateChecker.Result.Available -> UpdateUiState.Available(result.update)
-            DesktopUpdateChecker.Result.UpToDate -> UpdateUiState.UpToDate
+            DesktopUpdateChecker.Result.UpToDate,
+            DesktopUpdateChecker.Result.PendingRelease -> UpdateUiState.UpToDate
             DesktopUpdateChecker.Result.Failed -> UpdateUiState.Idle
         }
         /*
-         * Zaman damgası yalnızca sonuç alınan denetimden sonra yazılır; ağ
-         * hatasında bir sonraki açılışta yeniden denenir.
+         * Zaman damgası yalnızca kesin sonuç alınan denetimden sonra yazılır;
+         * ağ hatasında veya yayın henüz derlenirken bir sonraki açılışta yeniden denenir.
          */
-        if (result != DesktopUpdateChecker.Result.Failed) {
+        if (result is DesktopUpdateChecker.Result.Available ||
+            result == DesktopUpdateChecker.Result.UpToDate
+        ) {
             prefs.putLong("update_last_check", System.currentTimeMillis())
         }
     }
@@ -1495,7 +1498,8 @@ private fun BeatBoxDesktop(
                                         updateState = when (val result = DesktopUpdateChecker.check()) {
                                             is DesktopUpdateChecker.Result.Available ->
                                                 UpdateUiState.Available(result.update)
-                                            DesktopUpdateChecker.Result.UpToDate -> UpdateUiState.UpToDate
+                                            DesktopUpdateChecker.Result.UpToDate,
+                                            DesktopUpdateChecker.Result.PendingRelease -> UpdateUiState.UpToDate
                                             DesktopUpdateChecker.Result.Failed -> UpdateUiState.Failed
                                         }
                                     }
@@ -1517,6 +1521,7 @@ private fun BeatBoxDesktop(
                                             var lastPercent = -1
                                             val installer = DesktopUpdateChecker.downloadInstaller(
                                                 expectedSha256 = available.sha256,
+                                                versionName = available.versionName,
                                             ) { progress ->
                                                 val percent = (progress * 100).toInt()
                                                 if (percent != lastPercent) {

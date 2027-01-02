@@ -52,7 +52,43 @@ object DesktopUpdateChecker {
     private const val LATEST_RELEASE_API_URL =
         "https://api.github.com/repos/YasarSari001/BeatBox/releases/latest"
 
+    private const val RELEASES_DOWNLOAD_BASE_URL =
+        "https://github.com/YasarSari001/BeatBox/releases/download"
+
+    private const val RELEASE_TAG_API_BASE_URL =
+        "https://api.github.com/repos/YasarSari001/BeatBox/releases/tags"
+
     private const val INSTALLER_ASSET_NAME = "BeatBox-windows.exe"
+
+    fun downloadUrlFor(versionName: String): String {
+        val tag = versionName.trim().removePrefix("v")
+        return if (tag.isNotBlank()) {
+            "$RELEASES_DOWNLOAD_BASE_URL/v$tag/$INSTALLER_ASSET_NAME"
+        } else {
+            DOWNLOAD_URL
+        }
+    }
+
+    fun checksumUrlFor(versionName: String): String {
+        val tag = versionName.trim().removePrefix("v")
+        return if (tag.isNotBlank()) {
+            "$RELEASES_DOWNLOAD_BASE_URL/v$tag/$INSTALLER_ASSET_NAME.sha256"
+        } else {
+            CHECKSUM_URL
+        }
+    }
+
+    internal fun releaseApiUrlFor(versionName: String): String {
+        val tag = versionName.trim().removePrefix("v")
+        return if (tag.isNotBlank()) {
+            "$RELEASE_TAG_API_BASE_URL/v$tag"
+        } else {
+            LATEST_RELEASE_API_URL
+        }
+    }
+
+    internal fun isRedirectOrOk(code: Int): Boolean =
+        code in 200..299 || code == 301 || code == 302 || code == 303 || code == 307 || code == 308
 
     /** Sürüm dosyası; Android tarafıyla aynı kaynak. */
     private const val MANIFEST_URL =
@@ -78,15 +114,48 @@ object DesktopUpdateChecker {
     /** Denetimin sonucu; Hakkında ekranında gösterilir. */
     sealed interface Result {
         data class Available(val update: DesktopUpdate) : Result
+        data object PendingRelease : Result
         data object UpToDate : Result
         data object Failed : Result
     }
+
+    private enum class AssetStatus { PUBLISHED, NOT_PUBLISHED, ERROR }
 
     /** Ağdan sürüm dosyasını okuyup karşılaştırır. */
     suspend fun check(): Result = withContext(Dispatchers.IO) {
         val body = fetchBody() ?: return@withContext Result.Failed
         val update = parseManifest(body) ?: return@withContext Result.Failed
-        if (isNewer(update)) Result.Available(update) else Result.UpToDate
+        if (!isNewer(update)) return@withContext Result.UpToDate
+        when (checkAssetStatus(downloadUrlFor(update.versionName))) {
+            AssetStatus.PUBLISHED -> Result.Available(update)
+            AssetStatus.NOT_PUBLISHED -> Result.PendingRelease
+            AssetStatus.ERROR -> Result.Failed
+        }
+    }
+
+    private fun checkAssetStatus(url: String): AssetStatus {
+        var connection: HttpURLConnection? = null
+        return try {
+            connection = (URI.create(url).toURL().openConnection() as HttpURLConnection).apply {
+                requestMethod = "HEAD"
+                instanceFollowRedirects = false
+                connectTimeout = 8_000
+                readTimeout = 8_000
+                setRequestProperty("Cache-Control", "no-cache, no-store")
+                setRequestProperty("Pragma", "no-cache")
+                setRequestProperty("User-Agent", USER_AGENT)
+            }
+            val code = connection.responseCode
+            when {
+                isRedirectOrOk(code) -> AssetStatus.PUBLISHED
+                code == 404 || code == 410 -> AssetStatus.NOT_PUBLISHED
+                else -> AssetStatus.ERROR
+            }
+        } catch (e: Exception) {
+            AssetStatus.ERROR
+        } finally {
+            connection?.disconnect()
+        }
     }
 
     /** Yayındaki sürüm bu uygulamadan yeni mi? */
@@ -100,13 +169,15 @@ object DesktopUpdateChecker {
      */
     suspend fun downloadInstaller(
         expectedSha256: String? = null,
+        versionName: String? = null,
         onProgress: suspend (Float) -> Unit,
     ): File =
         withContext(Dispatchers.IO) {
+            val targetUrl = versionName?.takeIf { it.isNotBlank() }?.let(::downloadUrlFor) ?: DOWNLOAD_URL
             val target = File.createTempFile(INSTALLER_PREFIX, INSTALLER_SUFFIX)
             var connection: HttpURLConnection? = null
             try {
-                connection = (URI.create(DOWNLOAD_URL).toURL().openConnection() as HttpURLConnection)
+                connection = (URI.create(targetUrl).toURL().openConnection() as HttpURLConnection)
                     .apply {
                         connectTimeout = 15_000
                         readTimeout = 30_000
@@ -136,7 +207,7 @@ object DesktopUpdateChecker {
                     }
                 }
                 val expectedHash = expectedSha256?.let(::parseSha256)
-                    ?: fetchExpectedSha256()
+                    ?: fetchExpectedSha256(versionName)
                     ?: throw SecurityException("Missing SHA-256 checksum for installer")
                 if (!verifySha256(target, expectedHash)) {
                     throw SecurityException("Installer SHA-256 checksum mismatch")
@@ -183,12 +254,14 @@ object DesktopUpdateChecker {
         return parseSha256(digestMatch.groupValues[1])
     }
 
-    private fun fetchExpectedSha256(): String? {
-        val fromSidecar = readText("$CHECKSUM_URL?ts=${System.currentTimeMillis()}")
+    private fun fetchExpectedSha256(versionName: String? = null): String? {
+        val sidecarUrl = versionName?.takeIf { it.isNotBlank() }?.let(::checksumUrlFor) ?: CHECKSUM_URL
+        val fromSidecar = readText("$sidecarUrl?ts=${System.currentTimeMillis()}")
             ?.let(::parseSha256)
         if (fromSidecar != null) return fromSidecar
+        val apiUrl = versionName?.takeIf { it.isNotBlank() }?.let(::releaseApiUrlFor) ?: LATEST_RELEASE_API_URL
         val releaseJson = readText(
-            "$LATEST_RELEASE_API_URL?ts=${System.currentTimeMillis()}",
+            "$apiUrl?ts=${System.currentTimeMillis()}",
             "application/vnd.github+json",
         ) ?: return null
         return parseReleaseAssetSha256(releaseJson, INSTALLER_ASSET_NAME)

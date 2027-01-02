@@ -128,4 +128,38 @@ class DesktopUpdateTest {
             oldPs1.delete()
         }
     }
+
+    @Test
+    fun `surume ozel yayin adresleri ve http durum kontrolu dogru calisir`() {
+        assertEquals(
+            "https://github.com/YasarSari001/BeatBox/releases/download/v3.9.59/BeatBox-windows.exe",
+            DesktopUpdateChecker.downloadUrlFor("3.9.59"),
+        )
+        assertEquals(
+            "https://github.com/YasarSari001/BeatBox/releases/download/v3.9.59/BeatBox-windows.exe",
+            DesktopUpdateChecker.downloadUrlFor("v3.9.59"),
+        )
+        assertEquals(DesktopUpdateChecker.DOWNLOAD_URL, DesktopUpdateChecker.downloadUrlFor("   "))
+
+        assertEquals(
+            "https://github.com/YasarSari001/BeatBox/releases/download/v3.9.59/BeatBox-windows.exe.sha256",
+            DesktopUpdateChecker.checksumUrlFor("3.9.59"),
+        )
+        assertEquals(DesktopUpdateChecker.CHECKSUM_URL, DesktopUpdateChecker.checksumUrlFor(""))
+
+        assertEquals(
+            "https://api.github.com/repos/YasarSari001/BeatBox/releases/tags/v3.9.59",
+            DesktopUpdateChecker.releaseApiUrlFor("v3.9.59"),
+        )
+        assertEquals(
+            "https://api.github.com/repos/YasarSari001/BeatBox/releases/latest",
+            DesktopUpdateChecker.releaseApiUrlFor(" "),
+        )
+
+        assertTrue(DesktopUpdateChecker.isRedirectOrOk(200))
+        assertTrue(DesktopUpdateChecker.isRedirectOrOk(302))
+        assertTrue(DesktopUpdateChecker.isRedirectOrOk(307))
+        assertFalse(DesktopUpdateChecker.isRedirectOrOk(404))
+        assertFalse(DesktopUpdateChecker.isRedirectOrOk(500))
+    }
 }
