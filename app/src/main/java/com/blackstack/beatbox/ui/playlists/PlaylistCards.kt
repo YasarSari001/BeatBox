@@ -129,7 +129,7 @@ internal fun PlaylistsHero(
             // genişlikte kalır ve uzun dillerde kesilmez.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "BEATBOX",
+                    text = "NEURO",
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 2.6.sp,

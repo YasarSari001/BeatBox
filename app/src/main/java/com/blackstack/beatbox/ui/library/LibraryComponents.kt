@@ -130,7 +130,7 @@ internal fun LibraryHero(
 
         Column(Modifier.padding(20.dp)) {
             Text(
-                text = "BEATBOX",
+                text = "NEURO",
                 fontSize = 9.5.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 2.6.sp,

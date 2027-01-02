@@ -96,6 +96,7 @@ data class PlayerStyleConfig(
     val ambientEdgeAura: Boolean = true,
     val canvasEnabled: Boolean = true,
     val canvasOnlineEnabled: Boolean = true,
+    val canvasAutoScan: Boolean = true,
     val canvasDisableOnMobileData: Boolean = false,
 )
 
@@ -119,6 +120,7 @@ object PlayerStylePreferences {
     const val KEY_KEEP_SCREEN_ON_MODE = "keep_screen_on_mode"
     const val KEY_CANVAS_ENABLED = "canvas_enabled"
     const val KEY_CANVAS_ONLINE_ENABLED = "canvas_online_enabled"
+    const val KEY_CANVAS_AUTO_SCAN = "canvas_auto_scan"
     const val KEY_CANVAS_DISABLE_MOBILE_DATA = "canvas_disable_mobile_data"
     private const val LEGACY_KEY_KEEP_SCREEN_ON = "keep_screen_on"
 
@@ -152,6 +154,7 @@ object PlayerStylePreferences {
             ambientEdgeAura = prefs.getBoolean(PREF_AMBIENT_EDGE_AURA, true),
             canvasEnabled = prefs.getBoolean(KEY_CANVAS_ENABLED, true),
             canvasOnlineEnabled = prefs.getBoolean(KEY_CANVAS_ONLINE_ENABLED, true),
+            canvasAutoScan = prefs.getBoolean(KEY_CANVAS_AUTO_SCAN, true),
             canvasDisableOnMobileData = prefs.getBoolean(KEY_CANVAS_DISABLE_MOBILE_DATA, false),
         )
     }
@@ -180,6 +183,7 @@ object PlayerStylePreferences {
             putBoolean(PREF_AMBIENT_EDGE_AURA, config.ambientEdgeAura)
             putBoolean(KEY_CANVAS_ENABLED, config.canvasEnabled)
             putBoolean(KEY_CANVAS_ONLINE_ENABLED, config.canvasOnlineEnabled)
+            putBoolean(KEY_CANVAS_AUTO_SCAN, config.canvasAutoScan)
             putBoolean(KEY_CANVAS_DISABLE_MOBILE_DATA, config.canvasDisableOnMobileData)
         }
     }

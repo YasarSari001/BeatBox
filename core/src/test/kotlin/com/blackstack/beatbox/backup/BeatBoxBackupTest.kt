@@ -14,6 +14,7 @@ class BeatBoxBackupTest : StringSpec({
             "replay_gain_enabled" to BackupValue.Bool(true),
             "canvas_enabled" to BackupValue.Bool(true),
             "canvas_online_enabled" to BackupValue.Bool(true),
+            "canvas_auto_scan" to BackupValue.Bool(false),
             "canvas_disable_mobile_data" to BackupValue.Bool(false),
             "favorite_ids" to BackupValue.StrSet(setOf("10", "20")),
             "playlists_v3" to BackupValue.Str("[{\"name\":\"Test \\\"1\\\"\"}]"),

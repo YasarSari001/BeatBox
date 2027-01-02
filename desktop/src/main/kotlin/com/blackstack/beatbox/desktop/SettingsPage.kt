@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FilterNone
@@ -38,6 +40,8 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -669,11 +673,13 @@ fun SettingsPage(
             }
         }
 
+        var showTermsDialog by remember { mutableStateOf(false) }
+
         SettingsGroup(strings.get("about")) {
             SettingsRow(
                 icon = Icons.Rounded.Info,
-                title = "BeatBox ${DesktopUpdateChecker.VERSION_NAME}",
-                subtitle = strings.dt("desktop_build"),
+                title = "Neuro ${DesktopUpdateChecker.VERSION_NAME}",
+                subtitle = "BlackStack Labs · ${strings.dt("desktop_build")}",
             ) {}
             SettingsDivider()
             SettingsRow(
@@ -734,6 +740,60 @@ fun SettingsPage(
                 title = strings.dt("supported_formats"),
                 subtitle = "MP3, WAV, OGG, AIFF, AU",
             ) {}
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Rounded.Description,
+                title = strings.get("user_agreement"),
+                subtitle = "Neuro · BlackStack Labs",
+            ) {
+                Chip(
+                    text = strings.get("user_agreement"),
+                    selected = false,
+                    onClick = { showTermsDialog = true },
+                )
+            }
+        }
+
+        if (showTermsDialog) {
+            AlertDialog(
+                onDismissRequest = { showTermsDialog = false },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Description,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = strings.get("user_agreement"),
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                },
+                text = {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 420.dp)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        Text(
+                            text = strings.get("user_agreement_full"),
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = { showTermsDialog = false }) {
+                        Text(strings.get("ok"))
+                    }
+                },
+                shape = RoundedCornerShape(20.dp),
+            )
         }
 
         Spacer(Modifier.height(28.dp))

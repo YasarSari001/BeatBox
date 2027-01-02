@@ -81,9 +81,9 @@ private data class DemoTrack(
 )
 
 private val demoTracks = listOf(
-    DemoTrack("Aurora Lights", "BeatBox Demo", Color(0xFF9C27B0), Color(0xFF00E5FF)),
-    DemoTrack("Neon Sky", "BeatBox Demo", Color(0xFF00E5FF), Color(0xFF2E7DFF)),
-    DemoTrack("Velvet Night", "BeatBox Demo", Color(0xFFFF2E93), Color(0xFFFFD60A)),
+    DemoTrack("Aurora Lights", "Neuro Demo", Color(0xFF9C27B0), Color(0xFF00E5FF)),
+    DemoTrack("Neon Sky", "Neuro Demo", Color(0xFF00E5FF), Color(0xFF2E7DFF)),
+    DemoTrack("Velvet Night", "Neuro Demo", Color(0xFFFF2E93), Color(0xFFFFD60A)),
 )
 
 /** Kaydırma demosu: mini oynatıcı kartı sağa ya da sola çekilir, parça değişir. */

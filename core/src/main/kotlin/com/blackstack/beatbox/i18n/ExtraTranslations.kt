@@ -315,12 +315,12 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
         "ja" to "リピート", "zh" to "重复", "ar" to "تكرار", "ko" to "반복"
     ),
     "share_message" to mapOf(
-        "en" to "Listening on BeatBox:", "tr" to "BeatBox'ta dinliyorum:",
-        "es" to "Escuchando en BeatBox:", "fr" to "J'écoute sur BeatBox :",
-        "de" to "Ich höre gerade auf BeatBox:", "it" to "In ascolto su BeatBox:",
-        "pt" to "Ouvindo no BeatBox:", "ru" to "Слушаю в BeatBox:",
-        "ja" to "BeatBoxで再生中:", "zh" to "正在 BeatBox 上收听：",
-        "ar" to "أستمع على BeatBox:", "ko" to "BeatBox에서 듣는 중:"
+        "en" to "Listening on Neuro:", "tr" to "Neuro'da dinliyorum:",
+        "es" to "Escuchando en Neuro:", "fr" to "J'écoute sur Neuro :",
+        "de" to "Ich höre gerade auf Neuro:", "it" to "In ascolto su Neuro:",
+        "pt" to "Ouvindo no Neuro:", "ru" to "Слушаю в Neuro:",
+        "ja" to "Neuroで再生中:", "zh" to "正在 Neuro 上收听：",
+        "ar" to "أستمع على Neuro:", "ko" to "Neuro에서 듣는 중:"
     ),
     "continue" to mapOf(
         "en" to "Continue", "tr" to "Devam Et", "es" to "Continuar", "fr" to "Continuer",
@@ -366,16 +366,16 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
         "ar" to "الموسيقى غذاء الروح ✨", "ko" to "음악은 영혼의 양식 ✨"
     ),
     "login_title" to mapOf(
-        "en" to "Sign in to BeatBox", "tr" to "BeatBox'a Giriş Yap", "es" to "Iniciar sesión en BeatBox",
-        "fr" to "Se connecter à BeatBox", "de" to "Bei BeatBox anmelden", "it" to "Accedi a BeatBox",
-        "pt" to "Entrar no BeatBox", "ru" to "Вход в BeatBox", "ja" to "BeatBoxにログイン",
-        "zh" to "登录 BeatBox", "ar" to "تسجيل الدخول إلى BeatBox", "ko" to "BeatBox 로그인"
+        "en" to "Sign in to Neuro", "tr" to "Neuro'ya Giriş Yap", "es" to "Iniciar sesión en Neuro",
+        "fr" to "Se connecter à Neuro", "de" to "Bei Neuro anmelden", "it" to "Accedi a Neuro",
+        "pt" to "Entrar no Neuro", "ru" to "Вход в Neuro", "ja" to "Neuroにログイン",
+        "zh" to "登录 Neuro", "ar" to "تسجيل الدخول إلى Neuro", "ko" to "Neuro 로그인"
     ),
     "register_title" to mapOf(
-        "en" to "Create a BeatBox account", "tr" to "BeatBox'a Kayıt Ol", "es" to "Crear cuenta en BeatBox",
-        "fr" to "Créer un compte BeatBox", "de" to "BeatBox-Konto erstellen", "it" to "Crea un account BeatBox",
-        "pt" to "Criar conta no BeatBox", "ru" to "Регистрация в BeatBox", "ja" to "BeatBoxアカウントを作成",
-        "zh" to "创建 BeatBox 账户", "ar" to "إنشاء حساب BeatBox", "ko" to "BeatBox 계정 만들기"
+        "en" to "Create a Neuro account", "tr" to "Neuro'ya Kayıt Ol", "es" to "Crear cuenta en Neuro",
+        "fr" to "Créer un compte Neuro", "de" to "Neuro-Konto erstellen", "it" to "Crea un account Neuro",
+        "pt" to "Criar conta no Neuro", "ru" to "Регистрация в Neuro", "ja" to "Neuroアカウントを作成",
+        "zh" to "创建 Neuro 账户", "ar" to "إنشاء حساب Neuro", "ko" to "Neuro 계정 만들기"
     ),
     "guest_user" to mapOf(
         "en" to "Guest user", "tr" to "Misafir Kullanıcı", "es" to "Usuario invitado",
@@ -759,12 +759,12 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
         "zh" to "个人资料", "ar" to "الملف الشخصي", "ko" to "프로필"
     ),
     "vip_premium" to mapOf(
-        "en" to "BeatBox VIP Premium 🌟", "tr" to "BeatBox VIP Premium 🌟",
-        "es" to "BeatBox VIP Premium 🌟", "fr" to "BeatBox VIP Premium 🌟",
-        "de" to "BeatBox VIP Premium 🌟", "it" to "BeatBox VIP Premium 🌟",
-        "pt" to "BeatBox VIP Premium 🌟", "ru" to "BeatBox VIP Premium 🌟",
-        "ja" to "BeatBox VIP Premium 🌟", "zh" to "BeatBox VIP Premium 🌟",
-        "ar" to "BeatBox VIP Premium 🌟", "ko" to "BeatBox VIP Premium 🌟"
+        "en" to "Neuro VIP Premium 🌟", "tr" to "Neuro VIP Premium 🌟",
+        "es" to "Neuro VIP Premium 🌟", "fr" to "Neuro VIP Premium 🌟",
+        "de" to "Neuro VIP Premium 🌟", "it" to "Neuro VIP Premium 🌟",
+        "pt" to "Neuro VIP Premium 🌟", "ru" to "Neuro VIP Premium 🌟",
+        "ja" to "Neuro VIP Premium 🌟", "zh" to "Neuro VIP Premium 🌟",
+        "ar" to "Neuro VIP Premium 🌟", "ko" to "Neuro VIP Premium 🌟"
     ),
     "speed" to mapOf(
         "en" to "Playback speed", "tr" to "Oynatma hızı", "es" to "Velocidad de reproducción",
@@ -1594,12 +1594,12 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
         "ar" to "جارٍ تنزيل التحديث…", "ko" to "업데이트 다운로드 중…"
     ),
     "update_install_permission" to mapOf(
-        "en" to "Allow installing apps from BeatBox, then try again.", "tr" to "BeatBox'tan uygulama yüklemeye izin verip tekrar deneyin.",
-        "es" to "Permite instalar aplicaciones desde BeatBox e inténtalo de nuevo.", "fr" to "Autorisez l'installation d'applis depuis BeatBox, puis réessayez.",
-        "de" to "Erlaube die Installation von Apps aus BeatBox und versuche es erneut.", "it" to "Consenti l'installazione di app da BeatBox, poi riprova.",
-        "pt" to "Permita instalar apps a partir do BeatBox e tente novamente.", "ru" to "Разрешите установку приложений из BeatBox и повторите попытку.",
-        "ja" to "BeatBox からのアプリインストールを許可して、もう一度お試しください。", "zh" to "请允许通过 BeatBox 安装应用后重试。",
-        "ar" to "اسمح بتثبيت التطبيقات من BeatBox ثم أعد المحاولة.", "ko" to "BeatBox에서 앱 설치를 허용한 뒤 다시 시도하세요."
+        "en" to "Allow installing apps from Neuro, then try again.", "tr" to "Neuro'dan uygulama yüklemeye izin verip tekrar deneyin.",
+        "es" to "Permite instalar aplicaciones desde Neuro e inténtalo de nuevo.", "fr" to "Autorisez l'installation d'applis depuis Neuro, puis réessayez.",
+        "de" to "Erlaube die Installation von Apps aus Neuro und versuche es erneut.", "it" to "Consenti l'installazione di app da Neuro, poi riprova.",
+        "pt" to "Permita instalar apps a partir do Neuro e tente novamente.", "ru" to "Разрешите установку приложений из Neuro и повторите попытку.",
+        "ja" to "Neuro からのアプリインストールを許可して、もう一度お試しください。", "zh" to "请允许通过 Neuro 安装应用后重试。",
+        "ar" to "اسمح بتثبيت التطبيقات من Neuro ثم أعد المحاولة.", "ko" to "Neuro에서 앱 설치를 허용한 뒤 다시 시도하세요."
     ),
     "update_install_failed" to mapOf(
         "en" to "Could not install the update.", "tr" to "Güncelleme yüklenemedi.",
@@ -2719,12 +2719,12 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
         "ar" to "يوازن مستوى صوت المقاطع باستخدام وسوم ReplayGain", "ko" to "ReplayGain 태그로 곡 음량을 균일하게 맞춥니다"
     ),
     "connect_title" to mapOf(
-        "en" to "BeatBox Connect", "tr" to "BeatBox Connect",
-        "es" to "BeatBox Connect", "fr" to "BeatBox Connect",
-        "de" to "BeatBox Connect", "it" to "BeatBox Connect",
-        "pt" to "BeatBox Connect", "ru" to "BeatBox Connect",
-        "ja" to "BeatBox Connect", "zh" to "BeatBox Connect",
-        "ar" to "BeatBox Connect", "ko" to "BeatBox Connect"
+        "en" to "Neuro Connect", "tr" to "Neuro Connect",
+        "es" to "Neuro Connect", "fr" to "Neuro Connect",
+        "de" to "Neuro Connect", "it" to "Neuro Connect",
+        "pt" to "Neuro Connect", "ru" to "Neuro Connect",
+        "ja" to "Neuro Connect", "zh" to "Neuro Connect",
+        "ar" to "Neuro Connect", "ko" to "Neuro Connect"
     ),
     "connect_desc" to mapOf(
         "en" to "Control playback over local Wi-Fi with a PIN", "tr" to "PIN ile yerel Wi-Fi üzerinden çalmayı kontrol et",
@@ -2791,12 +2791,12 @@ internal val extraTranslations: Map<String, Map<String, String>> = mapOf(
         "ar" to "قطع الاتصال", "ko" to "연결 해제"
     ),
     "connect_not_found" to mapOf(
-        "en" to "No BeatBox Desktop found on Wi-Fi", "tr" to "Wi-Fi üzerinde BeatBox Masaüstü bulunamadı",
-        "es" to "No se encontró BeatBox Desktop en Wi-Fi", "fr" to "Aucun BeatBox Desktop trouvé sur le Wi-Fi",
-        "de" to "Kein BeatBox Desktop im WLAN gefunden", "it" to "Nessun BeatBox Desktop trovato sul Wi-Fi",
-        "pt" to "Nenhum BeatBox Desktop encontrado no Wi-Fi", "ru" to "BeatBox Desktop не найден в сети Wi-Fi",
-        "ja" to "Wi-Fi 上に BeatBox Desktop が見つかりませんでした", "zh" to "在 Wi-Fi 中未找到 BeatBox Desktop",
-        "ar" to "لم يُعثر على BeatBox Desktop على شبكة Wi-Fi", "ko" to "Wi-Fi에서 BeatBox Desktop을 찾을 수 없습니다"
+        "en" to "No Neuro Desktop found on Wi-Fi", "tr" to "Wi-Fi üzerinde Neuro Masaüstü bulunamadı",
+        "es" to "No se encontró Neuro Desktop en Wi-Fi", "fr" to "Aucun Neuro Desktop trouvé sur le Wi-Fi",
+        "de" to "Kein Neuro Desktop im WLAN gefunden", "it" to "Nessun Neuro Desktop trovato sul Wi-Fi",
+        "pt" to "Nenhum Neuro Desktop encontrado no Wi-Fi", "ru" to "Neuro Desktop не найден в сети Wi-Fi",
+        "ja" to "Wi-Fi 上に Neuro Desktop が見つかりませんでした", "zh" to "在 Wi-Fi 中未找到 Neuro Desktop",
+        "ar" to "لم يُعثر على Neuro Desktop على شبكة Wi-Fi", "ko" to "Wi-Fi에서 Neuro Desktop을 찾을 수 없습니다"
     ),
     "connect_error" to mapOf(
         "en" to "Could not connect (check IP and PIN)", "tr" to "Bağlanılamadı (IP ve PIN'i kontrol et)",

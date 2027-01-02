@@ -73,6 +73,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -178,6 +179,7 @@ import com.blackstack.beatbox.ui.lyrics.LyricsShareCardSheet
 import com.blackstack.beatbox.ui.lyrics.ShareCardLine
 import com.blackstack.beatbox.ui.lyrics.findLyricsLineIndex
 import com.blackstack.beatbox.ui.lyrics.shiftLyrics
+import com.blackstack.beatbox.metadata.CanvasSourceKind
 import com.blackstack.beatbox.metadata.SongCanvasRepository
 import com.blackstack.beatbox.ui.settings.PlayerStyleSettingsScreen
 import com.blackstack.beatbox.ui.settings.playerBackgroundLabel
@@ -547,7 +549,7 @@ fun FullScreenPlayer(
             putExtra(Intent.EXTRA_SUBJECT, "${a.title} - ${a.artist}")
             putExtra(
                 Intent.EXTRA_TEXT,
-                "${strings.get("share_message")}\n\"${a.title}\" - ${a.artist}\n\n#BeatBox #Music",
+                "${strings.get("share_message")}\n\"${a.title}\" - ${a.artist}\n\n#Neuro #Music",
             )
         }
         context.startActivity(Intent.createChooser(shareIntent, strings.get("share_song")))
@@ -1185,6 +1187,7 @@ fun FullScreenPlayer(
                     player.prefs.edit().putBoolean("tempo_visualization", enabled).apply()
                 },
                 micLauncher = null,
+                librarySongs = currentPlaylist,
                 onBack = { showPlayerStyleSettings = false },
             )
         }
@@ -1334,6 +1337,31 @@ fun FullScreenPlayer(
                 hasLocalCanvas = hasLocalCanvasClip,
                 hasAnyCanvas = activeCanvas != null || isCanvasVideoVisible,
                 isCanvasHidden = canvasHidden,
+                canvasSourceLabel = when (activeCanvas?.source) {
+                    CanvasSourceKind.LOCAL_FILE -> strings.get("canvas_custom_active")
+                    CanvasSourceKind.SPOTIFY_CANVAS -> "Spotify Canvas"
+                    CanvasSourceKind.APPLE_MUSIC_MOTION -> "Apple Music"
+                    null -> null
+                },
+                canSearchCanvasOnline = !hasLocalCanvasClip && styleConfig.canvasEnabled && styleConfig.canvasOnlineEnabled,
+                onSearchCanvasOnline = {
+                    scope.launch {
+                        SongCanvasRepository.setHidden(context, a, false)
+                        val found = SongCanvasRepository.resolveForTrack(
+                            context = context,
+                            audio = a,
+                            allowOnline = true,
+                            disableOnMobileData = styleConfig.canvasDisableOnMobileData,
+                            forceRefresh = true,
+                        )
+                        if (found != null) {
+                            fetchedCanvas = found
+                            Toast.makeText(context, strings.get("canvas_clip_saved"), Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, strings.get("canvas_online_not_found"), Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
                 onPickCanvasClip = {
                     pickCanvasVideoLauncher.launch(arrayOf("video/*"))
                 },
@@ -1754,6 +1782,9 @@ private fun PlayerToolsSheet(
     hasLocalCanvas: Boolean,
     hasAnyCanvas: Boolean,
     isCanvasHidden: Boolean,
+    canvasSourceLabel: String?,
+    canSearchCanvasOnline: Boolean,
+    onSearchCanvasOnline: () -> Unit,
     onPickCanvasClip: () -> Unit,
     onRemoveCanvasClip: () -> Unit,
     onToggleCanvasHidden: () -> Unit,
@@ -1850,12 +1881,23 @@ private fun PlayerToolsSheet(
             ToolActionRow(
                 icon = Icons.Rounded.Movie,
                 title = strings.get("canvas_pick_clip"),
-                trailing = if (hasLocalCanvas) strings.get("canvas_custom_active") else null,
+                trailing = if (hasLocalCanvas) strings.get("canvas_custom_active") else canvasSourceLabel,
                 onClick = {
                     onDismiss()
                     onPickCanvasClip()
                 },
             )
+            if (canSearchCanvasOnline) {
+                ToolActionRow(
+                    icon = Icons.Rounded.AutoAwesome,
+                    title = strings.get("canvas_search_online"),
+                    trailing = canvasSourceLabel,
+                    onClick = {
+                        onDismiss()
+                        onSearchCanvasOnline()
+                    },
+                )
+            }
             if (hasLocalCanvas) {
                 ToolActionRow(
                     icon = Icons.Rounded.DeleteOutline,

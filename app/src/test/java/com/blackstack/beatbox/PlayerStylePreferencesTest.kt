@@ -101,6 +101,7 @@ class PlayerStylePreferencesTest : StringSpec({
             ambientEdgeAura = false,
             canvasEnabled = false,
             canvasOnlineEnabled = false,
+            canvasAutoScan = false,
             canvasDisableOnMobileData = true,
         )
         PlayerStylePreferences.save(prefs, custom)
@@ -126,6 +127,7 @@ class PlayerStylePreferencesTest : StringSpec({
         loaded.ambientEdgeAura shouldBe false
         loaded.canvasEnabled shouldBe false
         loaded.canvasOnlineEnabled shouldBe false
+        loaded.canvasAutoScan shouldBe false
         loaded.canvasDisableOnMobileData shouldBe true
     }
 

@@ -427,7 +427,7 @@ private fun AuthHeader(
             Spacer(Modifier.height(12.dp))
 
             Text(
-                text = "BeatBox",
+                text = "Neuro",
                 style = TextStyle(
                     brush = Brush.linearGradient(
                         listOf(

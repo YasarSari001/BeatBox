@@ -42,7 +42,9 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.CacheWriter
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -105,6 +107,25 @@ object CanvasVideoCache {
             .setCache(getSimpleCache(appContext))
             .setUpstreamDataSourceFactory(httpFactory)
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+    }
+
+    /** İleri sarma/oynatma öncesi progressive MP4 Canvas klibinin ilk 4 MB'ını diske ön-önbelleğe alır. */
+    fun prefetchMp4(context: Context, url: String, maxBytes: Long = 4L * 1024L * 1024L) {
+        if (!url.startsWith("https://", ignoreCase = true) || url.contains(".m3u8", ignoreCase = true)) {
+            return
+        }
+        runCatching {
+            val appContext = context.applicationContext
+            val dataSource = (buildDataSourceFactory(appContext, url) as? CacheDataSource.Factory)
+                ?.createDataSource()
+                ?: return
+            val dataSpec = DataSpec.Builder()
+                .setUri(url.toUri())
+                .setPosition(0L)
+                .setLength(maxBytes)
+                .build()
+            CacheWriter(dataSource, dataSpec, null, null).cache()
+        }
     }
 
     @Synchronized

@@ -48,6 +48,7 @@ import com.blackstack.beatbox.ui.components.AlbumArtCache
 import com.blackstack.beatbox.ui.components.VISUALIZER_BUCKETS
 import com.blackstack.beatbox.ui.components.VisualizerState
 import com.blackstack.beatbox.ui.BeatBoxApp
+import com.blackstack.beatbox.metadata.SongCanvasRepository
 import com.blackstack.beatbox.playback.MediaPlaybackService
 import com.blackstack.beatbox.playback.PlaybackErrorState
 import com.blackstack.beatbox.i18n.appLanguageOf
@@ -670,6 +671,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         // Activity üzerinden startForegroundService() ile başlatılmış duruma geçir.
         promotePlaybackServiceForeground()
         musicService?.play(audio, prefs.getBoolean("crossfade_enabled", true), startPositionMs, restartIfSame)
+        SongCanvasRepository.prefetchPlayback(applicationContext, audio, lastQueue)
     }
 
     /** İki yerel şarkıyı eş-zamanlı karıştırır. Başarısızsa "Yapılamaz" nedeni döner. */

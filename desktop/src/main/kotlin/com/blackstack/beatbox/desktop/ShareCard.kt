@@ -71,7 +71,7 @@ data class ShareCardSpec(
     val format: ShareCardFormat = ShareCardFormat.FEED,
     val accent: Int = 0xFF7C4DFF.toInt(),
     val artwork: BufferedImage? = null,
-    val footer: String = "BeatBox",
+    val footer: String = "Neuro",
     val font: ShareCardFont = ShareCardFont.SANS,
     /** Varsa alt tarafta ince bir ilerleme çubuğu çizilir (video kareleri). */
     val progress: Float? = null,
@@ -495,13 +495,13 @@ private fun withAlpha(color: Int, alpha: Float): Color =
 
 /** Kart dosyası kaydetme, panoya kopyalama ve klasörde gösterme yardımcıları. */
 object ShareCardIO {
-    /** PNG kartların varsayılan klasörü: `~/Pictures/BeatBox` (olmazsa `~/.beatbox/share`). */
+    /** PNG kartların varsayılan klasörü: `~/Pictures/Neuro` (olmazsa `~/.beatbox/share`). */
     fun defaultImageDir(): File =
-        ensureDir(File(System.getProperty("user.home"), "Pictures${File.separator}BeatBox"))
+        ensureDir(File(System.getProperty("user.home"), "Pictures${File.separator}Neuro"))
 
-    /** Söz videolarının varsayılan klasörü: `~/Videos/BeatBox` (olmazsa `~/.beatbox/share`). */
+    /** Söz videolarının varsayılan klasörü: `~/Videos/Neuro` (olmazsa `~/.beatbox/share`). */
     fun defaultVideoDir(): File =
-        ensureDir(File(System.getProperty("user.home"), "Videos${File.separator}BeatBox"))
+        ensureDir(File(System.getProperty("user.home"), "Videos${File.separator}Neuro"))
 
     private fun ensureDir(dir: File): File {
         if (dir.isDirectory || dir.mkdirs()) return dir
@@ -512,7 +512,7 @@ object ShareCardIO {
     fun savePng(
         image: BufferedImage,
         dir: File = defaultImageDir(),
-        name: String = "beatbox-card-${System.currentTimeMillis()}.png",
+        name: String = "neuro-card-${System.currentTimeMillis()}.png",
     ): Result<File> = runCatching {
         if (!dir.isDirectory && !dir.mkdirs()) error("Klasör oluşturulamadı: ${dir.path}")
         val file = File(dir, name)
@@ -546,7 +546,7 @@ object ShareCardIO {
      * Kullanıcı vazgeçerse `null` döner.
      */
     fun chooseImageFile(): File? = runCatching {
-        val dialog = FileDialog(null as Frame?, "BeatBox", FileDialog.LOAD)
+        val dialog = FileDialog(null as Frame?, "Neuro", FileDialog.LOAD)
         dialog.file = "*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif"
         dialog.setFilenameFilter { _, name ->
             val lower = name.lowercase()

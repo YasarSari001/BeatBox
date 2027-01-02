@@ -1,28 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Monochrome launcher layer (Android 13+ themed icons). -->
+<!-- Monochrome launcher layer (Android 13+ themed icons): ring + play-note mark. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Outer halo circle inside safe zone (center 54,54 radius 27dp) -->
     <path
+        android:fillColor="#00000000"
+        android:pathData="M54,27 A27,27 0 1,1 53.99,27 Z"
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="7"
-        android:strokeLineCap="round"
-        android:pathData="M38,47 L38,61" />
+        android:strokeWidth="2.8" />
+    <!-- Note stem + flag + rounded play-triangle ribbon -->
     <path
+        android:fillColor="#00000000"
+        android:pathData="M43,49 L43,66 C43,68.8 46.2,70.4 48.6,68.9 L59,62.3 C61.2,60.9 61.2,57.7 59,56.3 L48.6,49.7 C46.2,48.2 43,49.8 43,52.6 Z"
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="7"
         android:strokeLineCap="round"
-        android:pathData="M49,35 L49,73" />
+        android:strokeLineJoin="round"
+        android:strokeWidth="4.4" />
     <path
+        android:fillColor="#00000000"
+        android:pathData="M59,59 L59,38 C64.8,39.5 68.5,43.8 68.5,50.5"
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="7"
         android:strokeLineCap="round"
-        android:pathData="M60,29 L60,79" />
-    <path
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="7"
-        android:strokeLineCap="round"
-        android:pathData="M71,41 L71,67" />
+        android:strokeLineJoin="round"
+        android:strokeWidth="4.6" />
 </vector>

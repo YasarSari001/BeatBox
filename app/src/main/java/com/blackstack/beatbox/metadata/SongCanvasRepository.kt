@@ -7,15 +7,29 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import com.blackstack.beatbox.AudioFile
+import com.blackstack.beatbox.ui.player.CanvasVideoCache
+import com.blackstack.beatbox.ui.player.PlayerStylePreferences
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.MessageDigest
@@ -38,6 +52,7 @@ object SongCanvasRepository {
 
     private const val TAG = "SongCanvasRepository"
     private const val PREFS_NAME = "song_canvas_cache_v1"
+    private const val SETTINGS_PREFS_NAME = "BeatBoxSettings"
     private const val CLIPS_DIR_NAME = "canvas_clips"
     private const val MAX_LOCAL_CLIP_BYTES = 120L * 1024L * 1024L
     private const val HIT_TTL_MS = 30L * 24L * 60L * 60L * 1000L
@@ -49,10 +64,27 @@ object SongCanvasRepository {
     /** Kullanıcı tarafından bu şarkıda geçici olarak gizlenmiş Canvas anahtarları. */
     val hiddenFlags = mutableStateMapOf<String, Boolean>()
 
+    /** Önbellekteki klip sayısı değiştikçe artar; ayarlar özetini canlı yeniler. */
+    var cachedCountVersion by mutableIntStateOf(0)
+        private set
+
+    var isScanning by mutableStateOf(false)
+        private set
+    var scanDone by mutableIntStateOf(0)
+        private set
+    var scanTotal by mutableIntStateOf(0)
+        private set
+    var scanFound by mutableIntStateOf(0)
+        private set
+
     private val failedUrls = Collections.synchronizedSet(mutableSetOf<String>())
     private val inFlight = mutableMapOf<String, Deferred<ResolvedCanvas?>>()
     private val inFlightLock = Mutex()
     private val keyMemo = ConcurrentHashMap<String, String>()
+    private val autoAttemptedSession = Collections.synchronizedSet(mutableSetOf<String>())
+    private val networkSemaphore = Semaphore(2)
+    private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var scanJob: Job? = null
 
     fun cacheKey(audio: AudioFile): String {
         val raw = audio.uri.toString()
@@ -160,6 +192,7 @@ object SongCanvasRepository {
         withContext(Dispatchers.Main) {
             hiddenFlags[key] = false
             activeCanvases[key] = resolved
+            cachedCountVersion++
         }
         true
     }
@@ -179,6 +212,7 @@ object SongCanvasRepository {
         withContext(Dispatchers.Main) {
             hiddenFlags[key] = false
             activeCanvases.remove(key)
+            cachedCountVersion++
         }
     }
 
@@ -202,6 +236,30 @@ object SongCanvasRepository {
         val toRemove = activeCanvases.filterValues { !it.isLocal }.keys.toList()
         toRemove.forEach { activeCanvases.remove(it) }
         failedUrls.clear()
+        autoAttemptedSession.clear()
+        cachedCountVersion++
+    }
+
+    /** Verilen şarkılar arasında yerel veya geçerli çevrim içi klibi hazır olanların sayısını döndürür. */
+    fun cachedClipCount(context: Context, songs: List<AudioFile>): Int {
+        if (songs.isEmpty()) return 0
+        val sp = prefs(context)
+        val now = System.currentTimeMillis()
+        var count = 0
+        for (audio in songs) {
+            val key = cacheKey(audio)
+            val local = sp.getString("local_path_$key", null)
+            if (!local.isNullOrBlank() && File(local).exists()) {
+                count++
+                continue
+            }
+            val url = sp.getString("online_url_$key", null)
+            val ts = sp.getLong("online_ts_$key", 0L)
+            if (!url.isNullOrBlank() && now - ts <= HIT_TTL_MS && CanvasCore.isTrustedRemoteCanvasUrl(url)) {
+                count++
+            }
+        }
+        return count
     }
 
     /**
@@ -212,6 +270,7 @@ object SongCanvasRepository {
         audio: AudioFile,
         allowOnline: Boolean,
         disableOnMobileData: Boolean,
+        forceRefresh: Boolean = false,
     ): ResolvedCanvas? = coroutineScope {
         val key = cacheKey(audio)
         if (isHidden(context, audio)) return@coroutineScope null
@@ -272,8 +331,8 @@ object SongCanvasRepository {
             return@coroutineScope cached
         }
 
-        val missTs = sp.getLong("miss_$key", 0L)
-        if (missTs > 0L && now - missTs <= MISS_TTL_MS) {
+        val missTs = sp.getLong("miss_v2_$key", 0L)
+        if (!forceRefresh && missTs > 0L && now - missTs <= MISS_TTL_MS) {
             return@coroutineScope null
         }
 
@@ -281,14 +340,16 @@ object SongCanvasRepository {
         val deferred = inFlightLock.withLock {
             inFlight[key] ?: async(Dispatchers.IO) {
                 try {
-                    val found = SongCanvasProvider.resolveOnlineCanvas(
-                        context = context,
-                        title = audio.title,
-                        artist = audio.artist,
-                        album = audio.albumName,
-                        durationMs = audio.duration,
-                        audioUri = audio.uri,
-                    )
+                    val found = networkSemaphore.withPermit {
+                        SongCanvasProvider.resolveOnlineCanvas(
+                            context = context,
+                            title = audio.title,
+                            artist = audio.artist,
+                            album = audio.albumName,
+                            durationMs = audio.duration,
+                            audioUri = audio.uri,
+                        )
+                    }
                     if (found != null && CanvasCore.isTrustedRemoteCanvasUrl(found.url)) {
                         val canvas = ResolvedCanvas(
                             url = found.url,
@@ -301,11 +362,11 @@ object SongCanvasRepository {
                             putBoolean("online_tall_$key", canvas.isTall)
                             putString("online_source_$key", canvas.source.name)
                             putLong("online_ts_$key", System.currentTimeMillis())
-                            remove("miss_$key")
+                            remove("miss_v2_$key")
                         }
                         canvas
                     } else {
-                        sp.edit { putLong("miss_$key", System.currentTimeMillis()) }
+                        sp.edit { putLong("miss_v2_$key", System.currentTimeMillis()) }
                         null
                     }
                 } finally {
@@ -318,9 +379,167 @@ object SongCanvasRepository {
         if (result != null && result.url !in failedUrls) {
             withContext(Dispatchers.Main) {
                 activeCanvases[key] = result
+                cachedCountVersion++
             }
             return@coroutineScope result
         }
         null
+    }
+
+    /**
+     * Çalan parçanın ve sıradaki ilk 2 parçanın Canvas klibini arka planda önceden
+     * çözümler; Wi-Fi üzerindeyken MP4 dosyalarını önbelleğe ısıtır.
+     */
+    fun prefetchPlayback(
+        context: Context,
+        current: AudioFile,
+        queue: List<AudioFile>,
+    ) {
+        val appCtx = context.applicationContext
+        val stylePrefs = appCtx.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
+        val cfg = PlayerStylePreferences.load(stylePrefs)
+        if (!cfg.canvasEnabled || !cfg.canvasOnlineEnabled) return
+
+        backgroundScope.launch {
+            val upcoming = buildList {
+                add(current)
+                val idx = queue.indexOfFirst { it.id == current.id }
+                if (idx >= 0) {
+                    queue.drop(idx + 1).take(2).forEach(::add)
+                }
+            }.distinctBy { it.id }
+
+            val metered = isMeteredNetwork(appCtx)
+            for (track in upcoming) {
+                val resolved = resolveForTrack(
+                    context = appCtx,
+                    audio = track,
+                    allowOnline = true,
+                    disableOnMobileData = cfg.canvasDisableOnMobileData,
+                )
+                if (resolved != null && !resolved.isLocal && !metered) {
+                    CanvasVideoCache.prefetchMp4(appCtx, resolved.url)
+                }
+            }
+        }
+    }
+
+    /**
+     * Kitaplık yüklendiğinde Wi-Fi üzerinde önbelleksiz şarkılar için sessizce
+     * en fazla [maxItems] adet yeni klip bulur.
+     */
+    fun autoScanOnLibraryLoad(
+        context: Context,
+        songs: List<AudioFile>,
+        maxItems: Int = 35,
+    ) {
+        if (songs.isEmpty()) return
+        val appCtx = context.applicationContext
+        val stylePrefs = appCtx.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
+        val cfg = PlayerStylePreferences.load(stylePrefs)
+        if (!cfg.canvasEnabled || !cfg.canvasOnlineEnabled || !cfg.canvasAutoScan) return
+
+        backgroundScope.launch {
+            if (isScanning || isMeteredNetwork(appCtx)) return@launch
+            val pending = filterUncachedTracks(appCtx, songs, includeRetried = false)
+                .filter { autoAttemptedSession.add(cacheKey(it)) }
+                .take(maxItems)
+            for (track in pending) {
+                if (!isActive || isScanning || isMeteredNetwork(appCtx)) break
+                val found = resolveForTrack(
+                    context = appCtx,
+                    audio = track,
+                    allowOnline = true,
+                    disableOnMobileData = true,
+                )
+                if (found != null && !found.isLocal) {
+                    CanvasVideoCache.prefetchMp4(appCtx, found.url)
+                }
+                delay(120L)
+            }
+        }
+    }
+
+    /**
+     * Ayarlardan başlatılan tam kitaplık klip taramasını çalıştırır ve canlı ilerleme raporlar.
+     */
+    fun startLibraryScan(
+        context: Context,
+        songs: List<AudioFile>,
+        includeRetried: Boolean = false,
+    ) {
+        if (songs.isEmpty()) return
+        val appCtx = context.applicationContext
+        scanJob?.cancel()
+        scanJob = backgroundScope.launch {
+            val stylePrefs = appCtx.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
+            val cfg = PlayerStylePreferences.load(stylePrefs)
+            val targets = filterUncachedTracks(appCtx, songs, includeRetried = includeRetried)
+
+            withContext(Dispatchers.Main) {
+                isScanning = true
+                scanDone = 0
+                scanTotal = targets.size
+                scanFound = 0
+            }
+
+            try {
+                for (track in targets) {
+                    if (!isActive) break
+                    val resolved = resolveForTrack(
+                        context = appCtx,
+                        audio = track,
+                        allowOnline = cfg.canvasOnlineEnabled,
+                        disableOnMobileData = cfg.canvasDisableOnMobileData,
+                        forceRefresh = includeRetried,
+                    )
+                    val hit = resolved != null && !resolved.isLocal
+                    if (resolved != null && !resolved.isLocal && !isMeteredNetwork(appCtx)) {
+                        CanvasVideoCache.prefetchMp4(appCtx, resolved.url)
+                    }
+                    withContext(Dispatchers.Main) {
+                        scanDone += 1
+                        if (hit) scanFound += 1
+                    }
+                    delay(100L)
+                }
+            } finally {
+                withContext(Dispatchers.Main) {
+                    isScanning = false
+                    cachedCountVersion++
+                }
+            }
+        }
+    }
+
+    fun cancelLibraryScan() {
+        scanJob?.cancel()
+        scanJob = null
+        isScanning = false
+    }
+
+    private fun filterUncachedTracks(
+        context: Context,
+        songs: List<AudioFile>,
+        includeRetried: Boolean,
+    ): List<AudioFile> {
+        val sp = prefs(context)
+        val now = System.currentTimeMillis()
+        return songs.filter { audio ->
+            val key = cacheKey(audio)
+            if (sp.getBoolean("hidden_$key", false)) return@filter false
+            val local = sp.getString("local_path_$key", null)
+            if (!local.isNullOrBlank() && File(local).exists()) return@filter false
+            val url = sp.getString("online_url_$key", null)
+            val ts = sp.getLong("online_ts_$key", 0L)
+            if (!url.isNullOrBlank() && now - ts <= HIT_TTL_MS && CanvasCore.isTrustedRemoteCanvasUrl(url)) {
+                return@filter false
+            }
+            if (!includeRetried) {
+                val missTs = sp.getLong("miss_v2_$key", 0L)
+                if (missTs > 0L && now - missTs <= MISS_TTL_MS) return@filter false
+            }
+            true
+        }
     }
 }

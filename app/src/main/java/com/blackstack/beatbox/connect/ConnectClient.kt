@@ -53,7 +53,7 @@ object ConnectClient {
                             if (!text.startsWith(ConnectProtocol.DISCOVER_RESPONSE_PREFIX)) continue
                             val rest = text.removePrefix(ConnectProtocol.DISCOVER_RESPONSE_PREFIX)
                             val port = rest.substringBefore(':').toIntOrNull() ?: continue
-                            val name = rest.substringAfter(':', "BeatBox-PC").ifBlank { "BeatBox-PC" }
+                            val name = rest.substringAfter(':', "Neuro-PC").ifBlank { "Neuro-PC" }
                             found["$ip:$port"] = DiscoveredHost(ip, port, name)
                         } catch (_: Exception) {
                         }

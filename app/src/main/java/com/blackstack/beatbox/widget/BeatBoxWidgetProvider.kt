@@ -47,7 +47,7 @@ class BeatBoxWidgetProvider : AppWidgetProvider() {
         /** Şarkı bilgisini tercihe yazar ve araçları yeniler. */
         fun publishState(context: Context, title: String?, artist: String?, playing: Boolean) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .putString(KEY_TITLE, title ?: "BeatBox")
+                .putString(KEY_TITLE, title ?: "Neuro")
                 .putString(KEY_ARTIST, artist.orEmpty())
                 .putBoolean(KEY_PLAYING, playing)
                 .apply()
@@ -57,7 +57,7 @@ class BeatBoxWidgetProvider : AppWidgetProvider() {
         private fun updateOne(context: Context, manager: AppWidgetManager, id: Int) {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val views = RemoteViews(context.packageName, R.layout.widget_beatbox)
-            views.setTextViewText(R.id.widget_title, prefs.getString(KEY_TITLE, "BeatBox"))
+            views.setTextViewText(R.id.widget_title, prefs.getString(KEY_TITLE, "Neuro"))
             views.setTextViewText(R.id.widget_artist, prefs.getString(KEY_ARTIST, ""))
             val playing = prefs.getBoolean(KEY_PLAYING, false)
             views.setImageViewResource(

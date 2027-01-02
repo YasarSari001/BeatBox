@@ -33,13 +33,13 @@ import kotlin.math.PI
 import kotlin.math.hypot
 import kotlin.math.sin
 
-/** İkon içindeki ışık çizgilerinin paleti; logonun renkleriyle aynı ailede. */
+/** İkon içindeki ışık çizgilerinin paleti; yeni logonun renkleriyle uyumlu. */
 private val BeamPalette = listOf(
     Color(0xFF22D3EE),
-    Color(0xFFA855F7),
-    Color(0xFFF472B6),
+    Color(0xFFFFB703),
+    Color(0xFFFF4D6D),
     Color(0xFF34D399),
-    Color(0xFF60A5FA)
+    Color(0xFFFB8500)
 )
 
 /**
@@ -120,13 +120,13 @@ fun AnimatedBeatBoxIcon(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(corner))
-            .background(Color(0xFF05060B)),
+            .background(Color(0xFF121626)),
         contentAlignment = Alignment.Center
     ) {
-        // Uygulamanın gerçek başlatıcı simgesi (önalan katmanı).
+        // Uygulamanın yeni BeatBox marka simgesi.
         Image(
-            painter = painterResource(id = R.mipmap.ic_launcher_foreground),
-            contentDescription = "BeatBox",
+            painter = painterResource(id = R.drawable.beatbox_brand_icon),
+            contentDescription = "Neuro",
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
@@ -137,7 +137,7 @@ fun AnimatedBeatBoxIcon(
                         scaleY = pulse
                     }
                 },
-            contentScale = ContentScale.Crop
+            contentScale = ContentScale.Fit
         )
 
         if (active) {

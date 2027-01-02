@@ -88,7 +88,7 @@
         <receiver
             android:name=".widget.BeatBoxWidgetProvider"
             android:exported="true"
-            android:label="BeatBox">
+            android:label="Neuro">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

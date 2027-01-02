@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LinearScale
 import androidx.compose.material.icons.rounded.LineWeight
+import androidx.compose.material.icons.rounded.ManageSearch
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Subtitles
@@ -60,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import com.blackstack.beatbox.AudioFile
 import com.blackstack.beatbox.Strings
 import com.blackstack.beatbox.audio.VisualizerStyle
 import com.blackstack.beatbox.metadata.SongCanvasRepository
@@ -121,6 +123,7 @@ fun PlayerStyleSettingsScreen(
     tempoViz: Boolean,
     onTempoVizChange: (Boolean) -> Unit,
     micLauncher: ActivityResultLauncher<String>?,
+    librarySongs: List<AudioFile> = emptyList(),
     onBack: () -> Unit,
 ) {
     val config = rememberPlayerStyleConfig(prefs)
@@ -307,12 +310,65 @@ fun PlayerStyleSettingsScreen(
                             if (config.canvasOnlineEnabled) {
                                 SettingsDivider()
                                 SettingsToggleRow(
+                                    icon = Icons.Rounded.AutoAwesome,
+                                    title = strings.get("canvas_auto_scan"),
+                                    subtitle = strings.get("canvas_auto_scan_desc"),
+                                    checked = config.canvasAutoScan,
+                                    onCheckedChange = { enabled ->
+                                        updateConfig { it.copy(canvasAutoScan = enabled) }
+                                    },
+                                )
+                                SettingsDivider()
+                                SettingsToggleRow(
                                     icon = Icons.Rounded.Wifi,
                                     title = strings.get("canvas_disable_mobile_data"),
                                     subtitle = strings.get("canvas_disable_mobile_data_desc"),
                                     checked = config.canvasDisableOnMobileData,
                                     onCheckedChange = { enabled ->
                                         updateConfig { it.copy(canvasDisableOnMobileData = enabled) }
+                                    },
+                                )
+                                SettingsDivider()
+                                val scanning = SongCanvasRepository.isScanning
+                                val cachedCount = remember(librarySongs, SongCanvasRepository.cachedCountVersion) {
+                                    SongCanvasRepository.cachedClipCount(ctx, librarySongs)
+                                }
+                                SettingsActionRow(
+                                    icon = Icons.Rounded.ManageSearch,
+                                    title = if (scanning) {
+                                        strings.get("canvas_scan_stop")
+                                    } else {
+                                        strings.get("canvas_scan_library")
+                                    },
+                                    subtitle = if (scanning) {
+                                        strings.get("canvas_scan_running")
+                                    } else {
+                                        strings.get("canvas_scan_library_desc")
+                                    },
+                                    value = if (scanning) {
+                                        "${SongCanvasRepository.scanDone}/${SongCanvasRepository.scanTotal} · +${SongCanvasRepository.scanFound}"
+                                    } else if (librarySongs.isNotEmpty()) {
+                                        "$cachedCount/${librarySongs.size}"
+                                    } else {
+                                        null
+                                    },
+                                    showChevron = !scanning,
+                                    onClick = {
+                                        if (scanning) {
+                                            SongCanvasRepository.cancelLibraryScan()
+                                        } else if (librarySongs.isEmpty()) {
+                                            Toast.makeText(
+                                                ctx,
+                                                strings.get("canvas_scan_empty"),
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                        } else {
+                                            SongCanvasRepository.startLibraryScan(
+                                                context = ctx,
+                                                songs = librarySongs,
+                                                includeRetried = false,
+                                            )
+                                        }
                                     },
                                 )
                             }

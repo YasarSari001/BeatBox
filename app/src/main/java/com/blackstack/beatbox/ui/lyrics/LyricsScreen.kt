@@ -617,7 +617,7 @@ fun LyricsScreen(
                 lineAction = null
             },
             onShareText = {
-                val shareBody = "\"${line.text}\"\n${audio.title} — $artistLabel\nBeatBox"
+                val shareBody = "\"${line.text}\"\n${audio.title} — $artistLabel\nNeuro"
                 val intent = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_TEXT, shareBody)

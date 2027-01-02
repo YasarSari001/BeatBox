@@ -206,9 +206,9 @@ object UpdateInstaller {
         }
 
         val manager = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        val fileName = "BeatBox-${info.versionName}.apk"
+        val fileName = "Neuro-${info.versionName}.apk"
         val request = DownloadManager.Request(Uri.parse(info.apkUrl))
-            .setTitle("BeatBox ${info.versionName}")
+            .setTitle("Neuro ${info.versionName}")
             .setMimeType(APK_MIME)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalFilesDir(

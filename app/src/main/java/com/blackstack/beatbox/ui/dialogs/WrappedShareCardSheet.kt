@@ -297,7 +297,7 @@ fun WrappedShareCardSheet(
                         val bitmap = currentCard ?: return@OutlinedButton
                         scope.launch {
                             val ok = withContext(Dispatchers.IO) {
-                                saveCardToGallery(context, bitmap, "beatbox_wrapped_${System.currentTimeMillis()}")
+                                saveCardToGallery(context, bitmap, "neuro_wrapped_${System.currentTimeMillis()}")
                             }
                             statusIsError = !ok
                             statusMessage = strings.get(if (ok) "share_card_saved" else "share_card_save_failed")

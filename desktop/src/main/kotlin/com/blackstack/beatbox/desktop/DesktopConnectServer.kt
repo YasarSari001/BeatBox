@@ -197,7 +197,7 @@ class DesktopConnectServer(
                         val msg = String(packet.data, 0, packet.length, Charsets.UTF_8).trim()
                         if (msg == ConnectProtocol.DISCOVER_REQUEST) {
                             val hostName = runCatching { InetAddress.getLocalHost().hostName }
-                                .getOrDefault("BeatBox-PC")
+                                .getOrDefault("Neuro-PC")
                                 .replace(':', '_')
                             val reply = "${ConnectProtocol.DISCOVER_RESPONSE_PREFIX}$boundPort:$hostName"
                                 .toByteArray(Charsets.UTF_8)

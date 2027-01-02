@@ -93,4 +93,48 @@ class CanvasCoreTest : StringSpec({
         CanvasCore.selectBestHlsVariant(master, body, maxShortEdgePx = 720) shouldBe
             "https://mvod.itunes.apple.com/itunes-assets/v4/test/P100_720.m3u8"
     }
+
+    "Spotify TOTP generator produces deterministic 6-digit code matching reference vector" {
+        CanvasCore.generateSpotifyTotp(1_700_000_000_000L) shouldBe "371599"
+    }
+
+    "Spotify track ranking prioritizes album match and rejects remixes or invalid IDs" {
+        val candidates = listOf(
+            SpotifyTrackCandidate(
+                id = "bad_id",
+                title = "Houdini",
+                artist = "Dua Lipa",
+                album = "Radical Optimism",
+                durationMs = 186_000L,
+            ),
+            SpotifyTrackCandidate(
+                id = "1111111111111111111111",
+                title = "Houdini (Remix)",
+                artist = "Dua Lipa",
+                album = "Houdini Remixes",
+                durationMs = 186_000L,
+            ),
+            SpotifyTrackCandidate(
+                id = "2222222222222222222222",
+                title = "Houdini",
+                artist = "Dua Lipa",
+                album = "Hits Collection",
+                durationMs = 186_000L,
+            ),
+            SpotifyTrackCandidate(
+                id = "6D8y7Bck8h11byRY88Pt2z",
+                title = "Houdini",
+                artist = "Dua Lipa",
+                album = "Radical Optimism",
+                durationMs = 185_900L,
+            ),
+        )
+        CanvasCore.rankSpotifyTrackIds(
+            rawTitle = "Houdini",
+            rawArtist = "Dua Lipa",
+            rawAlbum = "Radical Optimism",
+            durationMs = 186_000L,
+            candidates = candidates,
+        ).shouldContainExactly("6D8y7Bck8h11byRY88Pt2z", "2222222222222222222222")
+    }
 })

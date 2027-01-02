@@ -12,11 +12,11 @@ import java.io.InputStreamReader
  */
 object DesktopNotifications {
 
-    private const val APP_ID = "BeatBox"
+    private const val APP_ID = "Neuro"
 
     /** Yeni parça başladığında bildirim gösterir. */
     fun showTrackNotification(title: String, artist: String) {
-        showNotification("BeatBox", "$title — $artist")
+        showNotification("Neuro", "$title — $artist")
     }
 
     /** Başlık ve mesajdan genel bir Windows bildirimi gösterir. */

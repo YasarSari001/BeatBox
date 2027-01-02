@@ -310,7 +310,8 @@ fun main() = application {
             }
         },
         visible = windowVisible,
-        title = "BeatBox",
+        title = "Neuro",
+        icon = remember { desktopWindowIconPainter() },
         state = windowState
     ) {
         MaterialTheme(colorScheme = DesktopColorScheme(effectiveTheme)) {
@@ -536,7 +537,7 @@ private fun BeatBoxDesktop(
     val positionNow by rememberUpdatedState(position)
     val durationNow by rememberUpdatedState(duration)
     val hostNameNow = remember {
-        runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrDefault("BeatBox-PC")
+        runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrDefault("Neuro-PC")
     }
     var visualizerEnabled by remember { mutableStateOf(prefs.getBoolean("visualizer", true)) }
     var visualizerStyle by remember {
@@ -1257,7 +1258,7 @@ private fun BeatBoxDesktop(
                                 val chooser = JFileChooser().apply {
                                     dialogTitle = strings.get("m3u_export")
                                     fileFilter = FileNameExtensionFilter("M3U8 (*.m3u8)", "m3u8")
-                                    selectedFile = File("beatbox_queue.m3u8")
+                                    selectedFile = File("neuro_queue.m3u8")
                                 }
                                 if (chooser.showSaveDialog(null) == JFileChooser.APPROVE_OPTION) {
                                     val chosen = chooser.selectedFile
@@ -1411,7 +1412,7 @@ private fun BeatBoxDesktop(
                                 val chooser = JFileChooser().apply {
                                     dialogTitle = strings.get("backup_export")
                                     fileFilter = FileNameExtensionFilter("JSON (*.json)", "json")
-                                    selectedFile = File("beatbox-backup.json")
+                                    selectedFile = File("neuro-backup.json")
                                 }
                                 if (chooser.showSaveDialog(null) == JFileChooser.APPROVE_OPTION) {
                                     val chosen = chooser.selectedFile
@@ -1509,7 +1510,7 @@ private fun BeatBoxDesktop(
                                         } catch (e: Exception) {
                                             // Hata nedeni arayüzde gösterilmediği için tanılama dosyasına yazılır.
                                             runCatching {
-                                                File(System.getProperty("java.io.tmpdir"), "beatbox-update-error.log")
+                                                File(System.getProperty("java.io.tmpdir"), "neuro-update-error.log")
                                                     .writeText(e.stackTraceToString())
                                             }
                                             updateState = UpdateUiState.Failed

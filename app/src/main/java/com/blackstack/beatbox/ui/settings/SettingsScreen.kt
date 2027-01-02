@@ -234,6 +234,7 @@ fun SettingsScreen(
                 tempoViz = tempoViz,
                 onTempoVizChange = onTempoVizChange,
                 micLauncher = micLauncher,
+                librarySongs = allSongs,
                 onBack = { page = playerStyleReturnPage },
             )
 
@@ -608,7 +609,7 @@ private fun MainSettingsPage(
                             icon = Icons.Rounded.Backup,
                             title = strings.get("backup_export"),
                             subtitle = strings.get("backup_export_desc"),
-                            onClick = { backupExportLauncher.launch("beatbox-yedek.json") },
+                            onClick = { backupExportLauncher.launch("neuro-yedek.json") },
                         )
                         SettingsDivider()
                         SettingsActionRow(
@@ -643,7 +644,7 @@ private fun MainSettingsPage(
                         SettingsActionRow(
                             icon = Icons.Rounded.Info,
                             title = strings.get("about"),
-                            value = "BeatBox ${BuildConfig.VERSION_NAME}",
+                            value = "Neuro ${BuildConfig.VERSION_NAME}",
                             showChevron = true,
                             onClick = { showAboutDialog = true },
                         )

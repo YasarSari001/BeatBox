@@ -270,7 +270,7 @@ fun SongShareCardSheet(
                 OutlinedButton(
                     onClick = {
                         val bitmap = currentCard ?: return@OutlinedButton
-                        val saved = saveCardToGallery(context, bitmap, "BeatBox ${audio.title}")
+                        val saved = saveCardToGallery(context, bitmap, "Neuro ${audio.title}")
                         message = if (saved) null else strings.get("share_card_save_failed")
                         if (saved) android.widget.Toast.makeText(
                             context,

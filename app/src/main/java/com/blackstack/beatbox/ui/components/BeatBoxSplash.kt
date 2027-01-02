@@ -281,7 +281,7 @@ fun SplashScreen(
             Spacer(Modifier.height(26.dp))
 
             Text(
-                text = "BeatBox",
+                text = "Neuro",
                 style = TextStyle(
                     brush = Brush.linearGradient(
                         listOf(

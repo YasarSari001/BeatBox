@@ -274,7 +274,7 @@ fun MiniPlayerBar(
                         Column(Modifier.fillMaxWidth()) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = current?.title ?: "BeatBox",
+                                    text = current?.title ?: "Neuro",
                                     fontWeight = FontWeight.ExtraBold,
                                     maxLines = 1,
                                     fontSize = 14.sp,

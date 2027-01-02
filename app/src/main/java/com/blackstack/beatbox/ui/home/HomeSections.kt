@@ -130,7 +130,7 @@ internal fun HomeGreeting(
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                text = "BEATBOX",
+                text = "NEURO",
                 fontSize = 10.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 2.2.sp,

@@ -68,7 +68,7 @@ object DesktopUpdateChecker {
     private const val USER_AGENT = "BeatBox-Desktop"
 
     /** Geçici kurulum dosyalarının ad kalıbı (temizlik için ortak tutulur). */
-    private const val INSTALLER_PREFIX = "BeatBox-update-"
+    private const val INSTALLER_PREFIX = "Neuro-update-"
     private const val INSTALLER_SUFFIX = ".exe"
 
     /** Denetimin sonucu; Hakkında ekranında gösterilir. */

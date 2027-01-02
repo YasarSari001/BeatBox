@@ -126,8 +126,8 @@ object ListenBrainzClient {
                     "additional_info",
                     JSONObject().apply {
                         if (audio.duration > 0) put("duration_ms", audio.duration)
-                        put("media_player", "BeatBox")
-                        put("submission_client", "BeatBox")
+                        put("media_player", "Neuro")
+                        put("submission_client", "Neuro")
                     }
                 )
             }

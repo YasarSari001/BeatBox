@@ -224,7 +224,7 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         createNotificationChannel()
 
-        mediaSession = MediaSessionCompat(this, "BeatBox").apply {
+        mediaSession = MediaSessionCompat(this, "Neuro").apply {
             setFlags(MediaSessionCompat.FLAG_HANDLES_MEDIA_BUTTONS or MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS)
             val mediaButtonIntent = Intent(Intent.ACTION_MEDIA_BUTTON, null, this@MediaPlaybackService, MediaButtonReceiver::class.java)
             val mediaButtonPendingIntent = PendingIntent.getBroadcast(this@MediaPlaybackService, 0, mediaButtonIntent, PendingIntent.FLAG_IMMUTABLE)
@@ -1397,7 +1397,7 @@ class MediaPlaybackService : Service(), AudioManager.OnAudioFocusChangeListener 
     }
 
     private fun createNotificationChannel() {
-        val channel = NotificationChannel(channelId, "Music Playback", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC }
+        val channel = NotificationChannel(channelId, "Neuro", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC }
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
     }
 

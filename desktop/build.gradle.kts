@@ -102,11 +102,11 @@ compose.desktop {
 
         nativeDistributions {
             targetFormats(TargetFormat.Exe)
-            packageName = "BeatBox"
+            packageName = "Neuro"
             packageVersion = beatboxVersionName
             // WiX, kurulum paketinde ASCII dışı karakter kabul etmiyor (LGHT0311).
-            description = "BeatBox music player for Windows"
-            vendor = "BlackStack"
+            description = "Neuro music player for Windows"
+            vendor = "BlackStack Labs"
 
             /*
              * Windows paket bilgileri. Simge olmadan kurulan uygulama
@@ -116,7 +116,7 @@ compose.desktop {
              */
             windows {
                 iconFile.set(project.file("icons/beatbox.ico"))
-                menuGroup = "BeatBox"
+                menuGroup = "Neuro"
                 shortcut = true
                 // Kullanıcı kurulumu: uygulama içi güncelleme yönetici izni istemez.
                 perUserInstall = true

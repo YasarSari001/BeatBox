@@ -1,6 +1,6 @@
-BeatBox 3.9.56
+Neuro 3.9.57
 
-- Spotify Canvas ve Hareketli Kapak Arka Planı: Jetpack Media3 (ExoPlayer) ile tam ekran oynatıcı arkasında sessiz, ses odağını bozmadan döngüde oynayan video klip katmanı ve ilk kare fade-in geçişi.
-- Çevrim İçi Otomatik Klip Çözümleme: Apple Music hareketli albüm kapakları (3:4 dikey öncelikli HLS) ve gömülü Spotify parça bağlantılı şarkılar için Canvas akışı çözümleme, 150 MB LRU disk video önbelleği ve güvenilir CDN doğrulaması.
-- Özel Yerel Video Klip Seçimi (.mp4): Tam ekran oynatıcı araç menüsünden herhangi bir şarkıya cihazdan arka plan video klibi atama, kaldırma veya şarkı bazında gizleme.
-- Yeni Canvas Ayarları ve Yedekleme: Oynatıcı Stili ayarlarına eklenen Video Klip Arka Planı, çevrim içi klip getirme, Wi-Fi kısıtı (mobil veri koruması), video önbellek temizleme, taşınabilir yedekleme anahtarları ve 12 dil çevirisi.
+- Yeni Marka ve Hizmet Şartları: Uygulama adı mobil, Windows masaüstü ve 12 dilli tüm ekranlarda Neuro olarak yenilendi; güncellenmiş Neuro Hizmet Şartları ekranı hem Android hem masaüstü Hakkında bölümüne eklendi.
+- Yeni Uygulama Simgesi: Hem mobil adaptif başlatıcı/widget/uygulama içi ekranlar hem de Windows kurulum/pencere/sistem tepsisi simgeleri yeni renkli halka ve play-nota logosuyla güncellendi.
+- Otomatik Video Klip ve Spotify Canvas Bulucu: Başlık + sanatçı eşleştirmeli anonim Spotify katalog araması + topluluk Canvas indeksleri (`canvaz.scdn.co`) ve Apple Music hareketli kapaklarıyla şarkılar için otomatik klip çözümleme.
+- Akıllı Ön-Önbellekleme ve Kitaplık Taraması: Çalma sırasında sonraki şarkıları arka planda önceden hazırlama, Wi-Fi üzerinde kitaplık açılışında otomatik klip tarama, ayarlardan canlı ilerlemeli toplu tarama ve oynatıcı araç menüsünden tek dokunuşla çevrim içi klip arama.

@@ -14,6 +14,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.blackstack.beatbox.AudioFile
+import com.blackstack.beatbox.metadata.SongCanvasRepository
 import com.blackstack.beatbox.metadata.SongMetadataRepository
 import com.blackstack.beatbox.performance.DevicePerformance
 import com.blackstack.beatbox.ui.components.loadAudioFilesAndFolders
@@ -92,6 +93,7 @@ class LibraryState(
                     startDisplayMetadataPass(cached.songs, folders, selected, minDuration)
                 }
                 enrichMissing()
+                SongCanvasRepository.autoScanOnLibraryLoad(context, songs)
                 return
             }
         }
@@ -139,6 +141,7 @@ class LibraryState(
 
                 startDisplayMetadataPass(enriched, scannedFolders, selected, minDuration)
                 enrichMissing()
+                SongCanvasRepository.autoScanOnLibraryLoad(context, enriched)
             } finally {
                 isRefreshing = false
             }

@@ -611,7 +611,7 @@ internal fun shareCardFile(
 /** Bitmap'i PNG olarak yazıp paylaşılabilir URI döndürür. */
 private fun writeCardFile(context: Context, bitmap: Bitmap, prefix: String = "card"): Pair<File, Uri>? =
     runCatching {
-        val file = File(shareDir(context), "beatbox-$prefix-${System.currentTimeMillis()}.png")
+        val file = File(shareDir(context), "neuro-$prefix-${System.currentTimeMillis()}.png")
         FileOutputStream(file).use { out -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, out) }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         file to uri
@@ -679,7 +679,7 @@ fun saveCardToGallery(context: Context, bitmap: Bitmap, name: String): Boolean =
         put(MediaStore.Images.Media.MIME_TYPE, "image/png")
         put(
             MediaStore.Images.Media.RELATIVE_PATH,
-            "${Environment.DIRECTORY_PICTURES}/BeatBox"
+            "${Environment.DIRECTORY_PICTURES}/Neuro"
         )
         put(MediaStore.Images.Media.IS_PENDING, 1)
     }
@@ -1117,7 +1117,7 @@ fun LyricsShareCardSheet(
                 OutlinedButton(
                     onClick = {
                         val bitmap = currentCard ?: return@OutlinedButton
-                        val saved = saveCardToGallery(context, bitmap, "BeatBox ${audio.title}")
+                        val saved = saveCardToGallery(context, bitmap, "Neuro ${audio.title}")
                         message = if (saved) null else strings.get("share_card_save_failed")
                         if (saved) android.widget.Toast.makeText(
                             context,
@@ -1323,7 +1323,7 @@ private fun createCardVideo(
     val from = startMs.coerceAtLeast(0L)
     val durationMs = seconds.coerceAtLeast(1) * 1000L
     val frameCount = ((durationMs * VIDEO_FPS) / 1000).toInt().coerceAtLeast(1)
-    val output = File(outputDir, "beatbox-story-${System.currentTimeMillis()}.mp4")
+    val output = File(outputDir, "neuro-story-${System.currentTimeMillis()}.mp4")
     // Ses bulunamazsa video sessiz üretilir; paylaşım yine de çalışır.
     val audioSource = openCardAudio(context, audio, from, durationMs)
 

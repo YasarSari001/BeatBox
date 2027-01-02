@@ -59,6 +59,7 @@ object BeatBoxBackup {
         "ambient_edge_aura",
         "canvas_enabled",
         "canvas_online_enabled",
+        "canvas_auto_scan",
         "canvas_disable_mobile_data",
         "performance_mode",
         "daily_goal_plays",

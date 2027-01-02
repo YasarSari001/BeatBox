@@ -392,12 +392,12 @@ private val desktopStrings: Map<String, Map<String, String>> = mapOf(
         "ko" to "타임스탬프 없음 — 일반 텍스트로 표시 중."
     ),
     "tray_show" to mapOf(
-        "tr" to "BeatBox'ı göster", "en" to "Show BeatBox",
-        "es" to "Mostrar BeatBox", "fr" to "Afficher BeatBox",
-        "de" to "BeatBox anzeigen", "it" to "Mostra BeatBox",
-        "pt" to "Mostrar BeatBox", "ru" to "Показать BeatBox",
-        "ja" to "BeatBoxを表示", "zh" to "显示 BeatBox",
-        "ar" to "إظهار BeatBox", "ko" to "BeatBox 표시"
+        "tr" to "Neuro'yu göster", "en" to "Show Neuro",
+        "es" to "Mostrar Neuro", "fr" to "Afficher Neuro",
+        "de" to "Neuro anzeigen", "it" to "Mostra Neuro",
+        "pt" to "Mostrar Neuro", "ru" to "Показать Neuro",
+        "ja" to "Neuroを表示", "zh" to "显示 Neuro",
+        "ar" to "إظهار Neuro", "ko" to "Neuro 표시"
     ),
     "tray_exit" to mapOf(
         "tr" to "Çıkış", "en" to "Exit",

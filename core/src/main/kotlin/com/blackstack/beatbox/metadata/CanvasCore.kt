@@ -4,6 +4,8 @@ import java.net.URI
 import java.text.Normalizer
 import java.util.Base64
 import java.util.Locale
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 import kotlin.math.abs
 
 /**
@@ -28,6 +30,17 @@ data class CanvasTrackCandidate(
 )
 
 /**
+ * Anonim Spotify katalog aramasından gelen parça adayı (saf Kotlin modeli).
+ */
+data class SpotifyTrackCandidate(
+    val id: String,
+    val title: String,
+    val artist: String,
+    val album: String? = null,
+    val durationMs: Long = 0L,
+)
+
+/**
  * Canvas video çözümleme, URL güvenlik doğrulaması ve HLS varyant seçimi için
  * Android ve ağ bağımlılığı olmayan saf Kotlin yardımcıları.
  */
@@ -36,6 +49,9 @@ object CanvasCore {
     private val SPOTIFY_TRACK_REGEX = Regex(
         """(?:spotify:track:|open\.spotify\.com/(?:intl-[a-z]{2}/)?track/)([A-Za-z0-9]{22})""",
     )
+    private val SPOTIFY_ID_ONLY_REGEX = Regex("""^[A-Za-z0-9]{22}$""")
+    private const val SPOTIFY_TOTP_SECRET = ",7/*F(\"rLJ2oxaKL^f+E1xvP@N"
+    const val SPOTIFY_TOTP_VERSION = 61
     private val JWT_REGEX = Regex("""eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+""")
     private val AMP_ISS_REGEX = Regex(""""iss"\s*:\s*"AMPWebPlay"""")
     private val AMP_EXP_REGEX = Regex(""""exp"\s*:\s*(\d+)""")
@@ -62,6 +78,92 @@ object CanvasCore {
         "slowed",
         "sped",
     )
+
+    /**
+     * Anonim Spotify Web Player belirteci için 6 haneli TOTP kodu üretir.
+     */
+    fun generateSpotifyTotp(nowEpochMillis: Long = System.currentTimeMillis()): String {
+        val raw = buildString(SPOTIFY_TOTP_SECRET.length * 2) {
+            SPOTIFY_TOTP_SECRET.forEachIndexed { index, ch ->
+                append(ch.code xor (index % 33 + 9))
+            }
+        }
+        val key = raw.toByteArray(Charsets.UTF_8)
+        val counter = (nowEpochMillis / 1000L) / 30L
+        val data = ByteArray(8)
+        for (i in 0 until 8) {
+            data[7 - i] = ((counter ushr (8 * i)) and 0xFFL).toByte()
+        }
+        val mac = Mac.getInstance("HmacSHA1")
+        mac.init(SecretKeySpec(key, "HmacSHA1"))
+        val digest = mac.doFinal(data)
+        val offset = digest.last().toInt() and 0x0F
+        val binary = ((digest[offset].toInt() and 0x7F) shl 24) or
+            ((digest[offset + 1].toInt() and 0xFF) shl 16) or
+            ((digest[offset + 2].toInt() and 0xFF) shl 8) or
+            (digest[offset + 3].toInt() and 0xFF)
+        return (binary % 1_000_000).toString().padStart(6, '0')
+    }
+
+    /**
+     * Spotify arama adaylarını başlık, sanatçı, süre ve sürüm korumalarıyla sıralar.
+     */
+    fun rankSpotifyTrackIds(
+        rawTitle: String,
+        rawArtist: String?,
+        rawAlbum: String?,
+        durationMs: Long,
+        candidates: List<SpotifyTrackCandidate>,
+        maxCandidates: Int = 3,
+    ): List<String> {
+        if (candidates.isEmpty() || maxCandidates <= 0) return emptyList()
+        val (cleanTitle, cleanArtist) = SongMetadataCoreMatcher.cleanQueryPair(rawTitle, rawArtist)
+        val effectiveTitle = cleanTitle.ifBlank { rawTitle }
+        val effectiveArtist = cleanArtist ?: rawArtist
+        val queryVersions = versionTokens(effectiveTitle)
+        val normalizedAlbum = rawAlbum?.let(SongMetadataCoreMatcher::normalize).orEmpty()
+
+        return candidates.mapNotNull { candidate ->
+            if (!SPOTIFY_ID_ONLY_REGEX.matches(candidate.id)) return@mapNotNull null
+            if (versionTokens(candidate.title) != queryVersions) return@mapNotNull null
+
+            val metadataCandidate = SongMetadataCandidate(
+                title = candidate.title,
+                artist = candidate.artist,
+                durationSeconds = (candidate.durationMs / 1000L).toInt(),
+                album = candidate.album,
+            )
+            val picked = SongMetadataCoreMatcher.pickBest(
+                queryTitle = effectiveTitle,
+                queryArtist = effectiveArtist,
+                queryDurationMs = durationMs,
+                candidates = listOf(metadataCandidate),
+            ) ?: return@mapNotNull null
+
+            var totalScore = SongMetadataCoreMatcher.score(
+                queryTitle = effectiveTitle,
+                queryArtist = effectiveArtist,
+                queryDurationMs = durationMs,
+                candidate = picked,
+            )
+            if (normalizedAlbum.isNotBlank() && !candidate.album.isNullOrBlank()) {
+                val candAlbum = SongMetadataCoreMatcher.normalize(candidate.album)
+                if (candAlbum == normalizedAlbum) {
+                    totalScore += 0.20
+                } else if (candAlbum.contains(normalizedAlbum) || normalizedAlbum.contains(candAlbum)) {
+                    totalScore += 0.10
+                }
+            }
+            if (durationMs > 0L && candidate.durationMs > 0L && abs(durationMs - candidate.durationMs) > 15_000L) {
+                totalScore -= 0.15
+            }
+            candidate.id to totalScore
+        }
+            .sortedByDescending { it.second }
+            .map { it.first }
+            .distinct()
+            .take(maxCandidates)
+    }
 
     /**
      * Yerel ses dosyası üstbilgisi veya yorum metninden 22 karakterlik Spotify parça

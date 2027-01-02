@@ -64,7 +64,7 @@ fun createCardVideo(
         error("Klasör oluşturulamadı: ${outputDir.path}")
     }
     ShareCardIO.cleanupOldFiles(outputDir)
-    val output = File(outputDir, "beatbox-story-${System.currentTimeMillis()}.mp4")
+    val output = File(outputDir, "neuro-story-${System.currentTimeMillis()}.mp4")
     // Video her zaman dikey hikâye biçimindedir (9:16).
     val storySpec = spec.copy(format = ShareCardFormat.STORY)
     val audio = loadCardAudio(track.file, from, durationMs)
